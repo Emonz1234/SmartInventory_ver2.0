@@ -1,9 +1,17 @@
+import { formatNumber as displayNumber } from "./i18n";
+import { t as localeTemplate } from "./i18n";
+import { t as localeText } from "./i18n";
+import { formatDateTime } from "./i18n";
 import { ProductEditor, ProductActions } from "./CatalogManagement.jsx";
+import InventoryProductFilter from "./InventoryProductFilter.jsx";
+import InventoryProductDetails from "./InventoryProductDetails.jsx";
+import InventoryProductActions from "./InventoryProductActions.jsx";
 import { t as uiText, errorText, useLanguage, LanguageSelector } from "./i18n";
-import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { StatusBadge, LoadingState, Pagination, ErrorState } from "./ui.jsx";
 
-const date = (value) => (value ? new Date(value).toLocaleString() : "—");
+const date = (value) => (value ? formatDateTime(value) : "—");
 export const Chip = StatusBadge;
 const groups = (rows, field) =>
   rows.reduce(
@@ -13,6 +21,7 @@ const groups = (rows, field) =>
 
 export default function Inventory({
   api,
+  toolbarTarget,
   source,
   setSource,
   session,
@@ -48,11 +57,21 @@ export default function Inventory({
     [reason, setReason] = useState(""),
     [saving, setSaving] = useState(false),
     [saveError, setSaveError] = useState("");
+  const [visibleProducts, setVisibleProducts] = useState(null);
   const [productPage, setProductPage] = useState(0);
   const [productSort, setProductSort] = useState(null);
   const [creatingProduct, setCreatingProduct] = useState(false);
   const [catalogNotice, setCatalogNotice] = useState("");
-  useEffect(() => setProductPage(0), [source, query, filters]);
+  const [detailSelection, setDetailSelection] = useState(null);
+  const [actionSelection, setActionSelection] = useState(null);
+  const currentScope = useRef(source);
+  currentScope.current = source;
+  const refreshInventory = useCallback(async () => {
+    const scope = source;
+    const value = await api("inventory-overview?source_type=" + scope);
+    if (currentScope.current === scope) setData(value);
+  }, [api, source]);
+  useEffect(() => setProductPage(0), [source, query, filters, visibleProducts]);
   const dialog = useRef(null),
     opener = useRef(null),
     requestKey = useRef(null);
@@ -61,6 +80,8 @@ export default function Inventory({
     setData(null);
     setError("");
     setSelected(null);
+    setDetailSelection(null);
+    setActionSelection(null);
     setAdjust(null);
     setFilters({});
     const load = () =>
@@ -159,6 +180,7 @@ export default function Inventory({
     (!filters.cabinet_id || String(l.cabinet_id) === filters.cabinet_id);
   const products = (data?.products || []).filter(
     (p) =>
+      (visibleProducts === null || visibleProducts.has(String(p.id))) &&
       [p.name, p.sku, p.barcode].some((v) =>
         v.toLowerCase().includes(query.toLowerCase()),
       ) &&
@@ -204,7 +226,10 @@ export default function Inventory({
     (l) =>
       matchesLocation(l) &&
       (!filters.sync_status || l.sync_status === filters.sync_status) &&
-      ((!query && !filters.category && !filters.stock_status) ||
+      ((visibleProducts === null &&
+        !query &&
+        !filters.category &&
+        !filters.stock_status) ||
         l.goods.some((g) =>
           products.some(
             (p) => p.id === g.item_id && p.source_type === l.source_type,
@@ -223,15 +248,46 @@ export default function Inventory({
         <LoadingState>{uiText("Đang tải Inventory…")}</LoadingState>
       </section>
     );
+  const detailsProduct =
+    detailSelection?.scope === source
+      ? data.products.find(
+          (p) =>
+            p.id === detailSelection.id &&
+            p.source_type === detailSelection.source_type,
+        )
+      : null;
+  const actionProduct =
+    actionSelection?.scope === source
+      ? data.products.find(
+          (p) =>
+            p.id === actionSelection.id &&
+            p.source_type === actionSelection.source_type,
+        )
+      : null;
+  const productColumns = [
+    ["index", null, "index"],
+    ["product", "name", "product"],
+    ["category", null, "category"],
+    ["total", "quantity", "total"],
+    ["available", null, "available"],
+    ["stock", "stock_status", "stock"],
+    ["location", null, "location"],
+    ["actions", null, "actions"],
+  ];
   return (
     <div className="inventory-workspace">
-      {catalogNotice && <p role="status">{catalogNotice}</p>}
-      {session.grants?.["inventory.create"]?.includes("ALL") && (
-        <div className="inv-catalog">
+      {catalogNotice && <p role="status">{uiText(catalogNotice)}</p>}
+      {session.grants?.["inventory.create"]?.includes("ALL") &&
+        toolbarTarget &&
+        createPortal(
           <button onClick={() => setCreatingProduct((v) => !v)}>
             {language === "en" ? "+ Add product" : "+ Thêm sản phẩm"}
-          </button>
-          {creatingProduct && (
+          </button>,
+          toolbarTarget,
+        )}
+      {session.grants?.["inventory.create"]?.includes("ALL") &&
+        creatingProduct && (
+          <div className="inv-catalog">
             <CatalogForm
               api={api}
               session={session}
@@ -239,38 +295,12 @@ export default function Inventory({
               onSave={() => {
                 setReload((v) => v + 1);
                 setCreatingProduct(false);
-                setCatalogNotice(
-                  language === "en"
-                    ? "Product created successfully."
-                    : "Đã tạo sản phẩm thành công.",
-                );
+                setCatalogNotice("Product created successfully.");
               }}
             />
-          )}
-        </div>
-      )}
-      <ProductActions
-        api={api}
-        source={source}
-        session={session}
-        products={data.products}
-        onSave={async () =>
-          setData(await api("inventory-overview?source_type=" + source))
-        }
-      />
-      <div className="toolbar">
-        <div className="inv-tabs">
-          {["By Product", "By Location"].map((v) => (
-            <button
-              key={v}
-              className={mode === v ? "" : "secondary"}
-              aria-pressed={mode === v}
-              onClick={() => setMode(v)}
-            >
-              {uiText(v)}
-            </button>
-          ))}
-        </div>
+          </div>
+        )}
+      <div className="toolbar inventory-stock-actions">
         {navigate && can("inventory.move") && (
           <div className="actions">
             <button
@@ -288,6 +318,12 @@ export default function Inventory({
         )}
       </div>
       <section className="inv-filter">
+        <InventoryProductFilter
+          products={data.products}
+          value={visibleProducts}
+          onApply={setVisibleProducts}
+        />
+
         <label>
           {language === "en" ? "Product status" : "Trạng thái sản phẩm"}
           <select
@@ -311,7 +347,7 @@ export default function Inventory({
           />
         </label>
         <Select
-          label="IPC"
+          label={localeText("IPC")}
           value={filters.ipc_id}
           onChange={(v) => change("ipc_id", v)}
           options={data.devices.map((d) => [d.id, d.id + " · " + d.name])}
@@ -352,118 +388,203 @@ export default function Inventory({
       <p className="muted">
         {" "}
         {uiText(
-          "Tồn kho tách theo nguồn. Tổng của sản phẩm bao gồm mọi vị trí trong nguồn đã chọn; bộ lọc IPC/Cabinet giúp tìm nơi chứa hàng. Available loại trừ vị trí BUSY / FAULT.",
+          "Tồn kho tách theo nguồn. Tổng của sản phẩm bao gồm mọi vị trí trong nguồn đã chọn; bộ lọc IPC/tủ giúp tìm nơi chứa hàng. Available loại trừ vị trí BUSY / FAULT.",
         )}{" "}
       </p>
+      <div className="inventory-view-switch">
+        <span>{uiText("productFilter.viewBy")}</span>
+        <div className="inv-tabs">
+          {["By Product", "By Location"].map((v) => (
+            <button
+              key={v}
+              className={mode === v ? "" : "secondary"}
+              aria-pressed={mode === v}
+              onClick={() => setMode(v)}
+            >
+              {uiText(v)}
+            </button>
+          ))}
+        </div>
+      </div>
       {mode === "By Product" ? (
         <section>
-          <div className="inv-product-head">
-            {[
-              ["name", "Product / SKU / Category"],
-              ["quantity", "Total / Available"],
-              ["source_type", "Locations / Source"],
-              ["stock_status", "Stock / Sync"],
-              ["last_updated", "Last Updated / Action"],
-            ].map(([key, label]) => (
-              <button
-                key={key}
-                className="sort-button"
-                onClick={() => sortProducts(key)}
-              >
-                {uiText(label)}
-                <span aria-hidden="true">
-                  {productSort?.key === key
-                    ? productSort.direction === 1
-                      ? "↑"
-                      : "↓"
-                    : "↕"}
-                </span>
-              </button>
-            ))}
-          </div>
-          {sortedProducts
-            .slice(currentProductPage * 20, (currentProductPage + 1) * 20)
-            .map((p) => (
-              <article
-                style={{ opacity: p.is_active === false ? 0.5 : 1 }}
-                className="inv-product-row"
-                key={p.id + p.source_type}
-                data-testid={"product-" + p.sku + "-" + p.source_type}
-              >
-                <div>
-                  <button className="link" onClick={() => open(p)}>
-                    {p.name}
-                  </button>
-                  <small>
-                    {p.sku} · {p.category}
-                  </small>
-                </div>
-                <div>
-                  <strong>{p.quantity}</strong> {p.unit}
-                  <small>
-                    {uiText("Available:")} {p.available_quantity}
-                  </small>
-                </div>
-                <div>
-                  <strong>
-                    {p.locations[0]?.cabinet || uiText("Chưa có vị trí")}
-                  </strong>
-                  <small>
-                    {p.locations[0]?.rack || "—"}
-                    {p.locations.length > 1
-                      ? ` +${p.locations.length - 1}`
-                      : ""}
-                  </small>
-                  <small>
-                    <Chip value={p.source_type} />
-                  </small>
-                </div>
-                <div>
-                  <Chip
-                    value={p.is_active === false ? "Inactive" : p.stock_status}
-                  />
-                  <small>
-                    <Chip value={p.sync_status} />
-                  </small>
-                </div>
-                <div>
-                  <small>{date(p.last_updated)}</small>
-                  <button className="link" onClick={() => open(p)}>
-                    {" "}
-                    {uiText("Xem vị trí")} →
-                  </button>
-                  {navigate &&
-                    can("inventory.move", p.source_type) &&
-                    p.is_active !== false && (
-                      <button
-                        className="secondary"
-                        disabled={
-                          p.available_quantity <= 0 &&
-                          !data.locations.some(
-                            (l) =>
-                              ["AVAILABLE", "EMPTY"].includes(l.status) &&
-                              l.source_type === p.source_type,
-                          )
+          <div className="inventory-table-scroll">
+            <table className="inventory-product-table">
+              <colgroup>
+                {productColumns.map(([column]) => (
+                  <col key={column} className={`column-${column}`} />
+                ))}
+              </colgroup>
+              <thead>
+                <tr>
+                  {productColumns.map(([column, sortKey, label]) => {
+                    const title = uiText(`inventoryTable.${label}`);
+                    return (
+                      <th
+                        key={column}
+                        scope="col"
+                        className={
+                          ["index", "total", "available"].includes(column)
+                            ? "numeric-cell"
+                            : undefined
                         }
-                        title={
-                          language === "en"
-                            ? "Requires an available storage location"
-                            : "Cần vị trí lưu trữ khả dụng"
-                        }
-                        onClick={() =>
-                          navigate("Stock Operations", {
-                            kind: p.available_quantity > 0 ? "PICK" : "PUT",
-                            product_id: p.id,
-                            source_type: p.source_type,
-                          })
+                        aria-sort={
+                          sortKey
+                            ? productSort?.key === sortKey
+                              ? productSort.direction === 1
+                                ? "ascending"
+                                : "descending"
+                              : "none"
+                            : undefined
                         }
                       >
-                        {stockAction(p.available_quantity > 0)}
-                      </button>
-                    )}
-                </div>
-              </article>
-            ))}
+                        {sortKey ? (
+                          <button
+                            className="sort-button"
+                            onClick={() => sortProducts(sortKey)}
+                          >
+                            <span className="sort-label">{title}</span>
+                            <span aria-hidden="true">
+                              {productSort?.key === sortKey
+                                ? productSort.direction === 1
+                                  ? "↑"
+                                  : "↓"
+                                : "↕"}
+                            </span>
+                          </button>
+                        ) : (
+                          title
+                        )}
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody>
+                {sortedProducts
+                  .slice(currentProductPage * 20, (currentProductPage + 1) * 20)
+                  .map((p, rowIndex) => (
+                    <tr
+                      style={{ opacity: p.is_active === false ? 0.5 : 1 }}
+                      className="inv-product-row"
+                      key={p.id + p.source_type}
+                      data-testid={"product-" + p.sku + "-" + p.source_type}
+                    >
+                      <td
+                        className="numeric-cell product-index"
+                        data-label={uiText("inventoryTable.index")}
+                      >
+                        {currentProductPage * 20 + rowIndex + 1}
+                      </td>
+                      <td
+                        className="product-cell"
+                        data-label={uiText("inventoryTable.product")}
+                      >
+                        <div className="table-cell-stack">
+                          <a
+                            className="link product-name-link"
+                            href="#product"
+                            onClick={(event) => {
+                              event.preventDefault();
+                              open(p);
+                            }}
+                          >
+                            {p.name || "—"}
+                          </a>
+                        </div>
+                      </td>
+                      <td
+                        className="product-category"
+                        data-label={uiText("inventoryTable.category")}
+                      >
+                        {p.category || "—"}
+                      </td>
+                      <td
+                        className="numeric-cell"
+                        data-label={uiText("inventoryTable.total")}
+                      >
+                        {displayNumber(p.quantity)}
+                        {p.unit && p.quantity != null && p.quantity !== ""
+                          ? ` ${p.unit}`
+                          : ""}
+                      </td>
+                      <td
+                        className="numeric-cell"
+                        data-label={uiText("inventoryTable.available")}
+                      >
+                        {displayNumber(p.available_quantity)}
+                        {p.unit &&
+                        p.available_quantity != null &&
+                        p.available_quantity !== ""
+                          ? ` ${p.unit}`
+                          : ""}
+                      </td>
+                      <td
+                        className="product-stock"
+                        data-label={uiText("inventoryTable.stock")}
+                      >
+                        <Chip
+                          value={
+                            p.is_active === false ? "Inactive" : p.stock_status
+                          }
+                        />
+                      </td>
+                      <td
+                        className="product-location"
+                        data-label={uiText("inventoryTable.location")}
+                      >
+                        <div className="table-cell-stack">
+                          <span>
+                            {p.locations[0]?.cabinet ||
+                              uiText("Chưa có vị trí")}
+                          </span>
+                          {p.locations.length > 0 && (
+                            <small className="muted">
+                              {p.locations[0]?.rack || "—"}
+                              {p.locations.length > 1
+                                ? ` ${uiText("inventoryTable.moreLocations", p.locations.length - 1)}`
+                                : ""}
+                            </small>
+                          )}
+                        </div>
+                      </td>
+                      <td data-label={uiText("inventoryTable.actions")}>
+                        <div className="actions table-actions">
+                          <button
+                            className="secondary product-details-button"
+                            onClick={() =>
+                              setDetailSelection({
+                                id: p.id,
+                                source_type: p.source_type,
+                                scope: source,
+                              })
+                            }
+                          >
+                            {uiText("inventoryTable.details")}
+                          </button>
+                          {navigate &&
+                            can("inventory.move", p.source_type) &&
+                            p.is_active !== false && (
+                              <button
+                                className="secondary"
+                                onClick={() =>
+                                  setActionSelection({
+                                    id: p.id,
+                                    source_type: p.source_type,
+                                    scope: source,
+                                  })
+                                }
+                              >
+                                {uiText("inventoryActions.open")}
+                              </button>
+                            )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
           {products.length > 20 && (
             <Pagination
               page={currentProductPage}
@@ -474,7 +595,11 @@ export default function Inventory({
           )}
           {!products.length && (
             <p className="empty">
-              {uiText("Không có sản phẩm phù hợp. Hãy đổi bộ lọc.")}
+              {uiText(
+                visibleProducts?.size === 0
+                  ? "productFilter.noneSelected"
+                  : "Không có sản phẩm phù hợp. Hãy đổi bộ lọc.",
+              )}
             </p>
           )}
         </section>
@@ -489,13 +614,19 @@ export default function Inventory({
                 <details key={cabinet} open>
                   <summary>
                     {rs[0].cabinet ||
-                      `Cabinet ${String(rs[0].cabinet_index).padStart(2, "0")}`}
+                      localeTemplate(
+                        "Cabinet {0}",
+                        String(rs[0].cabinet_index).padStart(2, "0"),
+                      )}
                   </summary>
                   {Object.entries(groups(rs, "rack_id")).map(([rack, bins]) => (
                     <details key={rack} open>
                       <summary>
                         {bins[0].rack_index
-                          ? `Rack ${String(bins[0].rack_index).padStart(2, "0")}`
+                          ? localeTemplate(
+                              "Rack {0}",
+                              String(bins[0].rack_index).padStart(2, "0"),
+                            )
                           : bins[0].rack}
                       </summary>
                       {bins.map((l) => (
@@ -506,8 +637,8 @@ export default function Inventory({
                             <Chip value={l.sync_status} />
                             <small>
                               {" "}
-                              {uiText("Capacity:")} {l.quantity} /{" "}
-                              {l.capacity || "—"}
+                              {uiText("Capacity:")} {displayNumber(l.quantity)}{" "}
+                              / {l.capacity ?? "—"}
                             </small>
                           </div>
                           {l.goods
@@ -532,7 +663,7 @@ export default function Inventory({
                                   )
                                 }
                               >
-                                {g.name} × {g.quantity}
+                                {g.name} × {displayNumber(g.quantity)}
                               </button>
                             ))}
                           {!l.goods.length && (
@@ -549,9 +680,35 @@ export default function Inventory({
             </details>
           ))}
           {!locations.length && (
-            <p className="empty">{uiText("Không có vị trí phù hợp.")}</p>
+            <p className="empty">
+              {uiText(
+                visibleProducts?.size === 0
+                  ? "productFilter.noneSelected"
+                  : "Không có vị trí phù hợp.",
+              )}
+            </p>
           )}
         </section>
+      )}
+      {detailSelection && detailSelection.scope === source && (
+        <InventoryProductDetails
+          key={`${detailSelection.source_type}:${detailSelection.id}`}
+          product={detailsProduct}
+          onClose={() => setDetailSelection(null)}
+        />
+      )}
+      {actionSelection && actionSelection.scope === source && actionProduct && (
+        <InventoryProductActions
+          key={`${actionSelection.source_type}:${actionSelection.id}`}
+          product={actionProduct}
+          locations={data.locations}
+          api={api}
+          session={session}
+          can={can}
+          navigate={navigate}
+          onCompleted={refreshInventory}
+          onClose={() => setActionSelection(null)}
+        />
       )}
       {product && (
         <dialog
@@ -717,9 +874,9 @@ export default function Inventory({
                 </div>
                 <p>
                   {" "}
-                  {uiText("Quantity:")} <b>{l.quantity}</b>{" "}
-                  {uiText("· Available:")} {l.available_quantity}{" "}
-                  {uiText("· Capacity:")} {l.occupied_quantity} /{" "}
+                  {uiText("Quantity:")} <b>{displayNumber(l.quantity)}</b>{" "}
+                  {uiText("· Available:")} {displayNumber(l.available_quantity)}{" "}
+                  {uiText("· Capacity:")} {displayNumber(l.occupied_quantity)} /{" "}
                   {l.capacity || "—"}
                 </p>
                 <small>
@@ -750,7 +907,7 @@ export default function Inventory({
               <p className="muted">
                 {" "}
                 {uiText(
-                  "Sync Status phản ánh xác nhận dataset hiện tại của IPC; Failed là giao dịch offline cần đối soát.",
+                  "Sync Status phản ánh xác nhận dataset hiện tại của IPC; Failed là giao dịch mất kết nối cần đối soát.",
                 )}{" "}
               </p>
               {historyBusy && (
@@ -817,7 +974,8 @@ export default function Inventory({
               <p>{adjust.path}</p>
               <p>
                 {" "}
-                {uiText("Current Quantity:")} <b>{adjust.quantity}</b>{" "}
+                {uiText("Current Quantity:")}{" "}
+                <b>{displayNumber(adjust.quantity)}</b>{" "}
                 {uiText("· Difference:")}{" "}
                 <b>{Number(quantity) - adjust.quantity}</b>
               </p>
@@ -826,7 +984,7 @@ export default function Inventory({
                 {uiText("User:")} {session.username} {uiText("· Timestamp:")}{" "}
                 {date(adjust.reviewed_at)}{" "}
                 {uiText(
-                  "(thời điểm kiểm đếm; Server lưu thời điểm xác nhận trong lịch sử)",
+                  "(thời điểm kiểm đếm; máy chủ lưu thời điểm xác nhận trong lịch sử)",
                 )}{" "}
               </p>
               <label>
@@ -859,6 +1017,7 @@ export default function Inventory({
                 </p>
               )}
               <button
+                className="success-action"
                 disabled={
                   saving ||
                   !reason.trim() ||
@@ -919,7 +1078,7 @@ function History({ rows, compact = false }) {
         <article key={t.id}>
           <div>
             <strong>
-              {uiText(t.kind)} · {t.product} × {t.quantity}
+              {uiText(t.kind)} · {t.product} × {displayNumber(t.quantity)}
             </strong>
             {!compact && <small>{t.id}</small>}
           </div>

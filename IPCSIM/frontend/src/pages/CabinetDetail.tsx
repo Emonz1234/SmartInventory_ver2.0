@@ -1,3 +1,5 @@
+import { formatNumber as displayNumber } from "../i18n";
+import { t as localeTemplate } from "../i18n";
 import { t as uiText, errorText, statusText, useLanguage } from '../i18n';
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
@@ -57,7 +59,7 @@ export const CabinetDetail = ({ session, permissions, onSessionExpired, cabinetI
     setFailedRacks([])
     setCabinetVentilated(false)
   }, [])
-  const canOperate = permissions.includes('inventory.add_operation')
+  const canOperate = permissions.includes('cabinet.control')
   const recoveryStarted = useCallback((action: 'RESUME' | 'HOME', baselineId: number) => {
     if (action === 'HOME') resetSimulationOperation()
     else {
@@ -346,7 +348,7 @@ export const CabinetDetail = ({ session, permissions, onSessionExpired, cabinetI
               </Box>
             </Stack>
             {operationPhase === 'waiting' && <LinearProgress variant="determinate" value={operation?.kind === 'VENTILATE' ? completedRackIds.length / Math.max(1, operation.racks.length) * 100 : sentRackIds.length ? completedRackIds.length / sentRackIds.length * 100 : 0} sx={{ height: 7, borderRadius: 4 }} />}
-            {operation?.kind === 'VENTILATE' && <Alert severity="info" icon={<Air />}>{uiText("Ventilation target: six racks evenly spaced with five 20 mm gaps. The access aisle is unavailable during this cycle.")} {completedRackIds.length}{uiText("/6 complete.")}</Alert>}
+            {operation?.kind === 'VENTILATE' && <Alert severity="info" icon={<Air />}>{uiText("Ventilation target: six racks evenly spaced with five 20 mm gaps. The access aisle is unavailable during this cycle.")} {displayNumber(completedRackIds.length)}{uiText("/6 complete.")}</Alert>}
             <Stack spacing={0.75}>
               {operation?.racks.map((rack: any) => {
                 const rackId = Number(rack.id)
@@ -356,7 +358,7 @@ export const CabinetDetail = ({ session, permissions, onSessionExpired, cabinetI
                 const isMoving = operation.kind === 'VENTILATE' && Number(ventilationMovingEvent?.rack_id) === rackId
                 return <Stack key={rackId} direction="row" alignItems="center" spacing={1} sx={{ py: 0.75, px: 1, borderRadius: 1, bgcolor: 'background.default' }}>
                   {complete ? <CheckCircle color="success" fontSize="small" /> : failed ? <ErrorOutline color="error" fontSize="small" /> : <CircularProgress size={16} />}
-                  <Typography variant="body2" sx={{ flex: 1 }}>{(rack.rack_name || `Rack ${rack.rack_code}`)}</Typography>
+                  <Typography variant="body2" sx={{ flex: 1 }}>{(rack.rack_name || localeTemplate("Rack {0}", rack.rack_code))}</Typography>
                   <Chip size="small" label={complete ? uiText('Complete') : failed ? uiText('Not confirmed') : isMoving ? uiText("Moving {0}", Number(ventilationMovingEvent?.state) === 1 ? uiText('LEFT') : uiText('RIGHT')) : sent ? operation.kind === 'VENTILATE' ? uiText('Ventilating') : uiText('Running') : uiText('Queued')} color={complete ? 'success' : failed ? 'error' : isMoving ? 'warning' : 'default'} variant={complete || failed ? 'filled' : 'outlined'} />
                 </Stack>
               })}
@@ -366,7 +368,7 @@ export const CabinetDetail = ({ session, permissions, onSessionExpired, cabinetI
         ) : operationPhase === 'uncertain' ? (
           <Stack spacing={1.25}>
             <Alert severity="warning" icon={<ErrorOutline />}>{uiText("Some commands could not be confirmed, or a rack did not reach its endpoint within 60 seconds. Check the cabinet before retrying.")}</Alert>
-            {failedRacks.map(({ rack, message }) => <Typography key={rack.id} variant="body2" color="error">{(rack.rack_name || `Rack ${rack.rack_code}`)}: {errorText(message)}</Typography>)}
+            {failedRacks.map(({ rack, message }) => <Typography key={rack.id} variant="body2" color="error">{(rack.rack_name || localeTemplate("Rack {0}", rack.rack_code))}: {errorText(message)}</Typography>)}
           </Stack>
         ) : operationPhase === 'sent' ? (
           <Alert severity="info">{uiText("The")} {uiText(operation?.kind)} {uiText("command was sent through the local Serial link.")}</Alert>
@@ -382,7 +384,7 @@ export const CabinetDetail = ({ session, permissions, onSessionExpired, cabinetI
               </Box>
             </Stack>
             <Divider />
-            {operation?.kind === 'VENTILATE' && <Typography variant="body2" color="text.secondary">{uiText("The command will be sent to every rack in this cabinet (")}{operation.racks.length}).</Typography>}
+            {operation?.kind === 'VENTILATE' && <Typography variant="body2" color="text.secondary">{uiText("The command will be sent to every rack in this cabinet (")}{displayNumber(operation.racks.length)}).</Typography>}
             {operationError && <Alert severity="error">{errorText(operationError)}</Alert>}
           </Stack>
         )}

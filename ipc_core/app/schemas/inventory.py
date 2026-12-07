@@ -1,10 +1,9 @@
 from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from pydantic import conint
 from pydantic import constr
-from pydantic import root_validator
 from pydantic import field_validator
 
 from ipc_core.app.utils.timezone import format_datetime
@@ -33,8 +32,7 @@ class ItemUpdate(BaseModel):
 class ItemOut(ItemBase):
     id: int
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ItemLocationOut(BaseModel):
@@ -71,8 +69,7 @@ class ItemLocationOut(BaseModel):
             return format_datetime(v)
         return v
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class InventoryItemOut(BaseModel):
@@ -118,8 +115,7 @@ class BinUpdate(BaseModel):
 class BinOut(BinBase):
     id: int
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class TransactionCreate(BaseModel):
@@ -130,11 +126,6 @@ class TransactionCreate(BaseModel):
     reference_no: Optional[str] = None
     user_id: Optional[int] = None
 
-    @root_validator(pre=True)
-    def must_provide_bin(cls, values):
-        if values.get("bin_id") is None and not values.get("bin_code"):
-            return values
-        return values
 
 
 class TransactionOut(BaseModel):
@@ -147,6 +138,11 @@ class TransactionOut(BaseModel):
     reference_no: Optional[str] = None
     user_id: Optional[int] = None
     created_at: Optional[str] = None  # Will be formatted as string
+    source: str = "IPC"  # SERVER rows are read-only history synced from the Server
+    bin_id: Optional[int] = None
+    cabinet_index: Optional[int] = None
+    rack_index: Optional[int] = None
+    user: Optional[str] = None
 
     @field_validator('created_at', mode='before')
     @classmethod
@@ -157,5 +153,4 @@ class TransactionOut(BaseModel):
             return format_datetime(v)
         return v
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)

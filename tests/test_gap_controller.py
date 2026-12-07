@@ -208,3 +208,30 @@ def test_duration_is_distance_divided_by_speed_without_teleport(speed):
     simulation.advance(rack.duration_s * .48 + 1e-9)
     assert rack.position_mm == 600 and rack.slot == 6
     assert rack.progress_percent == 100 and simulation.current_gap == 5
+
+
+def test_close_pushes_every_rack_back_to_rack_one():
+    simulation = controller()
+    simulation.enqueue(3, 1)
+    run_commands(simulation)
+    assert simulation.current_gap == 2
+    # A gap left without an active rack is not a closed cabinet.
+    simulation.active_rack = None
+    assert {r['access_state'] for r in simulation.snapshot()['racks'].values()} == {'GAP_OPEN'}
+    simulation.enqueue(5, 2)
+    run_commands(simulation)
+    assert simulation.current_gap == 6 and simulation.system_state == 'IDLE'
+    assert {r['access_state'] for r in simulation.snapshot()['racks'].values()} == {'CLOSED'}
+
+
+def test_ipc_reports_close_completed_only_at_home():
+    from ipc_core.operation_history import execution_result
+    simulation = controller()
+    racks = {str(rack_id): {**r, 'position_mm': (rack_id - 1) * 100.0, 'target_position_mm': (rack_id - 1) * 100.0, 'is_moving': False}
+             for rack_id, r in simulation.snapshot()['racks'].items()}
+    home = {'cabinet_index': 1, 'system_state': 'IDLE', 'active_rack': None, 'current_gap': 6, 'last_command_id': 'c1',
+            'racks': racks, 'sensors': {'position_trusted': True, 'faults': {}}}
+    assert execution_result(home, 'c1', 3, 'CLOSE')['execution_state'] == 'completed'
+    gap = {**home, 'current_gap': 2}
+    result = execution_result(gap, 'c1', 3, 'CLOSE')
+    assert (result['execution_state'], result['error']) == ('fault', 'CLOSE_NOT_HOME')

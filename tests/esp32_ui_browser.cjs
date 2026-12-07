@@ -24,6 +24,7 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
     const cabinet = {id: 47, cabinet_index: 1, cabinet_code: 'IPC01-C01', cabinet_name: 'IPC cabinet', rack_count: 6, status: 'ACTIVE'};
     const racks = Array.from({length: 6}, (_, i) => ({id: 101 + i, cabinet_id: 47, cabinet_index: 1, rack_index: i + 1, rack_code: String(i + 1), status: 'Unknown'}));
     const health = {device_id: 'IPC01', device_type: 'IPC', serial_connected: true, hardware_status: 'ONLINE', hardware_commands_supported: true, hardware_enabled: true, hardware_pending: [], hardware_racks: {1: {hardware_state: "CLOSED"}}, simulation_online: false, server_online: true, server_synced: true, database_healthy: true, simulation_states: []};
+    let permissions = ['cabinet.view', 'cabinet.control', 'ipc.view', 'inventory.view', 'environment.view'];
     await page.route('**/api/**', async route => {
       const req = route.request(), url = new URL(req.url()).pathname;
       if (req.method() !== 'GET') {
@@ -38,7 +39,7 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
         }
       }
       let json = {};
-      if (url.endsWith('/operator/session')) json = {username: 'Operator', permissions: ['inventory.add_operation', 'cabinet.control']};
+      if (url.endsWith('/operator/session')) json = {id: 7, username: 'Fixture user', authenticated: true, roles: ['Admin'], permissions};
       else if (url.endsWith('/system/health')) json = health;
       else if (url.endsWith('/device/snapshot')) json = {operation_history: commandHistory};
       else if (url.endsWith('/cabinets')) json = [cabinet];
@@ -74,6 +75,12 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
     await page.goto(base + 'cabinets');
     await page.getByText('IPC requires exactly one cabinet and six racks. Check the Server catalog.', {exact: true}).waitFor();
     assert.equal(await page.locator('.rack-operation-panel').count(), 0);
+    cabinet.rack_count = 6;
+    permissions = permissions.filter(permission => permission !== 'cabinet.control');
+    await page.goto(base + 'cabinets');
+    await page.locator('.rack-operation-panel').waitFor();
+    assert.equal(await page.getByRole('button', {name: 'Open R1', exact:true}).count(), 0);
+    assert.equal(await page.getByRole('button', {name: 'Ventilate cabinet', exact:true}).count(), 0);
     assert.deepEqual(errors, []);
     assert.equal(writes.filter(url => url.endsWith('/operator/device-commands')).length, 1);
     console.log('PASS: original IPC rack layout, Open R1 serial command and real endpoint completion');

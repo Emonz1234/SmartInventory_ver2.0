@@ -1,5 +1,10 @@
 export const LANGUAGE_KEY: string;
 export function getLanguage(): 'vi' | 'en';
+export function getLocale(): 'vi-VN' | 'en-GB';
+export const BUSINESS_TIME_ZONE: string;
+export function formatNumber(value: unknown, options?: Intl.NumberFormatOptions): string;
+export function formatDateTime(value: unknown, options?: Intl.DateTimeFormatOptions): string;
+export function systemText(value: unknown, category?: string): string;
 export function subscribe(listener: () => void): () => void;
 export function setLanguage(language: string): void;
 export function t(value: string, ...args: unknown[]): string;

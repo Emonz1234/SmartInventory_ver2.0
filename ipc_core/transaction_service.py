@@ -240,7 +240,7 @@ class TransactionService:
                 next_command = (row['transaction_id'], 'OPEN')
             elif row['phase'] == 'OPEN' and state['system_state'] == 'OPEN' and state.get('active_rack') == row['address']:
                 db.execute("UPDATE local_transactions SET operation_status='AWAITING_CONFIRMATION',moving=0,evidence=? WHERE transaction_id=?", (json.dumps(self._endpoint(state, row['address'], True)), row['transaction_id']))
-            elif row['phase'] in {'CLOSE', 'HOME'} and state['system_state'] == 'IDLE' and not state.get('active_rack') and (row['phase'] != 'HOME' or self._home_endpoint(state)):
+            elif row['phase'] in {'CLOSE', 'HOME'} and self._home_endpoint(state):
                 # Compatibility for durable CLOSE journals created before
                 # confirmation/inventory flags were introduced.
                 self._apply_inventory(db, row)

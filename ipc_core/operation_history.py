@@ -15,10 +15,12 @@ def execution_result(snapshot, command_id, address, action):
         execution='moving'
     elif snapshot.get('last_command_id') == command_id and TransactionService._safe({**snapshot,'online':True}) and (
         action=='OPEN' and snapshot['system_state']=='OPEN' and snapshot.get('active_rack')==address or
-        action=='CLOSE' and snapshot['system_state']=='IDLE' and not snapshot.get('active_rack') or
-        action=='HOME' and TransactionService._home_endpoint(snapshot) or
+        # Closed means every rack is back against rack 1 (IPC Master), not merely idle.
+        action in {'CLOSE','HOME'} and TransactionService._home_endpoint(snapshot) or
         action=='VENTILATE' and snapshot['system_state']=='VENTILATED'):
         execution='completed'
+    elif snapshot.get('last_command_id') == command_id and action=='CLOSE' and TransactionService._safe({**snapshot,'online':True}) and snapshot['system_state']=='IDLE':
+        execution, fault = 'fault', {'error_code': 'CLOSE_NOT_HOME'}
     else:
         return None
     result=dict(state='sent',execution_state=execution,address=address,action=action,cabinet_index=snapshot['cabinet_index'])

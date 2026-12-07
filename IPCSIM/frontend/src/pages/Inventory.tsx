@@ -1,3 +1,5 @@
+import { t as localeTemplate } from "../i18n";
+import { t as localeText } from "../i18n";
 import { TablePageMenu, useTablePage } from '@components/TablePageMenu'
 import { t as uiText, errorText, useLanguage } from '../i18n';
 import { useState, useEffect } from 'react'
@@ -139,7 +141,7 @@ export const Inventory = () => {
         if (data?.is_obstructed) reasons.push('Obstructed')
         if (data?.is_skewed) reasons.push('Skewed')
         if (data?.is_overload_motor) reasons.push('Overload')
-        setRackError(`Rack ${rackId} has an active breakdown (${reasons.join(', ')}). Please clear the issue before continuing.`)
+        setRackError(localeTemplate("Rack {0} has an active breakdown ({1}). Please clear the issue before continuing.", rackId, reasons.join(', ')))
       }
       return active
     } catch (err) {
@@ -524,7 +526,7 @@ export const Inventory = () => {
                       {(selectedItem.item_code ?? selectedItem.code)}
                     </Typography>
                   </Box>
-                  <Chip icon={<Info />} label="Selected" size="small" color="primary" variant="outlined" />
+                  <Chip icon={<Info />} label={localeText("Selected")} size="small" color="primary" variant="outlined" />
                 </Stack>
                 <Divider sx={{ my: 2 }} />
                 <Stack spacing={2}>
@@ -637,9 +639,7 @@ export const Inventory = () => {
 
                 <Card variant="outlined">
                   <CardContent>
-                    <Typography variant="subtitle2" color="textSecondary" sx={{ mb: 1 }}>
-                      Rack
-                    </Typography>
+                    <Typography variant="subtitle2" color="textSecondary" sx={{ mb: 1 }}>{" "}{localeText("Rack")}{" "}</Typography>
                     <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
                       {rackOperationData?.rackCode}
                     </Typography>
@@ -658,9 +658,7 @@ export const Inventory = () => {
 
                 <Card variant="outlined">
                   <CardContent>
-                    <Typography variant="subtitle2" color="textSecondary" sx={{ mb: 1 }}>
-                      Rack
-                    </Typography>
+                    <Typography variant="subtitle2" color="textSecondary" sx={{ mb: 1 }}>{" "}{localeText("Rack")}{" "}</Typography>
                     <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
                       {rackOperationData?.rackCode}
                     </Typography>

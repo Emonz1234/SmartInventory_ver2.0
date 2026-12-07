@@ -29,7 +29,8 @@ class ConsoleTests(TestCase):
     def setUp(self):
         self.admin = User.objects.create_superuser("root", "", "test-password")
         self.user = User.objects.create_user("scoped", password="test-password")
-        self.role = Group.objects.create(name="Any arbitrary role name")
+        self.role = Group.objects.get(name="Operator")
+        RolePermission.objects.filter(role=self.role).delete()
         self.user.groups.add(self.role)
         self.item = Item.objects.create(code="A", name="Part", unit="pcs")
         self.targets = {}
@@ -65,7 +66,10 @@ class ConsoleTests(TestCase):
         self.assertTrue(all(r['device_id'] == 'IPCSIM' and r['item__name'] == 'Part' and r['requested_by__username'] == 'root' for r in rows))
         self.client.force_login(self.user)
         self.assertEqual(self.client.get('/api/operations', {'source_type': 'SIMULATION', 'pending': 'true'}).status_code, 403)
-        self.grant('cabinet.view')
+        self.user.groups.set([Group.objects.get(name='Storekeeper')])
+        self.role = Group.objects.get(name='Storekeeper')
+        RolePermission.objects.filter(role=self.role).delete()
+        self.grant('inventory.view')
         self.assertEqual(len(self.client.get('/api/operations', {'source_type': 'ALL', 'pending': 'true'}).json()), 3)
 
     def test_console_read_labels_preserve_source_scope_and_raw_fields(self):
@@ -81,11 +85,20 @@ class ConsoleTests(TestCase):
             AuditLog.objects.create(actor=self.admin, action='inventory.update',
                 resource='item', object_id=str(self.item.pk), source_type=scope,
                 after={'name': self.item.name})
-        for permission in ['environment.view','alarm.view','inventory.view','audit.view']:
+        for endpoint, permission, role_name in [
+            ('environment', 'environment.view', 'Storekeeper'),
+            ('alarms', 'alarm.view', 'Operator'),
+            ('inventory-transactions', 'inventory.view', 'Storekeeper'),
+            ('audit-logs', 'audit.view', 'Admin'),
+        ]:
+            self.role = Group.objects.get(name=role_name)
+            self.user.groups.set([self.role])
+            RolePermission.objects.filter(role=self.role).delete()
             self.grant(permission)
-        self.client.force_login(self.user)
-        for endpoint in ['environment','alarms','inventory-transactions','audit-logs']:
-            response = self.client.get('/api/'+endpoint, {'source_type':'ALL'})
+            if role_name == 'Operator':
+                self.grant('ipc.view')
+            self.client.force_login(self.user)
+            response = self.client.get('/api/'+endpoint, {'source_type':'SIMULATION'})
             self.assertEqual(response.status_code, 200)
             records = response.json()
             self.assertEqual(len(records), 1)
@@ -243,6 +256,9 @@ class ConsoleTests(TestCase):
         self.assertEqual(Stock.objects.get(bin=a).quantity, 10)
         self.assertFalse(Stock.objects.filter(bin=b).exists())
         self.client.force_login(self.user)
+        self.role = Group.objects.get(name="Storekeeper")
+        self.user.groups.set([self.role])
+        RolePermission.objects.filter(role=self.role).delete()
         self.grant("inventory.move")
         self.assertEqual(self.tx("INBOUND", 2, target=a).status_code, 403)
 
@@ -316,22 +332,14 @@ class ConsoleTests(TestCase):
         ]:
             response = self.client.get("/api/" + name + "?source_type=ALL")
             self.assertEqual(response.status_code, 200, (name, response.content))
-        r = self.post(
-            "roles",
-            {
-                "name": "SIM control",
-                "permissions": [
-                    {"permission": "cabinet.control", "scope": "SIMULATION"}
-                ],
-            },
-        )
-        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(self.post('roles', {'name': 'SIM control', 'permissions': []}).status_code, 400)
         r = self.post(
             "users",
             {
                 "username": "new",
+                "admin_password": "test-password",
                 "password": "Long-password-347!",
-                "roles": [r.json()["id"]],
+                "roles": [Group.objects.get(name="Storekeeper").pk],
             },
         )
         self.assertEqual(r.status_code, 201, r.content)
@@ -402,8 +410,8 @@ class ConsoleTests(TestCase):
         self.assertIsNone(restricted['active_errors'])
         self.assertIsNone(restricted['pending_sync'])
         self.grant('alarm.view')
-        self.grant('inventory.view')
+        self.grant('inventory.view')  # Even a legacy extra grant cannot widen Operator.
         authorized = self.client.get('/api/ipcs?source_type=SIMULATION').json()[0]
         self.assertEqual(authorized['active_errors'], 1)
-        self.assertEqual(authorized['pending_sync'], 1)
+        self.assertIsNone(authorized['pending_sync'])
         self.assertEqual(PhysicalTransaction.objects.get(device=d).status, 'PENDING')

@@ -18,7 +18,7 @@ export function SimulationFaultMonitor({ session, permissions, onSessionExpired 
   useLanguage()
   const location = useLocation()
   const health = useQuery({ queryKey: ['cabinet-operation-health'], queryFn: async () => (await systemAPI.getSystemHealth()).data, refetchInterval: 1000 })
-  const cabinets = useQuery({ queryKey: ['cabinets', 'list'], queryFn: async () => (await cabinetAPI.list()).data, refetchInterval: 2000 })
+  const cabinets = useQuery({ queryKey: ['cabinets', 'list'], queryFn: async () => (await cabinetAPI.list()).data, refetchInterval: 2000, enabled: permissions.includes('cabinet.view') || permissions.includes('inventory.view') })
   const displayedId = location.pathname.match(/^\/cabinets\/([^/]+)\/?$/)?.[1]
   const displayedGroup = cabinets.data?.find((cabinet: any) => String(cabinet.id) === displayedId)?.cabinet_index
   const [incident, setIncident] = useState<any>(null)
@@ -31,7 +31,7 @@ export function SimulationFaultMonitor({ session, permissions, onSessionExpired 
   // A disconnected cabinet does not imply a system-wide connection loss.
   const anyCabinetConnected = !health.isError && !!device?.serial_connected &&
     states.some(entry => entry.online)
-  const connectionLost = device?.device_type === 'IPCSIM' && !anyCabinetConnected
+  const connectionLost = permissions.includes('ipc.view') && device?.device_type === 'IPCSIM' && !anyCabinetConnected
   const disconnectedGroups = states.filter(entry => !entry.online).map(entry => entry.cabinet_index)
   const state = states.find(entry => entry.cabinet_index === incident?.cabinetIndex)
   const cabinet = cabinets.data?.find((entry: any) => entry.cabinet_index === incident?.cabinetIndex)

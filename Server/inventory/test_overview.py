@@ -37,13 +37,35 @@ class InventoryOverviewTests(TestCase):
         self.assertTrue({'FAILED','CANCELLED','COMPLETED'} <= {t['operation_status'] for t in data['transactions']})
         self.assertEqual({t['sync_status'] for t in data['transactions']},{'Synced','Pending','Failed'})
 
+    def test_command_blocker_mirrors_operation_preconditions(self):
+        from django.utils import timezone
+        from django.db.models import F
+        Operation.objects.all().update(state='failed')
+        sims = Device.objects.filter(device_type='IPCSIM')  # IPCSIM01 and IPCSIM02
+        sims.update(last_seen=timezone.now(), serial_connected=True, acknowledged_revision=F('revision'))
+        Cabinet.objects.filter(device__in=sims).update(configuration_status='pending')
+        blockers = lambda: {l['command_blocker'] for l in self.get_data('SIMULATION')['locations']}
+        self.assertEqual(blockers(), {None})
+        sims.update(simulation_groups=[])
+        self.assertEqual(blockers(), {'simulation_offline'})
+        sims.update(simulation_groups=None, serial_connected=False)
+        self.assertEqual(blockers(), {'serial_disconnected'})
+        sims.update(serial_connected=True)
+        Operation.objects.filter(device__in=sims).update(state='uncertain')
+        self.assertEqual(blockers(), {'pending_operation'})
+        sims.update(last_seen=None)
+        self.assertEqual(blockers(), {'offline'})
+
     def test_requested_topology_distribution_and_capacity(self):
-        self.assertEqual(set(Device.objects.values_list('device_id', flat=True)), {'IPC01', 'IPCSIM01'})
+        self.assertEqual(set(Device.objects.values_list('device_id', flat=True)), {'IPC01', 'IPCSIM01', 'IPCSIM02'})
         self.assertEqual(Cabinet.objects.filter(device_id='IPC01').count(), 1)
         self.assertEqual(Rack.objects.filter(cabinet__device_id='IPC01').count(), 6)
-        self.assertEqual(Cabinet.objects.filter(device_id='IPCSIM01').count(), 22)
-        self.assertTrue(all(Rack.objects.filter(cabinet=cabinet).count() == 6 for cabinet in Cabinet.objects.filter(device_id='IPCSIM01')))
-        self.assertEqual(Rack.objects.filter(cabinet__device_id='IPCSIM01').count(), 132)
+        for identity, indices in (('IPCSIM01', range(1, 12)), ('IPCSIM02', range(12, 23))):
+            cabinets = Cabinet.objects.filter(device_id=identity)
+            self.assertEqual(sorted(cabinets.values_list('cabinet_index', flat=True)), list(indices))
+            self.assertTrue(all(Rack.objects.filter(cabinet=cabinet).count() == 6 for cabinet in cabinets))
+            self.assertEqual(sorted(Rack.objects.filter(cabinet__device_id=identity).values_list('address', flat=True)),
+                             list(range((indices.start - 1) * 6 + 1, indices.stop * 6 - 5)))
         self.assertGreaterEqual(Bin.objects.filter(stock__isnull=False).values('shelf__rack__cabinet_id').distinct().count(), 15)
         self.assertFalse(any(stock.quantity > stock.bin.capacity for stock in Stock.objects.select_related('bin')))
         self.assertEqual(RackStatus.objects.filter(values__status='FAULT').count(), 3)
@@ -59,14 +81,15 @@ class InventoryOverviewTests(TestCase):
             location = entry.to_location or entry.from_location
             expected = 'REAL' if location.shelf.rack.cabinet.domain == 'IPC' else 'SIMULATION'
             self.assertEqual(entry.source_type, expected)
-        for username, role_name in [('demo-admin', 'Admin'), ('demo-supervisor', 'Supervisor'), ('demo-operator', 'Operator')]:
+        for username, role_name in [('demo-admin', 'Admin'), ('demo-storekeeper', 'Storekeeper'), ('demo-operator', 'Operator')]:
             self.assertTrue(User.objects.get(username=username).groups.filter(name=role_name).exists())
 
     def test_source_authorization_and_default(self):
         self.assertEqual({p['source_type'] for p in self.client.get('/api/inventory-overview').json()['products']},{'REAL'})
         sim = self.get_data('SIMULATION')
-        self.assertEqual({l['ipc_id'] for l in sim['locations']},{'IPCSIM01'})
-        role = Group.objects.create(name='Simulation viewer')
+        self.assertEqual({l['ipc_id'] for l in sim['locations']},{'IPCSIM01', 'IPCSIM02'})
+        role = Group.objects.get(name='Storekeeper')
+        RolePermission.objects.filter(role=role).delete()
         user = User.objects.create_user('simulation-reader')
         user.groups.add(role)
         RolePermission.objects.create(role=role,permission='inventory.view',scope='SIMULATION')

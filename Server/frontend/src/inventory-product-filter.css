@@ -1,0 +1,94 @@
+/* A native top-layer popover avoids clipping by filter/table containers. */
+.operator-navigation .inventory-stock-actions {
+  justify-content: flex-end;
+}
+.operator-navigation .inventory-stock-actions:empty {
+  display: none;
+}
+.operator-navigation .inventory-header-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+.inventory-product-filter {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.inventory-product-filter .product-filter-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  text-align: left;
+  font-weight: 400;
+}
+.inventory-product-filter-panel {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 8px 28px #0f172a14;
+  box-sizing: border-box;
+}
+.inventory-product-filter-panel:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.inventory-product-filter-panel > label,
+.inventory-product-filter-panel > footer {
+  flex: 0 0 auto;
+}
+.inventory-product-filter-panel input:not([type=checkbox]) { width: 100%; }
+.inventory-product-filter-panel .product-filter-options {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 6px 2px 2px;
+  scrollbar-gutter: stable;
+}
+.inventory-product-filter-panel .product-filter-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 4px;
+  margin: 0;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.inventory-product-filter-panel .product-filter-option:hover { background: var(--color-primary-soft); }
+.inventory-product-filter-panel input[type=checkbox] {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+}
+.inventory-product-filter-panel .product-filter-option span { min-width: 0; overflow-wrap: anywhere; }
+.inventory-product-filter-panel .product-filter-option strong { font-weight: 600; }
+.inventory-product-filter-panel .product-filter-option small { display: block; color: var(--muted); margin-top: 2px; }
+.inventory-product-filter-panel footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.operator-navigation .inventory-view-switch {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0;
+}
+.operator-navigation .inventory-view-switch .inv-tabs { margin: 0; flex-wrap: wrap; }

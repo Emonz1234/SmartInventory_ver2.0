@@ -9,18 +9,21 @@ from django.db import transaction
 from django.db.models import Sum
 from ipc_core.protocol import checksum
 from .models import PhysicalTransaction, Stock, Bin, Item, Operation, Ledger, InventoryTransaction, AuditLog
-from .permissions import allowed, source
+from .permissions import allowed, source, account_role
 
 
 def auth_records(device):
     for user in get_user_model().objects.filter(is_active=True).prefetch_related('groups').order_by('pk'):
-        permissions = [p for p in ('inventory.view', 'inventory.move', 'cabinet.view', 'cabinet.control') if allowed(user, p, source(device.device_type))]
+        permissions = [p for p in ('inventory.view', 'inventory.move', 'cabinet.view', 'cabinet.control',
+                                   'environment.view', 'alarm.view', 'ipc.view', 'system.manage')
+                       if allowed(user, p, source(device.device_type))]
         if not user.has_usable_password():
             continue
-        if 'inventory.move' in permissions or 'cabinet.control' in permissions:
+        if 'inventory.move' in permissions:
             permissions += ['inventory.add_operation', 'inventory.change_operation']
+        role = account_role(user)
         data = dict(id=user.pk, username=user.username, password_hash=user.password,
-                    permissions=permissions, roles=list(user.groups.order_by('pk').values_list('name', flat=True)))
+                    permissions=permissions, roles=[role] if role else [])
         version = checksum(data)
         data['version'] = version
         data['grant'] = signing.Signer(salt='edge-offline-v1').sign_object(
@@ -67,6 +70,8 @@ def replay(device, payload):
                 shelf__rack__cabinet__device=device)
             item = Item.objects.get(pk=payload['product_id'])
             user = get_user_model().objects.get(pk=payload['user_id'])
+            if not allowed(user, 'inventory.move', source(device.device_type)):
+                raise ValueError('Account no longer has permission to reconcile inventory')
             stock, _ = Stock.objects.select_for_update().get_or_create(item=item, bin=location)
             delta = qty if payload['operation_type']=='PUT' else -qty
             total = Stock.objects.filter(bin=location).aggregate(n=Sum('quantity'))['n'] or 0

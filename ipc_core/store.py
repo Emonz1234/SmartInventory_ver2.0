@@ -25,6 +25,7 @@ class Store:
                 CREATE TABLE IF NOT EXISTS edge_outbox(id TEXT PRIMARY KEY, channel TEXT, body TEXT, attempts INTEGER DEFAULT 0);
                 CREATE TABLE IF NOT EXISTS edge_operations(id TEXT PRIMARY KEY, body TEXT, state TEXT, result TEXT);
                 CREATE TABLE IF NOT EXISTS edge_operation_times(id TEXT PRIMARY KEY,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,completed_at TEXT);
+                CREATE TABLE IF NOT EXISTS edge_command_approvals(id TEXT PRIMARY KEY, message TEXT NOT NULL, received_at TEXT NOT NULL, state TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS edge_runtime(id INTEGER PRIMARY KEY, body TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS hardware_rack_state(address INTEGER PRIMARY KEY, body TEXT NOT NULL);
                 INSERT OR IGNORE INTO edge_migrations VALUES(1);
@@ -109,6 +110,12 @@ class Store:
     def records(self):
         with self.transaction() as db:
             return [json.loads(r[0]) for r in db.execute("SELECT body FROM edge_records ORDER BY key")]
+
+    def usernames(self):
+        """Server account names synced with offline credentials, keyed by user id."""
+        with self.transaction() as db:
+            rows = [json.loads(r[0])['data'] for r in db.execute("SELECT body FROM edge_records WHERE key LIKE 'auth:%'")]
+        return {r['id']: r['username'] for r in rows if 'id' in r and 'username' in r}
 
     def public_records(self):
         with self.transaction() as db:

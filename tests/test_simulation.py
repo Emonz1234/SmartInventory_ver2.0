@@ -29,10 +29,10 @@ def test_actual_simulator_accepts_adapter_commands_and_emits_shared_model():
 
     controller.determine_operationInformation(adapter.encode({"address":7,"action":"CLOSE"}))
     close_events = run_to_idle(controller)
-    assert [event['rack_id'] for event in close_events if event['type'] == 'step_completed'] == [8]
+    assert [event['rack_id'] for event in close_events if event['type'] == 'step_completed'] == [8, 9, 10, 11, 12]
     closed = adapter.parse(controller.opr_messages[controller._local_index(7)]).payload
     assert closed['is_endpoint'] == 1 and closed['state'] == -1
-    assert closed['displacement'] == 0 and controller.current_gap == 2
+    assert closed['displacement'] == 0 and controller.current_gap == 6
     controller.execute_stopRunning()
 
 

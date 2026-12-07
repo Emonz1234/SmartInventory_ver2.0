@@ -1,0 +1,75 @@
+# Supplemental translations for Django admin strings missing from its bundled Vietnamese catalog.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: vi\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Add link"
+msgstr "Liên kết thêm mới"
+
+msgid "Added:"
+msgstr "Đã thêm:"
+
+msgid "After you’ve created a user, you’ll be able to edit more user options."
+msgstr "Sau khi tạo tài khoản, bạn có thể chỉnh sửa thêm các tùy chọn của người dùng."
+
+msgid "Breadcrumbs"
+msgstr "Đường dẫn điều hướng"
+
+msgid "Change or view list link"
+msgstr "Liên kết sửa hoặc xem danh sách"
+
+msgid "Changed:"
+msgstr "Đã thay đổi:"
+
+msgid "Deleted:"
+msgstr "Đã xóa:"
+
+msgid "Disable password-based authentication"
+msgstr "Tắt xác thực bằng mật khẩu"
+
+msgid "Enable password-based authentication"
+msgstr "Bật xác thực bằng mật khẩu"
+
+msgid "Error:"
+msgstr "Lỗi:"
+
+msgid "Filter navigation items"
+msgstr "Lọc mục điều hướng"
+
+msgid "Forgotten your login credentials?"
+msgstr "Bạn quên thông tin đăng nhập?"
+
+msgid "Hide counts"
+msgstr "Ẩn số lượng"
+
+msgid "In case you’ve forgotten, you are:"
+msgstr "Thông tin tài khoản của bạn:"
+
+msgid "Model name"
+msgstr "Tên loại dữ liệu"
+
+msgid "Set password"
+msgstr "Đặt mật khẩu"
+
+msgid "Show counts"
+msgstr "Hiện số lượng"
+
+msgid "Sidebar"
+msgstr "Thanh điều hướng"
+
+msgid "Skip to main content"
+msgstr "Chuyển đến nội dung chính"
+
+msgid "Toggle navigation"
+msgstr "Bật/tắt thanh điều hướng"
+
+msgid "Toggle theme (current theme: auto)"
+msgstr "Đổi giao diện (hiện tại: tự động)"
+
+msgid "Toggle theme (current theme: dark)"
+msgstr "Đổi giao diện (hiện tại: tối)"
+
+msgid "Toggle theme (current theme: light)"
+msgstr "Đổi giao diện (hiện tại: sáng)"

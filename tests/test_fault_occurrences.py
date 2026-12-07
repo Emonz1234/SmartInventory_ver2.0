@@ -78,6 +78,16 @@ def test_different_codes_same_rack_and_separate_racks(faults):
     assert len(result['active_faults'][0]['codes'])>=1
 
 
+def test_http_scope_counts_and_pagination_exclude_other_addresses(faults):
+    occurrence(faults, address=3)
+    occurrence(faults, address=4)
+    data = faults.runtime.faults.overview(addresses={'3'}, limit=1)
+    assert data['history_total'] == 1
+    assert data['summary']['faults_24h'] == 1
+    assert len(data['history']) == 1 and data['history'][0]['address'] == 3
+    assert {row['address'] for row in data['racks']} == {3}
+
+
 def test_communication_loss_never_creates_or_clears_device_fault(faults):
     w=faults
     w.runtime.recovery.lost(1)
@@ -145,18 +155,23 @@ def test_api_filters_ack_and_requires_operator_session(faults,monkeypatch):
     from ipc_core.api import app
     from ipc_core.app.core.config import settings
     from ipc_core import operator_api
+    monkeypatch.setattr(settings, 'EDGE_API_TOKEN', 'isolated-fault-test-token')
     w=faults
     for _ in range(3):occurrence(w)
     app.state.runtime=w.runtime
     client=TestClient(app)
     headers={'Authorization':f'Bearer {settings.EDGE_API_TOKEN}'}
+    assert client.get('/api/faults/overview',headers=headers).status_code==403
+    assert client.post('/api/operator/maintenance/acknowledge',headers=headers,json={}).status_code==403
+    monkeypatch.setattr(operator_api,'session',lambda _, **kwargs: {'identity':{'id':1,'username':'Operator','permissions':['cabinet.control','ipc.view']}})
+    with w.runtime.store.transaction() as db:
+        record = {'key': 'auth:1', 'kind': 'auth', 'data': {'id': 1, 'username': 'Operator', 'permissions': ['cabinet.control','ipc.view']}}
+        db.execute('INSERT INTO edge_records VALUES(?,?,?)', (w.runtime.store.device_id, 'auth:1', json.dumps(record)))
     data=client.get('/api/faults/overview?cabinet=1&rack=3&severity=CRITICAL&status=RESOLVED',headers=headers).json()
     assert data['history_total']==3
     assert client.get(f"/api/faults/{data['history'][0]['id']}",headers=headers).json()['status']=='RESOLVED'
     assert client.get('/api/faults/999999',headers=headers).status_code==404
     assert client.get('/api/faults/overview?hours=0',headers=headers).status_code==422
     body={'address':3,'occurrence_id':data['maintenance_warnings'][0]['latest_occurrence_id']}
-    assert client.post('/api/operator/maintenance/acknowledge',headers=headers,json=body).status_code==403
-    monkeypatch.setattr(operator_api,'session',lambda _: {'identity':{'id':1,'username':'Operator'}})
     assert client.post('/api/operator/maintenance/acknowledge',headers=headers,json=body).status_code==200
     assert overview(w)['maintenance_warnings'][0]['acknowledgement']['username']=='Operator'

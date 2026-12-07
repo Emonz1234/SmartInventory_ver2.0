@@ -7,6 +7,8 @@ import pytest
 
 pytest.importorskip('PyQt6')
 from PyQt6.QtWidgets import QApplication
+from PyQt6.QtCore import QSettings
+from Simulation import i18n
 from PyQt6.QtGui import QFontDatabase
 from pathlib import Path
 from Simulation.main import MainWindow
@@ -26,11 +28,13 @@ def until(app, predicate, timeout=4):
 
 
 @pytest.fixture
-def window(monkeypatch):
+def window(monkeypatch, tmp_path):
     for key in list(os.environ):
         if key.startswith('SIMULATION_SERIAL_PORT'):
             monkeypatch.delenv(key)
     app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(i18n, 'settings', QSettings(str(tmp_path / 'locale.ini'), QSettings.Format.IniFormat))
+    i18n.set_language('en')
     if not QFontDatabase.families():
         for name in ('segoeui.ttf', 'segoeuib.ttf', 'seguisym.ttf'):
             QFontDatabase.addApplicationFont(str(Path(os.environ.get('WINDIR', 'C:/Windows')) / 'Fonts' / name))
@@ -318,7 +322,7 @@ def test_light_and_binary_readings_fit_small_dashboard(window):
     group.localButtons[3].click()
     until(app, lambda: group.light.value() == 1)
     assert group.light.reading.text() == 'ON'
-    assert group.isHardLock.reading.text() == 'UNLOCKED'
+    assert group.isHardLock.reading.text() == i18n.tr('UNLOCKED')
     win.resize(1024, 768)
     for _ in range(5):
         app.processEvents()
@@ -346,13 +350,13 @@ def test_physical_motion_details_show_mm_and_selected_rack(window):
     group.rackButtons[2].click()
     assert group.movementSpeed.value() == 25
     assert group.displacement.value() == pytest.approx(52)
-    assert 'MOVING LEFT' in group.motionDetails.text()
+    assert i18n.tr('MOVING_LEFT') in group.motionDetails.text()
     assert '300 → 200 mm' in group.motionDetails.text()
     assert 'Duration: 4.0 s' in group.motionDetails.text()
     assert 'Progress: 52%' in group.motionDetails.text()
     group.rackButtons[0].click()
     assert group.movementSpeed.value() == 0
-    assert 'State: IDLE' in group.motionDetails.text()
+    assert 'State: ' + i18n.tr('IDLE') in group.motionDetails.text()
 
 
 def test_ventilation_light_and_close_controls_follow_group_state(window):
@@ -370,7 +374,7 @@ def test_ventilation_light_and_close_controls_follow_group_state(window):
     assert '5 gaps' in group.gapStateLineEdit.text()
     assert not group.localButtons[2].isEnabled()
     assert group.localButtons[0].isEnabled()
-    assert 'VENTILATED' in group.motionDetails.text()
+    assert i18n.tr('VENTILATED') in group.motionDetails.text()
     win.resize(1024, 768)
     win.show()
     for _ in range(5):

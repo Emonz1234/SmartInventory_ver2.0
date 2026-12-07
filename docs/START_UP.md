@@ -30,9 +30,9 @@ Kết nối Hardware đã cấu hình, đóng Serial Monitor và bật nguồn. 
 .venv/Scripts/python.exe IPC/main.py
 ```
 
-UI: http://127.0.0.1:8002/ui/. Dùng token IPC và tài khoản Server cấp quyền. Kiểm Server online/revision synchronized; nếu HARDWARE_ENABLED=true, USB COM đúng/baud 115200, kiểm Serial connected/telemetry. ESP32 hiện chỉ telemetry; điều khiển REAL vẫn khóa theo adapter.
+UI: http://127.0.0.1:8002/ui/. Dùng token IPC và tài khoản Server cấp quyền. Kiểm Server online/revision synchronized, USB COM đúng và baud 115200. Khi vận hành REAL, cần HARDWARE_ENABLED=1 ở Server và true ở IPC. Firmware hiện hỗ trợ OPEN/CLOSE/STOP/STATUS/RESET/PING qua USB Serial nhưng chỉ điều khiển address 1; VENTILATE/LIGHT chưa hỗ trợ. Xem [start_up_roles.md](start_up_roles.md) và [ESP32_USB_SERIAL.md](ESP32_USB_SERIAL.md).
 
-IPC dùng chung bản build giao diện hiện tại của IPCSIM và tự nhận chế độ qua `/api/system/health`. IPC quản lý **1 tủ gồm 6 rack (01–06)**: trang Tủ & rack mở trực tiếp tủ được Server cấp (theo ID thực tế), không có bộ chọn nhóm; tổng quan có lưới 6 rack và trạng thái Hardware. Danh mục chưa đồng bộ hoặc khác 1 tủ/6 rack sẽ được thông báo để kiểm tra tại Server. Các trang kho hàng, giao dịch, hoạt động thiết bị, sự cố và môi trường dùng cùng API local, theo dữ liệu REAL của IPC. Firmware hiện chỉ gửi telemetry nên các nút điều khiển rack/đèn/thông gió bị khóa theo `hardware_commands_supported`; không dùng workflow phục hồi Simulation cho IPC.
+IPC dùng chung bản build giao diện hiện tại của IPCSIM và tự nhận chế độ qua `/api/system/health`. IPC quản lý **1 tủ gồm 6 rack (01–06)**: trang Tủ & rack mở trực tiếp tủ được Server cấp (theo ID thực tế), không có bộ chọn nhóm. Danh mục chưa đồng bộ hoặc khác 1 tủ/6 rack sẽ được thông báo để kiểm tra tại Server. Menu kho/kỹ thuật/bảo trì hiển thị theo quyền tài khoản. OPEN/CLOSE còn phụ thuộc trạng thái/ACK/endpoint thực tế và các interlock. Topology sáu rack không chứng minh firmware đã hỗ trợ đủ sáu rack; không dùng workflow phục hồi Simulation cho IPC.
 
 ### SIMULATION: Server → MQTT → IPCSIM → Virtual Serial → Simulation
 
@@ -40,17 +40,20 @@ Terminal riêng tại root:
 
 ```powershell
 .venv/Scripts/python.exe IPCSIM/main.py
+.venv/Scripts/python.exe IPCSIM/main.py --env IPCSIM/instances/IPCSIM02/.env
 ```
 
 Terminal thứ hai tại root:
 
 ```powershell
+$env:SIMULATION_SERIAL_PORT_0 = 'COM2'
+$env:SIMULATION_SERIAL_PORT_11 = 'COM6'
 .venv/Scripts/python.exe Simulation/main.py
 ```
 
 Chọn COM đối diện từng cặp, **Start** group cần dùng. Baud IPCSIM mặc định 9600; listener thử kết nối lại nếu edge khởi động trước Simulation.
 
-UI: http://127.0.0.1:8000/ui/. Dùng token IPCSIM/tài khoản/quyền đã sync. Kiểm Server online, revision synchronized, Serial connected, Simulation online. Server chọn SIMULATION/ALL; REAL dành IPC. Một instance cho mỗi device ID.
+UI: http://127.0.0.1:8000/ui/. Dùng token IPCSIM/tài khoản/quyền đã sync. Kiểm Server online, revision synchronized, Serial connected, Simulation online. Server chọn SIMULATION/ALL; REAL dành IPC. Một instance cho mỗi device ID. Cách tạo tài khoản và sử dụng ba role: [start_up_roles.md](start_up_roles.md).
 
 ## 3. Quick Health Check
 
@@ -80,7 +83,7 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml logs --since 5m --t
 | COM unavailable | Hai đầu COM riêng, baud đúng, đóng Serial Monitor, Start Simulation |
 | Frontend không nối / edge UI 503 | Backend chạy/build IPCSIM frontend; Vite proxy đúng port |
 | Edge offline / chưa sync | Registry/assignment/enabled đúng, worker chạy, MQTT/revision sync |
-| Edge login lỗi | Token đúng edge, tài khoản/quyền sync, SERVER_URL đúng |
+| Edge login lỗi | Token đúng edge, tài khoản/role/quyền đã sync; kiểm MQTT_HOST/password/CA/worker. Login IPC dùng snapshot local |
 | No Python at ... | Tạo lại venv theo FIRST_TIME_CONFIG |
 
 ## 5. Dừng và cập nhật

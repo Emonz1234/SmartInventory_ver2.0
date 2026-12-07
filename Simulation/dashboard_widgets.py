@@ -1,3 +1,8 @@
+try:
+    from .i18n import Label, Button, CheckBox, ComboBox, tr, events, language, set_language
+except ImportError:
+    from i18n import Label, Button, CheckBox, ComboBox, tr, events, language, set_language
+
 """Presentation widgets. No generated readings and no hardware control logic."""
 from collections import deque
 import math
@@ -22,17 +27,25 @@ class MetricCard(QtWidgets.QFrame):
         layout = QtWidgets.QHBoxLayout(self) if compact else QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(10, 6, 10, 6)
         layout.setSpacing(3)
-        heading = QtWidgets.QLabel(f'{icon}  {title}')
+        self.title, self.icon = title, icon
+        heading = Label(f'{icon}  {tr(title)}')
+        self.heading = heading
         heading.setObjectName('metricTitle')
-        self.reading = QtWidgets.QLabel('—')
+        self.reading = Label('—')
         self.reading.setObjectName('reading')
         self.reading.installEventFilter(self)
-        self.unit = QtWidgets.QLabel(unit or 'No data yet')
+        self.unit = Label(unit or 'No data yet')
         self.unit.setObjectName('muted')
         layout.addWidget(heading)
         layout.addWidget(self.reading)
         layout.addWidget(self.unit)
         self.setMinimumHeight(52 if compact else 76)
+        events.changed.connect(self.retranslate)
+
+    def retranslate(self):
+        self.heading.setText(f'{self.icon}  {tr(self.title)}')
+        if self.number is not None:
+            self.display(self.number)
 
     def display(self, value):
         number = float(value)
@@ -45,7 +58,7 @@ class MetricCard(QtWidgets.QFrame):
             self.reading.setStyleSheet(f'color: {color};')
             self.unit.setText('Binary state')
         else:
-            self.reading.setText(f'{number:.2f}')
+            self.reading.setText(QtCore.QLocale().toString(number, 'f', 2))
         self.fit_reading()
 
     def fit_reading(self):
@@ -90,8 +103,13 @@ class RackCanvas(QtWidgets.QWidget):
         self.setMinimumHeight(96)
         self.setMaximumHeight(220)
         self.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
-        self.setToolTip('Select a rack to inspect its readings and operation history')
-        self.setAccessibleName('Six racks with live position, lock and fault status')
+        self.retranslate()
+        events.changed.connect(self.retranslate)
+
+    def retranslate(self):
+        self.setToolTip(tr('Select a rack to inspect its readings and operation history'))
+        self.setAccessibleName(tr('Six racks with live position, lock and fault status'))
+        self.update()
 
     def set_rack(self, rack_id, operation=None, faults=None):
         if operation is not None:
@@ -140,7 +158,7 @@ class RackCanvas(QtWidgets.QWidget):
             painter.drawRoundedRect(gap_rect, 4, 4)
             painter.setFont(QtGui.QFont('Segoe UI', 8))
             painter.drawText(gap_rect, QtCore.Qt.AlignmentFlag.AlignCenter,
-                             'GAP' if width_mm > 50 else f'{width_mm:.0f}')
+                             tr('GAP') if width_mm > 50 else f'{width_mm:.0f}')
         active_rack = gap_state.get('active_rack')
         moving_rack = (gap_state.get('moving') or {}).get('rack_id')
         moving_direction = (gap_state.get('moving') or {}).get('direction')
@@ -167,7 +185,7 @@ class RackCanvas(QtWidgets.QWidget):
             if moving:
                 painter.setPen(QtGui.QColor('#2563eb'))
                 painter.drawText(rect.adjusted(8, 22, -8, -rect.height() + 40),
-                                 QtCore.Qt.AlignmentFlag.AlignLeft, moving_direction or '')
+                                 QtCore.Qt.AlignmentFlag.AlignLeft, tr(moving_direction or ''))
             font.setBold(False)
             painter.setFont(font)
             body = rect.adjusted(12, 34, -12, -39)
@@ -186,11 +204,11 @@ class RackCanvas(QtWidgets.QWidget):
             painter.drawRoundedRect(handle, 2, 2)
             painter.setPen(QtGui.QColor(color))
             painter.drawText(rect.adjusted(9, rect.height() - 34, -9, -16),
-                             QtCore.Qt.AlignmentFlag.AlignCenter, status)
+                             QtCore.Qt.AlignmentFlag.AlignCenter, tr(status))
             painter.setPen(QtGui.QColor('#667b93'))
             painter.drawText(rect.adjusted(9, rect.height() - 18, -9, -1),
                              QtCore.Qt.AlignmentFlag.AlignCenter,
-                             'LIGHT ON' if light_on else 'LIGHT OFF')
+                             tr('LIGHT ON' if light_on else 'LIGHT OFF'))
 
 
 class OperationChart(QtWidgets.QWidget):
@@ -272,7 +290,7 @@ class OperationChart(QtWidgets.QWidget):
             if area.height() <= 0:
                 continue
             painter.setPen(QtGui.QColor(color))
-            painter.drawText(QtCore.QPointF(8, offset + 14), title)
+            painter.drawText(QtCore.QPointF(8, offset + 14), tr(title))
             maximum = max(1.0, max((v[series] for v in samples), default=0) * 1.15)
             for tick in range(4):
                 y = area.bottom() - area.height() * tick / 3
@@ -280,16 +298,16 @@ class OperationChart(QtWidgets.QWidget):
                 painter.drawLine(QtCore.QPointF(area.left(), y), QtCore.QPointF(area.right(), y))
                 painter.setPen(QtGui.QColor('#7b8ca1'))
                 painter.drawText(QtCore.QRectF(0, y - 7, 37, 14), QtCore.Qt.AlignmentFlag.AlignRight,
-                                 f'{maximum * tick / 3:.1f}')
+                                 QtCore.QLocale().toString(maximum * tick / 3, 'f', 1))
             for tick in range(5):
                 x = area.left() + area.width() * tick / 4
                 painter.setPen(QtGui.QColor('#7b8ca1'))
                 painter.drawText(QtCore.QRectF(x - 20, area.bottom() + 4, 40, 16),
                                  QtCore.Qt.AlignmentFlag.AlignCenter, f'{start + (end-start)*tick/4:.0f}')
             painter.drawText(QtCore.QRectF(area.right() - 88, offset + 1, 88, 17),
-                             QtCore.Qt.AlignmentFlag.AlignRight, 'Elapsed time (s)')
+                             QtCore.Qt.AlignmentFlag.AlignRight, tr('Elapsed time (s)'))
             if not samples:
-                painter.drawText(area, QtCore.Qt.AlignmentFlag.AlignCenter, 'Waiting for operation data')
+                painter.drawText(area, QtCore.Qt.AlignmentFlag.AlignCenter, tr('Waiting for operation data'))
                 continue
             points = QtGui.QPolygonF([QtCore.QPointF(area.left() + (v[0]-start)/(end-start)*area.width(),
                                                    area.bottom() - v[series]/maximum*area.height()) for v in samples])

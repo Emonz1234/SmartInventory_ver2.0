@@ -1,3 +1,5 @@
+import { formatNumber as displayNumber } from "../i18n";
+import { t as localeText } from "../i18n";
 import { t as uiText, useLanguage } from '../i18n';
 import { useState, useEffect } from 'react'
 import {
@@ -182,13 +184,13 @@ export const OperationModal = ({
             {/* Affected racks */}
             {affectedRacks.length > 0 && (
               <Box>
-                <Typography variant="subtitle2" sx={{ fontWeight: 'bold', mb: 1 }}> {uiText("Affected Racks (")}{affectedRacks.length})
+                <Typography variant="subtitle2" sx={{ fontWeight: 'bold', mb: 1 }}> {uiText("Affected Racks (")}{displayNumber(affectedRacks.length)})
                 </Typography>
                 <List dense sx={{ bgcolor: '#f5f5f5', borderRadius: 1 }}>
                   {affectedRacks.map((rack) => (
                     <ListItem key={rack.id}>
                       <ListItemText primary={rack.rack_code} />
-                      <Chip label="Processing..." size="small" variant="outlined" />
+                      <Chip label={localeText("Processing...")} size="small" variant="outlined" />
                     </ListItem>
                   ))}
                 </List>

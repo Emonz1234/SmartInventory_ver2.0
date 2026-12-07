@@ -1,3 +1,7 @@
+import AccountManagement from "./AccountManagement.jsx";
+import { t as localeTemplate } from "./i18n";
+import { t as localeText } from "./i18n";
+import { formatDateTime } from "./i18n";
 import {
   t as uiText,
   errorText,
@@ -6,10 +10,16 @@ import {
   LanguageSelector,
   fieldText,
   recordError,
+  systemText,
 } from "./i18n";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import "./server-layout.css";
+import "./server-tables.css";
+import "./server-theme.css";
+import "./inventory-product-filter.css";
+import "./server-overview.css";
 import EnvironmentViews, { MeasurementHistory } from "./EnvironmentViews.jsx";
 import { RecordBrowser, SettingsPanel } from "./RecordViews.jsx";
 import MaintenanceView, {
@@ -17,12 +27,15 @@ import MaintenanceView, {
   maintenanceAlarm,
 } from "./MaintenanceView.jsx";
 import Inventory from "./Inventory.jsx";
+import { routeFilters, routeFromPath, routePath } from "./routes.js";
 import OperationsDashboard from "./OperationsDashboard.jsx";
 import StockWizard from "./StockWizard.jsx";
 import Navigation from "./Navigation.jsx";
 import { Categories, WarehouseOverview } from "./CatalogManagement.jsx";
 import { DeviceTree, IPCDeviceTree, deviceStatus } from "./DeviceViews.jsx";
 import RackCommands from "./RackCommands.jsx";
+import { FaultDetails } from "./FaultDiagnosis.jsx";
+import RoleManagement from "./RoleManagement.jsx";
 import {
   SourceBadge,
   DataTable,
@@ -55,6 +68,8 @@ async function api(path, method = "GET", data) {
       value.error || `Request failed (${response.status})`,
     );
     error.response = { data: value, status: response.status };
+    if (response.status === 401 || response.status === 403)
+      window.dispatchEvent(new Event("server-permissions-changed"));
     throw recordError(error);
   }
   return value;
@@ -149,6 +164,7 @@ function Form({
     [formError, setFormError] = useState("");
   return (
     <form
+      className="server-form"
       onSubmit={async (e) => {
         e.preventDefault();
         const el = e.currentTarget;
@@ -176,7 +192,7 @@ function Form({
         try {
           await submit(data);
         } catch (error) {
-          setFormError(errorText(error));
+          setFormError(error);
         } finally {
           setWorking(false);
         }
@@ -184,7 +200,7 @@ function Form({
     >
       {formError && (
         <p className="error" role="alert">
-          {formError}
+          {errorText(formError)}
         </p>
       )}
       <fieldset disabled={disabled || working}>
@@ -201,6 +217,7 @@ function Form({
                 defaultValue={initial[f.name] ?? (f.multiple ? [] : "")}
                 required={!f.optional}
               >
+                {f.name === "role" && <option value="">{uiText("Roles")}</option>}
                 {f.optional && !f.multiple && <option value="">—</option>}
                 {f.options.map((o) => (
                   <option
@@ -235,7 +252,7 @@ function Form({
             )}
           </label>
         ))}
-        <button type="submit">
+        <button type="submit" className={label === "Lưu" ? "success-action" : undefined}>
           {working ? uiText("Đang lưu…") : uiText(label)}
         </button>
       </fieldset>
@@ -284,7 +301,7 @@ function App() {
       "Connectivity, synchronization and devices managed by each IPC.",
     ),
     Cabinets: text(
-      "Chọn cabinet và rack cần kiểm tra hoặc vận hành.",
+      "Chọn tủ và rack cần kiểm tra hoặc vận hành.",
       "Choose a cabinet and rack to inspect or operate.",
     ),
     Racks: text(
@@ -306,6 +323,8 @@ function App() {
   };
   const [session, setSession] = useState(null),
     [page, setPage] = useState(() => {
+      const linked = routeFromPath();
+      if (linked) return linked.page;
       try {
         const saved = JSON.parse(
           sessionStorage.getItem("server.navigation") || "{}",
@@ -325,15 +344,21 @@ function App() {
   const [selection, setSelection] = useState(null),
     [filters, setFilters] = useState(() => {
       try {
-        return (
-          JSON.parse(sessionStorage.getItem("server.navigation") || "{}")
-            .filters || {}
+        const saved = JSON.parse(
+          sessionStorage.getItem("server.navigation") || "{}",
         );
+        const linked = routeFromPath();
+        // A link opens its own view; saved filters only survive a reload of that same view.
+        if (linked && (saved.page !== linked.page ||
+            (saved.filters?.ui_mode || "") !== (routeFilters(linked).ui_mode || "")))
+          return routeFilters(linked);
+        return saved.filters || {};
       } catch {
         return {};
       }
     }),
     [version, setVersion] = useState(0);
+  const [inventoryToolbarTarget, setInventoryToolbarTarget] = useState(null);
   const [lookup, setLookup] = useState({}),
     [master, setMaster] = useState("shelves"),
     [edit, setEdit] = useState(false),
@@ -345,6 +370,24 @@ function App() {
         JSON.stringify({ page, filters }),
       );
   }, [page, filters, session]);
+  // Each page owns a URL: menu navigation pushes history, redirects (permissions, login) replace it.
+  const pushRoute = useRef(false);
+  useEffect(() => {
+    if (!session?.authenticated) return;
+    const path = routePath(page, filters.ui_mode);
+    if (window.location.pathname !== path)
+      window.history[pushRoute.current ? "pushState" : "replaceState"](null, "", path);
+    pushRoute.current = false;
+  }, [page, filters.ui_mode, session]);
+  const navigateRef = useRef(null);
+  useEffect(() => {
+    const back = () => {
+      const route = routeFromPath();
+      if (route) navigateRef.current(route.page, routeFilters(route), false);
+    };
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
   const seq = useRef(0);
   const detailSequence = useRef(0);
   const can = (permission, scope = source) =>
@@ -367,6 +410,25 @@ function App() {
   }, []);
   useEffect(() => {
     if (!session?.authenticated) return;
+    let live = true;
+    const refreshSession = () => api("session").then((next) => {
+      if (live) setSession((previous) => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
+    }).catch((e) => { if (live) setError(e); });
+    const timer = setInterval(refreshSession, 10000);
+    window.addEventListener("focus", refreshSession);
+    window.addEventListener("server-permissions-changed", refreshSession);
+    return () => {
+      live = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", refreshSession);
+      window.removeEventListener("server-permissions-changed", refreshSession);
+    };
+  }, [session?.authenticated]);
+  useEffect(() => {
+    setData(null);
+    setSelection(null);
+    setEditorOpen(false);
+    if (!session?.authenticated) return;
     const current = pages.find((p) => p[0] === page);
     const target = can(current[2], "ALL")
       ? current
@@ -381,6 +443,10 @@ function App() {
         setSource(scopes[0]);
     }
   }, [session]);
+  useEffect(() => {
+    if (session?.authenticated && page === 'Alarms' && !can('ipc.view') && filters.ui_mode !== 'environment')
+      setFilters((previous) => ({ ...previous, ui_mode: 'environment' }));
+  }, [session, page, source, filters.ui_mode]);
   useEffect(() => {
     if (!session?.authenticated || !can(pages.find((p) => p[0] === page)[2]))
       return;
@@ -487,7 +553,8 @@ function App() {
     }
   }
 
-  function navigate(p, f = {}) {
+  function navigate(p, f = {}, push = true) {
+    pushRoute.current = push && routePath(p, f.ui_mode) !== window.location.pathname;
     ++detailSequence.current;
     setError("");
     setData(null);
@@ -501,6 +568,7 @@ function App() {
     setLookup({});
     setNotice("");
   }
+  navigateRef.current = navigate;
   async function mutate(endpoint, method, d) {
     return act(() => api(endpoint, method, d));
   }
@@ -509,7 +577,7 @@ function App() {
       <main className="login">
         <LanguageSelector />
         <h1>Smart Inventory</h1>
-        <p>{errorText(error) || uiText("Đang kết nối Server…")}</p>
+        <p>{errorText(error) || uiText("Đang kết nối máy chủ…")}</p>
       </main>
     );
   if (!session.authenticated)
@@ -534,7 +602,11 @@ function App() {
             act(async () => {
               const s = await api("session", "POST", d);
               setSession(s);
-              const first = pages.find(
+              const linked = routeFromPath();
+              const first = [
+                ...pages.filter((p) => p[0] === linked?.page),
+                ...pages,
+              ].find(
                 (p) =>
                   s.grants[p[2]]?.length &&
                   (!["user.view", "role.manage", "system.manage"].includes(
@@ -542,7 +614,10 @@ function App() {
                   ) ||
                     s.grants[p[2]].includes("ALL")),
               );
-              if (first) setPage(first[0]);
+              if (first) {
+                setPage(first[0]);
+                setFilters(first[0] === linked?.page ? routeFilters(linked) : {});
+              }
             })
           }
         />
@@ -589,7 +664,7 @@ function App() {
         )
       }
     >
-      <main>
+      <main className={page === "Dashboard" ? "server-overview" : undefined}>
         <PageHeader
           title={pageLabels[page] || uiText(page)}
           description={
@@ -628,13 +703,13 @@ function App() {
                 ? uiText("Dữ liệu mô phỏng")
                 : uiText("Thực tế trước, mô phỏng sau")}
           </span>
-          <button
+          {page === "Inventory" ? <div className="inventory-header-actions" ref={setInventoryToolbarTarget} /> : <button
             className="secondary"
             onClick={() => setVersion((v) => v + 1)}
           >
             {" "}
             {uiText("Làm mới")}{" "}
-          </button>
+          </button>}
         </div>
         {error && (
           <div role="alert" className="error">
@@ -723,6 +798,7 @@ function App() {
                 can={can}
                 navigate={navigate}
                 version={version}
+                grants={session.grants}
               />
             )}
             {page === "Categories" && (
@@ -751,6 +827,7 @@ function App() {
               )}
             {page === "Stock Operations" && (
               <section>
+                {can('inventory.move') && <OperationPanel source={source} can={can} act={act} version={version} initialId={filters.operation_id} />}
                 {can("inventory.move") && (
                   <TechnicalDetails
                     title={text(
@@ -877,9 +954,7 @@ function App() {
                       <button
                         className="link"
                         onClick={() => setSelection(null)}
-                      >
-                        IPC
-                      </button>{" "}
+                      >{" "}{localeText("IPC")}{" "}</button>{" "}
                       → {selection.name}
                     </p>
                     <p>
@@ -913,7 +988,7 @@ function App() {
                         </dd>
                       </div>
                       <div>
-                        <dt>IPC</dt>
+                        <dt>{localeText("IPC")}</dt>
                         <dd>{selection.id}</dd>
                       </div>
                       <div>
@@ -926,7 +1001,7 @@ function App() {
                         <dt>{text("Lần cuối kết nối", "Last seen")}</dt>
                         <dd>
                           {selection.last_seen
-                            ? new Date(selection.last_seen).toLocaleString()
+                            ? formatDateTime(selection.last_seen)
                             : "—"}
                         </dd>
                       </div>
@@ -952,7 +1027,7 @@ function App() {
                     {lookup.groupsError && (
                       <p className="error">
                         {text(
-                          "Chưa tải được danh sách cabinet.",
+                          "Chưa tải được danh sách tủ.",
                           "Cabinet list could not be loaded.",
                         )}
                       </p>
@@ -1072,6 +1147,14 @@ function App() {
                     <p>
                       <StatusBadge value={deviceStatus(selection)} />
                     </p>
+                    {selection.address != null && (
+                      <FaultDetails
+                        key={selection.id}
+                        racks={[selection]}
+                        api={api}
+                        can={can}
+                      />
+                    )}
                     <TechnicalDetails>
                       <dl>
                         {[
@@ -1136,8 +1219,8 @@ function App() {
                 />
                 {can("ipc.manage") && (
                   <section>
-                    <TechnicalDetails title={uiText("Cấu hình cabinet / rack")}>
-                      <h2>{uiText("Cấu hình cabinet / rack")}</h2>
+                    <TechnicalDetails title={uiText("Cấu hình tủ / rack")}>
+                      <h2>{uiText("Cấu hình tủ / rack")}</h2>
                       <Form
                         fields={[
                           number("id"),
@@ -1147,7 +1230,7 @@ function App() {
                         ]}
                         submit={(d) => mutate("cabinets", "PATCH", d)}
                       />
-                      <h3>{uiText("Phân công cabinet cho IPC")}</h3>
+                      <h3>{uiText("Phân công tủ cho IPC")}</h3>
                       <Form
                         fields={[
                           number("cabinet_id"),
@@ -1162,6 +1245,7 @@ function App() {
             )}
             {page === "Environment" && (
               <section className="environment-panel">
+                <header className="environment-heading">
                 <h2>
                   {filters.ui_mode === "history"
                     ? text("Lịch sử đo", "Measurement history")
@@ -1169,6 +1253,11 @@ function App() {
                       ? text("Cảm biến", "Sensors")
                       : text("Tổng quan môi trường", "Environment overview")}
                 </h2>
+                <p className="muted">{text(
+                  "Theo dõi số đo gần nhất và lịch sử theo IPC, tủ, rack và khoảng thời gian đã chọn.",
+                  "Monitor latest readings and history for the selected IPC, cabinet, rack and time range.",
+                )}</p>
+                </header>
                 <Form
                   fields={[
                     {
@@ -1193,7 +1282,7 @@ function App() {
                                 value: row.cabinet_id,
                                 label:
                                   row.cabinet_code ||
-                                  `Cabinet ${row.cabinet_index}`,
+                                  localeTemplate("Cabinet {0}", row.cabinet_index),
                               },
                             ]),
                         ).values(),
@@ -1212,7 +1301,7 @@ function App() {
                                 value: row.rack_id,
                                 label:
                                   row.location ||
-                                  `Rack ${row.rack_index ?? row.rack_id}`,
+                                  localeTemplate("Rack {0}", row.rack_index ?? row.rack_id),
                               },
                             ]),
                         ).values(),
@@ -1237,6 +1326,7 @@ function App() {
                     }));
                   }}
                 />
+                <div className="environment-content">
                 {filters.ui_mode !== "history" ? (
                   <EnvironmentViews
                     rows={rows}
@@ -1254,6 +1344,7 @@ function App() {
                     }
                   />
                 )}
+                </div>
               </section>
             )}
             {page === "Alarms" && (
@@ -1273,6 +1364,9 @@ function App() {
                     )}
                   </p>
                 )}
+                <div className="filter-bar alert-filters">
+                <label>
+                  {uiText("Alarm status")}
                 <select
                   aria-label={uiText("Alarm status")}
                   value={filters.active || ""}
@@ -1287,7 +1381,7 @@ function App() {
                   <option value="true">{uiText("Active")}</option>
                   <option value="false">{uiText("Cleared")}</option>
                 </select>
-                <div className="filter-bar">
+                </label>
                   {[
                     ["ui_severity", "severity", text("Mức độ", "Severity")],
                     ["ui_location", "location", text("Vị trí", "Location")],
@@ -1316,7 +1410,7 @@ function App() {
                               .filter(Boolean),
                           ),
                         ].map((value) => (
-                          <option key={value}>{value}</option>
+                          <option key={value} value={value}>{field === 'severity' ? systemText(value) : field === 'code' ? systemText(value, 'alarm') : value}</option>
                         ))}
                       </select>
                     </label>
@@ -1388,7 +1482,7 @@ function App() {
                   {selection.location ||
                     `${selection.device_id} / Rack ${selection.rack_index ?? "—"}`}
                 </p>
-                <p>{new Date(selection.created_at).toLocaleString()}</p>
+                <p>{formatDateTime(selection.created_at)}</p>
                 <p>
                   {selection.active
                     ? text(
@@ -1424,6 +1518,7 @@ function App() {
             )}
             {page === "Inventory" && (
               <Inventory
+                toolbarTarget={inventoryToolbarTarget}
                 api={api}
                 source={source}
                 setSource={setSource}
@@ -1445,11 +1540,11 @@ function App() {
                     Object.groupBy(
                       rows,
                       (r) =>
-                        `${r.source_type} · ${r.area || "Site chưa đặt tên"} / ${r.cabinet} / ${r.rack} / ${r.shelf}`,
+                        `${systemText(r.source_type)} · ${r.area || text('Khu vực chưa đặt tên', 'Unnamed area')} / ${r.cabinet} / ${r.rack} / ${r.shelf}`,
                     ),
                   ).map(([group, locations]) => (
                     <div className="storage-group" key={group}>
-                      <h3>{uiText(group)}</h3>
+                      <h3>{group}</h3>
                       <div className="positions">
                         {locations.map((r) => (
                           <button
@@ -1562,224 +1657,23 @@ function App() {
                 <RecordBrowser rows={rows} kind="audit" />
               </section>
             )}
-            {page === "Users" && (
-              <section>
-                <h2>{uiText("Người dùng")}</h2>
-                <Table
-                  rows={rows.map((r) => ({
-                    ...r,
-                    permission_count: r.permissions?.length ?? 0,
-                  }))}
-                  onSelect={(r) => {
-                    setSelection(r);
-                    setEdit(true);
-                    setEditorOpen(false);
-                  }}
-                  columns={[
-                    "username",
-                    "role_names",
-                    "is_active",
-                    "last_login",
-                  ]}
-                />
-                {canAll("user.manage") && (
-                  <button
-                    onClick={() => {
-                      setSelection(null);
-                      setEdit(false);
-                      setEditorOpen(true);
-                    }}
-                  >
-                    {text("Thêm người dùng", "Add user")}
-                  </button>
-                )}
-                {(selection || editorOpen) && (
-                  <DetailDrawer
-                    title={
-                      selection?.username || text("Thêm người dùng", "Add user")
-                    }
-                    onClose={() => {
-                      setSelection(null);
-                      setEditorOpen(false);
-                    }}
-                  >
-                    {!editorOpen && (
-                      <>
-                        <dl>
-                          <div>
-                            <dt>{text("Vai trò", "Roles")}</dt>
-                            <dd>
-                              {(selection.role_names || []).join(", ") || "—"}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt>{text("Trạng thái", "Status")}</dt>
-                            <dd>
-                              {selection.is_active
-                                ? text("Hoạt động", "Active")
-                                : text("Ngừng sử dụng", "Inactive")}
-                            </dd>
-                          </div>
-                        </dl>
-                        {canAll("user.manage") && (
-                          <button onClick={() => setEditorOpen(true)}>
-                            {text("Chỉnh sửa", "Edit")}
-                          </button>
-                        )}
-                      </>
-                    )}
-                    {canAll("user.manage") && editorOpen && (
-                      <>
-                        <h3>
-                          {edit
-                            ? uiText("Cập nhật người dùng")
-                            : uiText("Tạo người dùng")}
-                        </h3>
-                        <button
-                          className="secondary"
-                          onClick={() => {
-                            setEdit(false);
-                            setSelection(null);
-                          }}
-                        >
-                          {" "}
-                          {uiText("Tạo mới")}{" "}
-                        </button>
-                        <Form
-                          key={edit ? selection?.id : "new"}
-                          disabled={!canAll("user.manage")}
-                          initial={
-                            edit ? selection : { roles: [], is_active: true }
-                          }
-                          fields={[
-                            ...(!edit ? [field("username")] : []),
-                            {
-                              name: "password",
-                              type: "password",
-                              optional: edit,
-                            },
-                            {
-                              name: "is_active",
-                              type: "boolean",
-                              options: ["true", "false"],
-                            },
-                            {
-                              name: "roles",
-                              label: "Roles",
-                              multiple: true,
-                              optional: true,
-                              options: (lookup.roles || []).map((r) => ({
-                                value: r.id,
-                                label: r.name,
-                              })),
-                            },
-                          ]}
-                          submit={(d) =>
-                            mutate("users", edit ? "PATCH" : "POST", {
-                              ...d,
-                              ...(edit ? { id: selection.id } : {}),
-                            })
-                          }
-                        />
-                      </>
-                    )}
-                  </DetailDrawer>
-                )}
-              </section>
-            )}
+            {page === "Users" && <AccountManagement rows={rows} roles={lookup.roles || []} session={session} api={api}
+              onSaved={(id, saved) => setData(current => saved
+                ? current.some(row => row.id === id) ? current.map(row => row.id === id ? saved : row) : [...current, saved]
+                : current.filter(row => row.id !== id))} />}
             {page === "Roles & Permissions" && (
-              <section>
-                <h2>{uiText("Roles & Permissions")}</h2>
-                <p>
-                  {" "}
-                  {uiText(
-                    "Scope: REAL, SIMULATION hoặc ALL. Quyền được kiểm tra tại backend.",
-                  )}{" "}
-                </p>
-                <Table
-                  rows={rows.map((r) => ({
-                    ...r,
-                    permission_count: r.permissions?.length ?? 0,
-                  }))}
-                  onSelect={(r) => {
-                    setSelection(r);
-                    setEdit(true);
-                    setEditorOpen(false);
-                  }}
-                  columns={["name", "permission_count"]}
-                />
-                <button
-                  onClick={() => {
-                    setSelection(null);
-                    setEdit(false);
-                    setEditorOpen(true);
-                  }}
-                >
-                  {text("Thêm vai trò", "Add role")}
-                </button>
-                {(selection || editorOpen) && (
-                  <DetailDrawer
-                    title={selection?.name || text("Thêm vai trò", "Add role")}
-                    onClose={() => {
-                      setSelection(null);
-                      setEditorOpen(false);
-                    }}
-                  >
-                    {!editorOpen && (
-                      <>
-                        <dl>
-                          {(selection.permissions || []).map((grant) => (
-                            <div key={grant.permission}>
-                              <dt>
-                                {permissionLabel(grant.permission, language)}
-                              </dt>
-                              <dd>
-                                <StatusBadge value={grant.scope} />
-                              </dd>
-                            </div>
-                          ))}
-                        </dl>
-                        <button onClick={() => setEditorOpen(true)}>
-                          {text("Chỉnh sửa", "Edit")}
-                        </button>
-                      </>
-                    )}
-                    {editorOpen && (
-                      <>
-                        <h3>
-                          {edit ? uiText("Cập nhật role") : uiText("Tạo role")}
-                        </h3>
-                        <button
-                          className="secondary"
-                          onClick={() => {
-                            setEdit(false);
-                            setSelection(null);
-                          }}
-                        >
-                          {" "}
-                          {uiText("Tạo mới")}{" "}
-                        </button>
-                        <RoleForm
-                          key={edit ? selection?.id : "new"}
-                          initial={edit ? selection : null}
-                          submit={(d) =>
-                            mutate("roles", edit ? "PATCH" : "POST", {
-                              ...d,
-                              ...(edit ? { id: selection.id } : {}),
-                            })
-                          }
-                        />
-                      </>
-                    )}
-                  </DetailDrawer>
-                )}
-              </section>
+              <RoleManagement rows={rows} session={session} api={api} onSaved={saved => {
+                setData(current => current.some(row => row.id === saved.id)
+                  ? current.map(row => row.id === saved.id ? saved : row)
+                  : [...current, saved]);
+              }} />
             )}
             {page === "Settings" && data && (
               <section>
                 <SettingsPanel
                   data={data}
                   submit={(d) => mutate("settings", "PATCH", d)}
+                  isAdmin={session.role === "Admin"}
                 />
               </section>
             )}
@@ -1826,88 +1720,7 @@ function permissionLabel(permission, language) {
   const index = language === "en" ? 1 : 0;
   return `${modules[module]?.[index] || module} · ${actions[action]?.[index] || action}`;
 }
-function RoleForm({ initial, submit }) {
-  const language = useLanguage();
-  const [permissions, setPermissions] = useState([]),
-    [grants, setGrants] = useState(initial?.permissions || []),
-    [name, setName] = useState(initial?.name || ""),
-    [busy, setBusy] = useState(false),
-    [loadError, setLoadError] = useState(false);
-  useEffect(() => {
-    api("permissions")
-      .then(setPermissions)
-      .catch(() => setLoadError(true));
-  }, []);
-  return (
-    <form
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setBusy(true);
-        try {
-          await submit({ name, permissions: grants });
-        } catch {
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      <label>
-        {" "}
-        {uiText("Role name")}{" "}
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-        />
-      </label>
-      {loadError && (
-        <p className="error">
-          {language === "en"
-            ? "Could not load permissions. Close and reopen to retry."
-            : "Không tải được quyền. Đóng và mở lại để thử lại."}
-        </p>
-      )}
-      {[...new Set(permissions.map((p) => p.split(".")[0]))].map((module) => (
-        <fieldset key={module}>
-          <legend>
-            {permissionLabel(`${module}.view`, language).split(" · ")[0]}
-          </legend>
-          <div className="permission-grid">
-            {permissions
-              .filter((p) => p.startsWith(module + "."))
-              .map((p) => (
-                <label key={p}>
-                  {permissionLabel(p, language)}
-                  <select
-                    aria-label={permissionLabel(p, language)}
-                    value={grants.find((g) => g.permission === p)?.scope || ""}
-                    onChange={(e) =>
-                      setGrants([
-                        ...grants.filter((g) => g.permission !== p),
-                        ...(e.target.value
-                          ? [{ permission: p, scope: e.target.value }]
-                          : []),
-                      ])
-                    }
-                  >
-                    <option value="">{uiText("Không cấp")}</option>
-                    {["REAL", "SIMULATION", "ALL"].map((s) => (
-                      <option key={s} value={s}>
-                        {uiText(s)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-          </div>
-        </fieldset>
-      ))}
-      <button disabled={busy || loadError || !permissions.length}>
-        {uiText("Lưu role")}
-      </button>
-    </form>
-  );
-}
+
 function OperationPanel({ source, can, act, version, initialId }) {
   useLanguage();
   const [rows, setRows] = useState([]),
@@ -1941,7 +1754,7 @@ function OperationPanel({ source, can, act, version, initialId }) {
     };
   }, [source, version, initialId]);
   return (
-    <section>
+    <div className="operation-panel">
       <h2>{uiText("Trạng thái thao tác thiết bị")}</h2>
       {error && <p className="error">{errorText(error)}</p>}
       <Table
@@ -1982,7 +1795,7 @@ function OperationPanel({ source, can, act, version, initialId }) {
           />
         </>
       )}
-    </section>
+    </div>
   );
 }
 createRoot(document.getElementById("root")).render(<App />);

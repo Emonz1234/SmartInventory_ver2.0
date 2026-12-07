@@ -23,6 +23,9 @@ FIELDS = {
     "is_skewed",
 }
 
+ENVIRONMENT_FIELDS = {'temperature', 'humidity', 'weight', 'smoke', 'gas', 'gas_alert'}
+ENVIRONMENT_ALARM_PATTERN = r'temperature|temp_high|temp_low|high_temp|low_temp|humid|smoke|gas|environment|dht|mq2|env_sensor'
+
 
 def ingest(device, payload, timestamp):
     rack = Rack.objects.filter(

@@ -353,7 +353,8 @@ class GapMovementController:
                 'MOVING' if state.is_moving else
                 'VENTILATING' if self.system_state == 'VENTILATING' else
                 'VENTILATED' if self.system_state == 'VENTILATED' else
-                'OPEN' if rack_id == self.active_rack else 'CLOSED')}
+                'OPEN' if rack_id == self.active_rack else
+                'CLOSED' if self.current_gap == RACK_COUNT else 'GAP_OPEN')}
                 for rack_id, state in self.racks.items()},
         }
 
@@ -367,15 +368,8 @@ class GapMovementController:
         elif action == 3:
             target_gap = None
         elif action == 2:
-            if self.system_state == 'VENTILATED':
-                target_gap = RACK_COUNT
-            elif self.active_rack != rack_id:
-                return [{
-                    'type': 'command_rejected', 'rack_id': rack_id, 'action': action,
-                    'current_gap': self.current_gap, 'reason': 'Rack is not the active access point',
-                }]
-            else:
-                target_gap = self.current_gap + 1 if self.current_gap < RACK_COUNT else self.current_gap - 1
+            # Closed means every rack is pushed against rack 1 (IPC Master): no access gap left.
+            target_gap = RACK_COUNT
         elif action == 4:
             target_gap = RACK_COUNT
 

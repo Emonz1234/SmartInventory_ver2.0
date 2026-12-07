@@ -1,3 +1,8 @@
+import { formatNumber as displayNumber } from "./i18n";
+import { formatNumber } from "./i18n";
+import { t as localeTemplate } from "./i18n";
+import { t as localeText } from "./i18n";
+import { formatDateTime } from "./i18n";
 import React, { useState } from "react";
 import { useLanguage } from "./i18n";
 import {
@@ -50,7 +55,7 @@ export function MeasurementHistory({ rows, metric, onMetric }) {
     )
     .join(" ");
   return (
-    <>
+    <div className="measurement-history">
       <div className="filter-bar">
         <label>
           {text("Loại dữ liệu", "Metric")}
@@ -100,7 +105,7 @@ export function MeasurementHistory({ rows, metric, onMetric }) {
               <article key={label}>
                 <span>{label}</span>
                 <strong>
-                  {val.toFixed(1)}{" "}
+                  {formatNumber(val, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}{" "}
                   {metrics.find(([key]) => key === metric)?.[3]}
                 </strong>
               </article>
@@ -110,7 +115,7 @@ export function MeasurementHistory({ rows, metric, onMetric }) {
             className="measurement-chart"
             viewBox="0 0 800 230"
             role="img"
-            aria-label={`${metric}: ${points.length} readings`}
+            aria-label={`${metric} · ${localeTemplate('{0} readings', points.length)} · ${metrics.find(([key]) => key === metric)?.[3] || ""}`}
           >
             <line
               x1="40"
@@ -121,15 +126,15 @@ export function MeasurementHistory({ rows, metric, onMetric }) {
               opacity=".25"
             />
             <text x="4" y="45">
-              {max.toFixed(1)}
+              {formatNumber(max, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
             </text>
             <text x="4" y="180">
-              {min.toFixed(1)}
+              {formatNumber(min, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
             </text>
             <polyline
               points={plot}
               fill="none"
-              stroke="var(--primary, #087f86)"
+              stroke="var(--primary)"
               strokeWidth="3"
             />
             {points.map((row, index) => (
@@ -148,19 +153,19 @@ export function MeasurementHistory({ rows, metric, onMetric }) {
                     140
                 }
                 r="3"
-                fill="var(--primary, #087f86)"
+                fill="var(--primary)"
               >
                 <title>
-                  {new Date(row.created_at).toLocaleString()}:{" "}
+                  {formatDateTime(row.created_at)}:{" "}
                   {reading(row, metric)}
                 </title>
               </circle>
             ))}
             <text x="40" y="215">
-              {new Date(first).toLocaleString()}
+              {formatDateTime(first)}
             </text>
             <text x="760" y="215" textAnchor="end">
-              {new Date(last).toLocaleString()}
+              {formatDateTime(last)}
             </text>
           </svg>
         </>
@@ -174,7 +179,7 @@ export function MeasurementHistory({ rows, metric, onMetric }) {
           columns={["created_at", "location", "source_type", metric]}
         />
       </TechnicalDetails>
-    </>
+    </div>
   );
 }
 export default function EnvironmentViews({ rows, mode }) {
@@ -213,7 +218,7 @@ export default function EnvironmentViews({ rows, mode }) {
         })),
     );
     return (
-      <>
+      <div className="environment-sensors">
         <div className="filter-bar">
           <label>
             {text("Loại cảm biến", "Sensor type")}
@@ -282,7 +287,7 @@ export default function EnvironmentViews({ rows, mode }) {
             </TechnicalDetails>
           </DetailDrawer>
         )}
-      </>
+      </div>
     );
   }
   return (
@@ -302,9 +307,7 @@ export default function EnvironmentViews({ rows, mode }) {
                 <span>{label}</span>
                 <strong>
                   {values.length
-                    ? (
-                        values.reduce((a, b) => a + b, 0) / values.length
-                      ).toFixed(1)
+                    ? formatNumber(values.reduce((a, b) => a + b, 0) / values.length, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
                     : "—"}{" "}
                   {unit}
                 </strong>
@@ -321,9 +324,9 @@ export default function EnvironmentViews({ rows, mode }) {
             <span>{text("Phát hiện khói", "Smoke detected")}</span>
             <strong>
               {
-                readings.filter((row) =>
+                readings.some((row) => validNumber(metric(row, "smoke"))) ? displayNumber(readings.filter((row) =>
                   [true, 1, "1"].includes(metric(row, "smoke")),
-                ).length
+                ).length) : "—"
               }
             </strong>
             <small>
@@ -341,14 +344,14 @@ export default function EnvironmentViews({ rows, mode }) {
             <summary>
               {entries[0].device_id || text("Chưa xác định IPC", "Unknown IPC")}{" "}
               <StatusBadge value={entries[0].source_type} />{" "}
-              <small>{entries.length} Rack</small>
+              <small>{displayNumber(entries.length)}{" "}{localeText("Rack")}</small>
             </summary>
             <div className="environment-sensor-grid">
               {entries.map((row) => (
                 <article key={row.id ?? row.rack_id}>
                   <h3>
                     {row.location ||
-                      `Rack ${row.rack_index ?? row.rack_id ?? "—"}`}
+                      localeTemplate("Rack {0}", row.rack_index ?? row.rack_id ?? "—")}
                   </h3>
                   <StatusBadge
                     value={
@@ -380,25 +383,25 @@ export default function EnvironmentViews({ rows, mode }) {
                       <span>{label}</span>
                       <strong>
                         {key === "smoke"
-                          ? metric(row, key) == null
+                          ? !validNumber(metric(row, key))
                             ? "—"
                             : [true, 1, "1"].includes(metric(row, key))
                               ? text("Có khói", "Detected")
                               : text("Không có khói", "No smoke")
                           : valid(metric(row, key))
-                            ? `${Number(metric(row, key)).toFixed(1)} ${unit}`
+                            ? `${formatNumber(metric(row, key), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${unit}`
                             : "—"}
                       </strong>
                     </div>
                   ))}
                   <small>
                     {row.created_at
-                      ? new Date(row.created_at).toLocaleString()
+                      ? formatDateTime(row.created_at)
                       : "—"}
                   </small>
                   <p className="muted">
                     {text(
-                      "Số đo cuối đã nhận; trạng thái online sensor chưa được API cung cấp.",
+                      "Số đo cuối đã nhận; trạng thái trực tuyến sensor chưa được API cung cấp.",
                       "Last received reading; sensor online status is not supplied by the API.",
                     )}
                   </p>

@@ -145,7 +145,7 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm --no-deps 
 docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm --no-deps server python Server/manage.py validate_locations --demo-topology
 ```
 
-Seed gồm 1 cabinet REAL + 22 cabinet SIMULATION, mỗi cabinet 6 rack. Account demo-admin/demo-supervisor/demo-operator có password ngẫu nhiên in một lần, lưu khi seed. REAL trong demo vẫn là dữ liệu mẫu; không seed database vận hành.
+Seed gồm 1 cabinet REAL + 22 cabinet SIMULATION, mỗi cabinet 6 rack. Account demo-admin/demo-storekeeper/demo-operator có password ngẫu nhiên in một lần, lưu khi seed. REAL trong demo vẫn là dữ liệu mẫu; không seed database vận hành.
 
 **Reset development tùy chọn:** dừng IPC/IPCSIM/Simulation rồi chạy `tools/reset_development.ps1 -ConfirmDevelopmentReset`. Lệnh xóa schema development và SQLite edge, migrate/seed lại; chỉ chấp nhận loopback/database inventory. Không dùng reset để khởi động bình thường. Log Compose cuối cùng tại `runtime/reset-development-compose.log`.
 
@@ -189,11 +189,22 @@ SERIAL_GROUP_PORTS={"1":"COM2","2":"COM4"}
 SERIAL_BAUDRATE=9600
 ```
 
+**Hai IPCSIM chạy song song** (`SIMULATION_OWNERS` trong `Server/inventory/simulation_slots.py`): IPCSIM01 sở hữu SIM-C01–C11 (group 1–11, address 1–66), IPCSIM02 sở hữu SIM-C12–C22 (group 12–22, address 67–132). Address/group không đổi. Mỗi instance cần `DEVICE_ID`, `EDGE_API_PORT`, `DB_PATH`, `EDGE_API_TOKEN`, account MQTT riêng (`tools/create_ipcsim_instance.py --device-id IPCSIM02 --api-port <PORT_CHƯA_DÙNG>`; tránh 8000/8002 và port Django dev). Mỗi group một cặp COM ảo riêng, không dùng chung COM giữa hai instance; `SERIAL_PORT` để trống:
+
+```dotenv
+# IPCSIM/.env (IPCSIM01)
+SERIAL_GROUP_PORTS={"1":"<COM_g1>", "2":"<COM_g2>", ..., "11":"<COM_g11>"}
+# IPCSIM/instances/IPCSIM02/.env
+SERIAL_GROUP_PORTS={"12":"<COM_g12>", ..., "22":"<COM_g22>"}
+```
+
+Chỉ khai báo group thực sự đã có cặp COM; group không khai báo coi là offline. Trong Simulation, đầu còn lại của từng cặp: `SIMULATION_SERIAL_PORT_0..10` cho group 1–11 và `SIMULATION_SERIAL_PORT_11..21` cho group 12–22. Database cũ có IPCSIM01 sở hữu cả 22 tủ: Admin đặt số tủ Simulation = 22 trong System Configuration (xác nhận mật khẩu) để chuyển C12–C22 sang IPCSIM02; bị chặn nếu còn operation chưa xong. `bootstrap_inventory` không tự chuyển.
+
 Map edge dùng group 1–22; chọn COM đối diện trong từng group GUI. Chỉ vận hành group đã kết nối. Address = `(cabinet_index - 1) * 6 + rack_index`. Không thêm bridge TCP/MySQL cũ.
 
 **IPC:** mặc định HARDWARE_ENABLED=false. Nhận ESP32 hiện tại: HARDWARE_ENABLED=true, SERIAL_PORT là USB COM thực tế, baud 115200; đóng Serial Monitor. Firmware phát JSON newline qua **USB Serial**, UART2 RX16/TX17 chưa phát telemetry. RACK_ID=1 cần assignment address 1 trên Server; address chưa gán không tạo rack/snapshot giả.
 
-ESP32 gửi DHT11 temperature/humidity, MQ2 ADC gas 0–4095 và gas_alert khi gas > 2000. Smoke là cờ cảnh báo tương thích, không phải phép đo khói riêng. Firmware chưa nhận lệnh điều khiển/chưa gửi ACK hay chuyển động; IPC giữ hardware_commands_supported=false. Bật Serial không mở khóa REAL.
+ESP32 gửi DHT11 temperature/humidity, MQ2 ADC gas 0–4095 và gas_alert khi gas >= 2000. Smoke là cờ cảnh báo tương thích, không phải phép đo khói riêng. Firmware hiện nhận OPEN/CLOSE/STOP/STATUS/RESET/PING và trả ACK/STATE/STATUS qua USB Serial. Vận hành REAL cần HARDWARE_ENABLED=1 ở Server và true ở IPC, cùng các interlock/endpoint/timeout hợp lệ. Firmware hiện chỉ điều khiển address 1, chưa hỗ trợ VENTILATE/LIGHT. Xem [ESP32_USB_SERIAL.md](ESP32_USB_SERIAL.md) và [start_up_roles.md](start_up_roles.md).
 
 Nạp firmware nếu cần: mở `esp32_master_serial/` bằng PlatformIO, chọn esp32dev/USB port thực tế. Không sửa protocol để thử Simulation.
 

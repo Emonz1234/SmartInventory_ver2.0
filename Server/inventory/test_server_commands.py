@@ -12,6 +12,7 @@ from unittest import skipUnless
 from unittest.mock import patch
 from datetime import timedelta
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.db import OperationalError
 from django.test import TransactionTestCase, Client
 from django.utils import timezone
@@ -21,7 +22,8 @@ from ipc_core.app.database.models import inventory, environment, runtime as runt
 from ipc_core.runtime import Runtime
 from ipc_core.adapters import SimulationAdapter
 from Simulation.virtual_serial.virtual_master_controller import MasterCom
-from .models import Device, Cabinet, Rack, Operation
+from .models import Device, Cabinet, Rack, Operation, Outbox
+from .permissions import initialize_roles
 from .services import assign, confirm_operation, expire_operations
 from .mqtt import run_worker
 from .test_mqtt_integration import eventually
@@ -45,7 +47,11 @@ class ServerCommandIntegration(TransactionTestCase):
             with patch.dict(os.environ, dict(
                     MQTT_HOST='127.0.0.1', MQTT_PORT=str(port), MQTT_TLS='0',
                     MQTT_USERNAME='inventory-server', MQTT_PASSWORD='test-broker-password')):
-                user = get_user_model().objects.create_superuser('command-test', '', 'test-only-password')
+                initialize_roles()
+                user = get_user_model().objects.create_user('command-test', password='test-only-password')
+                user.groups.add(Group.objects.get(name='Operator'))
+                keeper = get_user_model().objects.create_user('command-keeper', password='test-only-password')
+                keeper.groups.add(Group.objects.get(name='Storekeeper'))
                 device = Device.objects.create(device_id='command-sim', device_type='IPCSIM', name='Isolated Simulation')
                 cabinet = Cabinet.objects.create(code='TEST-C1', name='Test cabinet', domain='IPCSIM', cabinet_index=1)
                 racks = [Rack.objects.create(cabinet=cabinet, address=i, rack_index=i, name=f'R{i}') for i in range(1, 7)]
@@ -92,6 +98,15 @@ class ServerCommandIntegration(TransactionTestCase):
                 client = Client()
                 client.force_login(user)
                 rack = racks[2]
+                keeper_client = Client()
+                keeper_client.force_login(keeper)
+                for forbidden in ('OPEN', 'CLOSE', 'VENTILATE'):
+                    self.assertEqual(keeper_client.post(f'/api/racks/{rack.pk}/commands',
+                        json.dumps({'command': forbidden}), content_type='application/json').status_code, 403)
+                self.assertFalse(Outbox.objects.filter(channel='command').exists())
+                self.assertEqual(client.post('/api/operations', json.dumps(dict(device_id=device.pk,
+                    rack_id=rack.pk, kind='PUT', quantity=1, request_key='operator-stock-denied')),
+                    content_type='application/json').status_code, 403)
                 def request(action, key):
                     return client.post(f'/api/racks/{rack.pk}/commands',
                         json.dumps(dict(command=action, request_key=key)), content_type='application/json')
@@ -106,7 +121,8 @@ class ServerCommandIntegration(TransactionTestCase):
                     self.assertEqual(request(action, 'test-'+action).json()['id'], str(op.pk))
                     pump()
                     self.assertEqual(len([w for w in writes if 'EXECUTE' in w]), before)
-                    self.assertEqual(request('OPEN', 'blocked-'+action).status_code, 400)
+                    # A completed rack command resolves itself and never blocks the next one.
+                    wait(lambda: Operation.objects.get(pk=op.pk).state == 'confirmed')
                     confirm_operation(user, op.pk, 'Observed actual Simulation endpoint', True)
                     wait(lambda: not edge.store.pending())
                 # A reconciled physical interlock rejects a received command; HTTP 201 never implies motion.
@@ -133,10 +149,11 @@ class ServerCommandIntegration(TransactionTestCase):
                 Device.objects.filter(pk=device.pk).update(serial_connected=True)
                 response = request('OPEN', 'timeout')
                 self.assertEqual(response.status_code, 201)
+                wait(lambda: Outbox.objects.filter(body__command_id=response.json()['id'], attempts__gt=0).exists())
                 Operation.objects.filter(pk=response.json()['id']).update(expires_at=timezone.now()-timedelta(minutes=2))
                 expire_operations()
                 op = Operation.objects.get(pk=response.json()['id'])
-                self.assertEqual((op.state, op.execution_state), ('uncertain', 'timeout'))
+                self.assertEqual((op.state, op.execution_state), ('failed', 'timeout'))
         finally:
             stop.set()
             if edge:

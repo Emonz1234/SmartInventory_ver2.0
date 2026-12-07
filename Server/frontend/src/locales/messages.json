@@ -1,4 +1,57 @@
 {
+  "productFilter.label": ["Sản phẩm hiển thị", "Displayed products"],
+  "productFilter.apply": ["Áp dụng", "Apply"],
+  "productFilter.all": ["Tất cả sản phẩm", "All products"],
+  "productFilter.count": ["Đã chọn {0} sản phẩm", "{0} products selected"],
+  "productFilter.search": ["Tìm theo tên sản phẩm hoặc SKU", "Search product name or SKU"],
+  "productFilter.selectAll": ["Chọn tất cả sản phẩm", "Select all products"],
+  "productFilter.allResults": ["Chọn tất cả kết quả tìm kiếm", "Select all search results"],
+  "productFilter.noResults": ["Không tìm thấy sản phẩm.", "No products found."],
+  "productFilter.noneSelected": ["Không có sản phẩm được chọn.", "No products selected."],
+  "productFilter.manage": ["Quản trị sản phẩm hàng loạt", "Bulk product administration"],
+  "productFilter.viewBy": ["Hiển thị theo:", "Display by:"],
+  "dashboardActivity.index": ["STT", "No."],
+  "dashboardActivity.product": ["Sản phẩm", "Product"],
+  "dashboardActivity.kind": ["Nghiệp vụ", "Operation"],
+  "dashboardActivity.quantity": ["Số lượng", "Quantity"],
+  "dashboardActivity.location": ["Vị trí", "Location"],
+  "dashboardActivity.status": ["Trạng thái", "Status"],
+  "dashboardActivity.time": ["Thời gian", "Time"],
+  "dashboardActivity.empty": ["Chưa có hoạt động.", "No recent activity."],
+  "inventoryActions.open": ["Thao tác", "Actions"],
+  "inventoryActions.backToChoices": ["Quay lại chọn thao tác", "Back to actions"],
+  "inventoryActions.title": ["Thao tác với {0}", "Actions for {0}"],
+  "inventoryActions.permission": ["Không có quyền thao tác với sản phẩm này.", "You cannot operate on this product."],
+  "inventoryActions.otherPending": ["Có giao dịch đã gửi cho sản phẩm khác. Hoàn tất hoặc đối soát giao dịch đó trước khi bắt đầu giao dịch mới.", "A transaction for another product is already in progress. Complete or reconcile it before starting another."],
+  "inventoryActions.keepPending": ["Giao dịch đã gửi sẽ tiếp tục được lưu trong phiên. Đóng popup không hủy lệnh; mở lại đúng sản phẩm hoặc vào Nhập / Xuất để tiếp tục theo dõi và đối soát.", "The sent transaction stays saved in this session. Closing does not cancel the command; reopen this product or Receive / Issue to continue monitoring and reconciliation."],
+  "inventoryActions.unsaved": ["Form có dữ liệu chưa gửi. Bạn có muốn bỏ dữ liệu này?", "The form contains unsent changes. Discard them?"],
+  "inventoryActions.continue": ["Tiếp tục chỉnh sửa / theo dõi", "Continue editing / monitoring"],
+  "inventoryActions.closeKeep": ["Đóng và giữ giao dịch", "Close and keep transaction"],
+  "inventoryActions.discard": ["Bỏ thay đổi", "Discard changes"],
+  "inventoryActions.refreshError": ["Giao dịch đã được xác nhận nhưng chưa tải lại được dữ liệu bảng. Hãy thử tải lại dữ liệu; không gửi lại giao dịch.", "The transaction was confirmed, but the table could not be refreshed. Retry loading the data; do not resend the transaction."],
+  "inventoryActions.resume": ["Tiếp tục giao dịch đã lưu", "Resume saved transaction"],
+  "inventoryActions.finishPending": ["Hoàn tất hoặc đối soát giao dịch đã gửi trước khi chọn thao tác khác.", "Complete or reconcile the sent transaction before choosing another action."],
+  "inventoryActions.noLocation": ["Cần vị trí lưu trữ khả dụng.", "Requires an available storage location."],
+  "inventoryActions.noStock": ["Không có hàng tại vị trí khả dụng.", "No stock at an available location."],
+  "inventoryTable.index": ["STT", "No."],
+  "inventoryTable.product": ["Tên sản phẩm", "Product name"],
+  "inventoryTable.category": ["Loại", "Category"],
+  "inventoryTable.total": ["Số lượng tổng", "Total quantity"],
+  "inventoryTable.available": ["Số lượng khả dụng", "Available quantity"],
+  "inventoryTable.moreLocations": ["+{0} vị trí", "+{0} locations"],
+  "inventoryTable.details": ["Chi tiết", "Details"],
+  "inventoryDetails.information": ["Thông tin sản phẩm", "Product information"],
+  "inventoryDetails.quantities": ["Số lượng và tồn kho", "Quantities and stock"],
+  "inventoryDetails.locations": ["Vị trí lưu trữ", "Storage locations"],
+  "inventoryDetails.sourceSync": ["Nguồn và đồng bộ", "Source and synchronization"],
+  "inventoryDetails.times": ["Thời gian", "Times"],
+  "inventoryDetails.unavailable": ["Sản phẩm không còn trong dữ liệu đang xem.", "The product is no longer in the current dataset."],
+  "inventoryTable.location": ["Vị trí", "Location"],
+  "inventoryTable.source": ["Nguồn", "Source"],
+  "inventoryTable.stock": ["Tồn kho", "Stock"],
+  "inventoryTable.sync": ["Đồng bộ", "Sync"],
+  "inventoryTable.updated": ["Cập nhật", "Updated"],
+  "inventoryTable.actions": ["Thao tác", "Actions"],
   "Active hardware breakdown; wait for an explicit clear snapshot": ["Rack còn trạng thái lỗi. Kiểm tra phần cứng, nhấn reset và chờ ESP32 xác nhận an toàn.", "Rack has an active hardware fault. Inspect the hardware, reset and wait for ESP32 to confirm a safe state."],
   "OPEN_TIMEOUT": ["Mở rack quá 5 giây nhưng chưa nhận limit OPEN. Kiểm tra công tắc giới hạn và chiều quay servo, rồi reset.", "Rack opening timed out without reaching the OPEN limit. Check the limit switch and servo direction, then reset."],
   "CLOSE_TIMEOUT": ["Đóng rack quá 5 giây nhưng chưa nhận limit CLOSE. Kiểm tra công tắc giới hạn và chiều quay servo, rồi reset.", "Rack closing timed out without reaching the CLOSE limit. Check the limit switch and servo direction, then reset."],
@@ -2866,6 +2919,14 @@
     "Mã bản ghi",
     "Record ID"
   ],
+  "Tài khoản": [
+    "Tài khoản",
+    "Account"
+  ],
+  "Tại IPC": [
+    "Tại IPC",
+    "On IPC"
+  ],
   "Mã giao dịch": [
     "Mã giao dịch",
     "Transaction ID"
@@ -3346,6 +3407,10 @@
     "Đã đóng",
     "Closed"
   ],
+  "GAP_OPEN": [
+    "Còn khe tiếp cận",
+    "Access gap open"
+  ],
   "OPENING": [
     "Đang mở",
     "Opening"
@@ -3809,6 +3874,10 @@
   "Simulator does not support this cabinet group yet": [
     "Bộ mô phỏng chưa hỗ trợ nhóm tủ này",
     "Simulator does not support this cabinet group yet"
+  ],
+  "Simulation for this cabinet group is not connected to the IPC": [
+    "Simulation của nhóm tủ này chưa kết nối với IPC",
+    "Simulation for this cabinet group is not connected to the IPC"
   ],
   "Unsupported operation": [
     "Thao tác không được hỗ trợ",
@@ -5174,6 +5243,10 @@
     "Chờ thiết bị",
     "Awaiting device"
   ],
+  "awaiting_operator": [
+    "Chờ IPC xác nhận",
+    "Awaiting IPC operator"
+  ],
   "queued": [
     "Đang chờ xử lý",
     "Queued"
@@ -5185,6 +5258,10 @@
   "timeout": [
     "Hết thời gian chờ phản hồi",
     "Response timeout"
+  ],
+  "not_sent": [
+    "Chưa gửi tới thiết bị",
+    "Not sent to device"
   ],
   "expired": [
     "Lệnh hết hạn",

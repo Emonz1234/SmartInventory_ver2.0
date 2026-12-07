@@ -1,27 +1,11 @@
-const VIETNAM_TIME_ZONE = 'Asia/Ho_Chi_Minh'
-
-const dateTimeFormatter = new Intl.DateTimeFormat('vi-VN', {
-  timeZone: VIETNAM_TIME_ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit'
-})
-
-const timeFormatter = new Intl.DateTimeFormat('vi-VN', {
-  timeZone: VIETNAM_TIME_ZONE,
-  hour: '2-digit',
-  minute: '2-digit'
-})
+import { getLocale, BUSINESS_TIME_ZONE, formatDateTime as sharedDateTime } from '../../../../Server/frontend/src/locales/core.js'
 
 const isVietnamFormattedDate = (value: string): boolean => {
   return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)
 }
 
 export const parseVietnamDate = (value?: string | number | null): Date | null => {
-  if (!value) return null
+  if (value === null || value === undefined || value === '') return null
 
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) return null
@@ -39,26 +23,23 @@ export const parseVietnamDate = (value?: string | number | null): Date | null =>
 }
 
 export const formatDateTime = (value?: string | number | null): string => {
-  if (!value) return '--'
+  if (value === null || value === undefined || value === '') return '--'
   if (typeof value === 'number') {
     const date = parseVietnamDate(value)
-    return date ? dateTimeFormatter.format(date) : '--'
+    return date ? sharedDateTime(date.toISOString()) : '--'
   }
   const trimmed = value.trim()
 
-  if (isVietnamFormattedDate(trimmed)) {
-    return trimmed
-  }
 
   const date = parseVietnamDate(trimmed)
-  return date ? dateTimeFormatter.format(date) : trimmed
+  return date ? sharedDateTime(date.toISOString()) : trimmed
 }
 
 export const formatTimeShort = (value?: string | number | null): string => {
-  if (!value) return '--'
+  if (value === null || value === undefined || value === '') return '--'
 
   const date = parseVietnamDate(value)
   if (!date) return '--'
 
-  return timeFormatter.format(date)
+  return new Intl.DateTimeFormat(getLocale(), { timeZone: BUSINESS_TIME_ZONE, hour: '2-digit', minute: '2-digit' }).format(date)
 }

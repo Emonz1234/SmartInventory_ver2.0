@@ -4,22 +4,22 @@ import json
 import secrets
 from datetime import timedelta
 from django.conf import settings
-from django.contrib.auth.models import Group, Permission, User
+from django.contrib.auth.models import Group, User
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from django.db.models import Q
 from django.utils import timezone
 from Server.inventory.models import (
     AuditLog, Bin, Cabinet, Category, Device, InventoryTransaction, Item, Ledger, Operation, PhysicalTransaction,
-    Rack, RackStatus, RolePermission, Shelf, Stock,
+    Rack, RackStatus, Shelf, Stock,
 )
-from Server.inventory.permissions import PERMISSIONS
 from Server.inventory.services import refresh
+from Server.inventory.simulation_slots import SIMULATION_OWNERS, slot_device
 
 MARKER = 'smart-inventory-demo-v3'
 DEVICES = (
     ('IPC01', 'IPC', 'Physical IPC', ['REAL-C01']),
-    ('IPCSIM01', 'IPCSIM', 'Simulation IPC', [f'SIM-C{i:02d}' for i in range(1, 23)]),
+    *((identity, 'IPCSIM', f'Simulation IPC {identity[-2:]}', [f'SIM-C{i:02d}' for i in indices])
+      for identity, indices in SIMULATION_OWNERS),
 )
 CATEGORIES = {
     'MECHANICAL': 'Mechanical',
@@ -84,7 +84,7 @@ BUSY_RACKS = {'SIM-C04-R06'}
 
 
 class Command(BaseCommand):
-    help = 'Seed a deterministic, labelled development inventory for IPC01 and IPCSIM01.'
+    help = 'Seed a deterministic, labelled development inventory for IPC01, IPCSIM01 and IPCSIM02.'
 
     def add_arguments(self, parser):
         parser.add_argument('--allow-demo', action='store_true', help='Required confirmation for development sample data')
@@ -108,8 +108,8 @@ class Command(BaseCommand):
         return self.seed_full(options, queue_sync=options['queue_sync'])
 
     def seed_empty_devices(self, options):
-        if set(Device.objects.values_list('device_id', flat=True)) != {'IPC01', 'IPCSIM01'}:
-            raise CommandError('Expected exactly IPC01 and IPCSIM01 before seeding; use the guarded development reset first.')
+        if set(Device.objects.values_list('device_id', flat=True)) != {identity for identity, *_ in DEVICES}:
+            raise CommandError('Expected exactly IPC01, IPCSIM01 and IPCSIM02 before seeding; use the guarded development reset first.')
         if Item.objects.exists() or Cabinet.objects.exists() or Stock.objects.exists() or InventoryTransaction.objects.exists():
             raise CommandError('Database is not empty; use the guarded development reset before reseeding.')
         # Runtime reset flow always starts from an empty schema. Keep this branch as a guard, not a partial seed.
@@ -137,7 +137,8 @@ class Command(BaseCommand):
                 serial_connected=not queue_sync,
             )
             devices[identity] = device
-            for cabinet_index, cabinet_code in enumerate(cabinet_codes, 1):
+            for cabinet_code in cabinet_codes:
+                cabinet_index = int(cabinet_code[-2:])  # global index == Simulation group; never renumbered per device
                 cabinet = Cabinet.objects.create(
                     code=cabinet_code,
                     name='Physical Cabinet 01' if cabinet_code == 'REAL-C01' else f'Simulation Cabinet {cabinet_index:02d}',
@@ -200,7 +201,7 @@ class Command(BaseCommand):
         PhysicalTransaction.objects.filter(pk=pending.pk).update(received_at=now - timedelta(hours=2))
         AuditLog.objects.create(
             actor=actor, action='demo.seed', resource='fixture', object_id=MARKER,
-            after={'devices': 2, 'cabinets': 23, 'racks': 138, 'products': len(PRODUCTS),
+            after={'devices': len(DEVICES), 'cabinets': 23, 'racks': 138, 'products': len(PRODUCTS),
                    'stock_locations': len(PLACEMENTS), 'inventory_transactions': 43, 'operations': 6,
                    'physical_sync_pending': 1, 'physical_sync_conflicts': 1},
         )
@@ -211,7 +212,7 @@ class Command(BaseCommand):
         if options['dry_run']:
             transaction.set_rollback(True)
         self.stdout.write(json.dumps({
-            'dry_run': options['dry_run'], 'devices': 2, 'cabinets': 23, 'racks': 138,
+            'dry_run': options['dry_run'], 'devices': len(DEVICES), 'cabinets': 23, 'racks': 138,
             'categories': len(CATEGORIES), 'products': len(PRODUCTS), 'stock_locations': len(PLACEMENTS),
             'inventory_transactions': 43, 'operations': 6, 'physical_sync_pending': 1,
             'physical_sync_conflicts': 1,
@@ -219,25 +220,13 @@ class Command(BaseCommand):
         }))
 
     def create_roles(self):
-        groups = {}
-        for name in ('Admin', 'Supervisor', 'Operator'):
-            group, _ = Group.objects.get_or_create(name=name)
-            groups[name] = group
-            permissions = Permission.objects.filter(content_type__app_label='inventory')
-            if name == 'Supervisor':
-                permissions = permissions.filter(Q(codename__startswith='view_') | Q(codename__in=['change_operation', 'add_operation']))
-            elif name == 'Operator':
-                permissions = permissions.filter(codename__startswith='view_')
-            group.permissions.add(*permissions)
-            custom = PERMISSIONS if name == 'Admin' else [p for p in PERMISSIONS if p.endswith('.view')]
-            if name == 'Supervisor':
-                custom += ['cabinet.control', 'inventory.move', 'inventory.create', 'inventory.update', 'alarm.acknowledge']
-            elif name == 'Operator':
-                custom += ['cabinet.control', 'inventory.move', 'alarm.acknowledge']
-            for permission in set(custom):
-                RolePermission.objects.get_or_create(role=group, permission=permission, scope='ALL')
+        from Server.inventory.permissions import initialize_roles, ROLE_PERMISSIONS
+        from Server.inventory.models import RoleDefinition
+        initialize_roles()
+        groups = {'Admin': Group.objects.get(name='Admin')}
+        groups.update({definition.builtin_name: definition.role for definition in RoleDefinition.objects.filter(builtin_name__isnull=False)})
         credentials = {}
-        for name, group in (('demo-admin', 'Admin'), ('demo-supervisor', 'Supervisor'), ('demo-operator', 'Operator')):
+        for name, group in (('demo-admin', 'Admin'), ('demo-storekeeper', 'Storekeeper'), ('demo-operator', 'Operator')):
             password = secrets.token_urlsafe(18)
             user = User.objects.create_user(name, password=password, is_staff=group == 'Admin')
             user.groups.add(groups[group])
@@ -274,8 +263,8 @@ class Command(BaseCommand):
                 request_key=f'TX-DEMO-{index:03d}', **location_kw,
             )
             InventoryTransaction.objects.filter(pk=entry.pk).update(created_at=now - timedelta(days=(index % 18), hours=index % 12))
-            device = devices['IPC01'] if scope == 'REAL' else devices['IPCSIM01']
             rack = racks[rack_code]
+            device = devices['IPC01'] if scope == 'REAL' else devices[slot_device(rack.cabinet.cabinet_index)]
             if rack.cabinet.device_id != device.pk:
                 raise CommandError(f'{rack_code} has a device/source mismatch.')
 
@@ -290,7 +279,7 @@ class Command(BaseCommand):
         for index, (scope, kind, sku, rack_code, state) in enumerate(operation_specs, 1):
             rack = racks[rack_code]
             operation = Operation.objects.create(
-                device=devices['IPC01'] if scope == 'REAL' else devices['IPCSIM01'],
+                device=devices['IPC01'] if scope == 'REAL' else devices[slot_device(rack.cabinet.cabinet_index)],
                 item=items[sku], bin=bins[rack_code], rack=rack, kind=kind, quantity=2,
                 state=state, execution_state=state if state in {'failed', 'cancelled', 'confirmed'} else 'awaiting_device',
                 execution_updated_at=now - timedelta(days=index) if state != 'queued' else None,

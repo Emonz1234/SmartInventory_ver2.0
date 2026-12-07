@@ -3,6 +3,8 @@ from serial_client.esp32_serial import ESP32SerialClient
 import threading
 from datetime import datetime
 import os
+import json
+from pathlib import Path
 
 # Create Flask app with static folder
 app = Flask(__name__, static_folder=os.path.join(os.path.dirname(__file__), 'static'), static_url_path='/static')
@@ -124,7 +126,11 @@ def get_summary():
 # ===== UI =====
 @app.route("/")
 def index():
-    return render_template("index.html")
+    catalog = {}
+    root = Path(__file__).resolve().parents[3] / 'Server/frontend/src/locales'
+    for name in ('messages.json', 'system.json'):
+        catalog.update(json.loads((root / name).read_text(encoding='utf-8')))
+    return render_template("index.html", ui_catalog=catalog)
 
 # ===== HEALTH CHECK =====
 @app.route("/health")

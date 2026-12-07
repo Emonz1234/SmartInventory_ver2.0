@@ -18,13 +18,14 @@ from ipc_core.app.serial import serial_manager
 from ipc_core.app.core.config import settings
 from ipc_core.app.serial.protocol.parser import normalize_smoke_value
 from ipc_core.app.utils.timezone import format_datetime, get_current_time, to_vietnam_timezone
+from ipc_core.operator_projection import Scope
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
 TELEMETRY_ACTIVE_TIMEOUT = timedelta(seconds=15)
 
 
-def get_environment_summary(db: Session):
-    latest = db.query(EnvironmentSnapshot).order_by(EnvironmentSnapshot.id.desc()).first()
+def get_environment_summary(db: Session, rack_ids):
+    latest = db.query(EnvironmentSnapshot).filter(EnvironmentSnapshot.rack_id.in_(rack_ids)).order_by(EnvironmentSnapshot.id.desc()).first()
     if latest is None:
         return {
             "temperature": None,
@@ -114,5 +115,5 @@ def get_dashboard_summary(request: Request, db: Session = Depends(get_db)) -> Di
             ),
             "active_groups": active_cabinets
         },
-        "environment_summary": get_environment_summary(db)
+        "environment_summary": get_environment_summary(db, Scope(request.app.state.runtime).racks)
     }

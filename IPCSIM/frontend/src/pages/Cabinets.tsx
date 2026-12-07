@@ -1,3 +1,4 @@
+import { t as localeTemplate } from "../i18n";
 import { t as sharedText, getLanguage, useLanguage } from '../i18n';
 import { useState } from 'react'
 import { Box, Card, CardContent, Grid, Typography, Button, Stack, Chip, FormControl, InputLabel, Select, MenuItem, Skeleton, Alert } from '@mui/material'
@@ -41,7 +42,7 @@ export const Cabinets = () => {
   const groups = [...new Set(cabinets.map(groupOf))]
   const currentGroup = groups.includes(selectedGroup) ? selectedGroup : groups[0] ?? 0
   const visibleCabinets = cabinets.filter(cabinet => groupOf(cabinet) === currentGroup)
-  const groupLabel = (group: number) => `Cabinet ${String(group * 6 + 1).padStart(2, '0')} \u2013 ${String(group * 6 + 6).padStart(2, '0')}`
+  const groupLabel = (group: number) => localeTemplate("Cabinet {0} – {1}", String(group * 6 + 1).padStart(2, '0'), String(group * 6 + 6).padStart(2, '0'))
   const totalRacks = cabinets.reduce((total, cabinet) => total + (cabinet.rack_count || 0), 0)
   const onlineCabinets = cabinets.filter(cabinet => String(cabinet.status || '').toLowerCase() === 'active').length
   return <Box>
@@ -85,7 +86,7 @@ export const Cabinets = () => {
             {isActive ? <Button component={RouterLink} to={`/cabinets/${cabinet.id}`} variant="outlined" endIcon={<ArrowForward />}>{uiText('Mở chi tiết tủ')}</Button> : <Button disabled variant="outlined" endIcon={<ArrowForward />}>{uiText('Mở chi tiết tủ')}</Button>}
           </Stack>
           {physicalFault && <Box component="details" sx={{mt:1.5,fontSize:14}}><Box component="summary" sx={{cursor:'pointer',color:badgeColor === 'error' ? 'error.main' : 'warning.dark'}}>{uiText('Fault details')}</Box><Stack spacing={0.5} sx={{mt:0.75}}>
-            <Typography variant="body2">{hasRack ? `Rack ${(rackAddress-1)%6+1} · ` : ''}{uiText(fault.error_code || mechanical.system_state)}</Typography>
+            <Typography variant="body2">{hasRack ? localeTemplate("Rack {0} · ", (rackAddress-1)%6+1) : ''}{uiText(fault.error_code || mechanical.system_state)}</Typography>
             {hasPosition && <Typography variant="body2" color="text.secondary">{fault.current_position} → {fault.target_position} mm</Typography>}
           </Stack></Box>}
         </CardContent>

@@ -56,7 +56,13 @@ def receive(route, raw):
             if -10 <= age <= 45:
                 device.last_seen = timezone.now()
                 device.serial_connected = payload.get('serial_connected') is True
-                device.save(update_fields=["last_seen", "serial_connected"])
+                groups = payload.get('simulation_groups')
+                device.simulation_groups = (sorted({g for g in groups if type(g) is int})
+                                            if isinstance(groups, list) else None)
+                faults = payload.get('simulation_faults')
+                device.simulation_faults = ([f for f in faults if isinstance(f, dict) and type(f.get('cabinet_index')) is int][:64]
+                                            if isinstance(faults, list) else None)
+                device.save(update_fields=["last_seen", "serial_connected", "simulation_groups", "simulation_faults"])
                 queue(device, "status", "status.lease", {"expires_at": (timezone.now()+timedelta(seconds=35)).isoformat(), "revision": device.revision})
         elif kind in {"sync.request", "sync.error"}:
             if message.get("dataset_id") != device.pk:
@@ -92,19 +98,38 @@ def receive(route, raw):
                     or payload.get('address') != expected['address'] or payload.get('action') != expected['action']
                     or payload.get('cabinet_index') != (expected['address']-1)//6+1 or state != 'sent'):
                     raise ValueError('Execution result does not match assigned command')
-            if state not in {"sent", "uncertain", "expired", "confirmed", "failed"}:
+            if state not in {"sent", "uncertain", "expired", "confirmed", "failed", "awaiting_approval"}:
                 raise ValueError("Invalid device operation state")
             if state in {"confirmed", "failed"} and op.state != state:
                 raise ValueError("Device cannot confirm official inventory")
-            if op.state == "queued" or (op.state == "uncertain" and state == "sent"):
+            if state == 'awaiting_approval':
+                # The IPC holds the command until its operator confirms; nothing reached Serial yet.
+                if op.state == 'queued' and op.execution_state == 'awaiting_device':
+                    op.execution_state, op.execution_updated_at = 'awaiting_operator', timezone.now()
+                    op.save(update_fields=['execution_state', 'execution_updated_at'])
+            elif op.state == "queued" or (op.state == "uncertain" and state == "sent"):
                 op.state = state
-                if op.execution_state == 'awaiting_device':
+                if op.execution_state == 'awaiting_operator':
+                    # The response window starts when the operator releases the command.
+                    op.expires_at = timezone.now() + timedelta(seconds=30)
+                    op.save(update_fields=['expires_at'])
+                if op.execution_state in {'awaiting_device', 'awaiting_operator'}:
                     op.execution_state = 'sent_to_serial' if state == 'sent' else state
                     op.execution_updated_at = timezone.now()
                 op.save(update_fields=["state", "execution_state", "execution_updated_at"])
             if execution and op.state not in {'confirmed', 'failed', 'cancelled'} and op.execution_state != 'completed':
                 op.execution_state, op.execution_updated_at = execution, timezone.now()
                 op.save(update_fields=['execution_state', 'execution_updated_at'])
+            from .services import complete_command, refresh
+            if complete_command(op):
+                refresh(device)
+            # The edge rejected the command before any Serial write: proof of no
+            # execution, so release the IPC immediately instead of waiting for expiry.
+            if state == 'expired' and payload.get('not_executed') is True and op.state == 'expired':
+                from .services import fail_operation, refresh
+                fail_operation(op, 'Tự động ghi nhận không thành công: IPC từ chối lệnh trước khi gửi Serial. '
+                               + str(payload.get('error', '')), 'rejected')
+                refresh(device)
             RuntimeEvent.objects.create(device=device, message_id=message['message_id'], payload={**payload, 'command_id': str(op.pk)})
             log.info('command.result device=%s command=%s state=%s execution=%s', device.pk, op.pk, state, op.execution_state)
             Outbox.objects.filter(device=device, channel="command", body__message_type="command.execute", body__command_id=str(op.pk)).update(acknowledged=True)
@@ -124,7 +149,8 @@ def receive(route, raw):
                 expected = {'OPEN': 1, 'CLOSE': 2, 'VENTILATE': 3, 'LIGHT': 0}.get(operation.kind, 1)
                 faults = any(payload.get(k) for k in ('is_obstructed', 'is_skewed', 'is_overload_motor'))
                 execution = operation.execution_state
-                if faults:
+                if faults or payload.get('state') == -2:
+                    # -2: the Simulation rejected the command or the movement failed.
                     execution = 'fault'
                 elif payload.get('state') == expected:
                     execution = 'completed' if expected == 0 else 'moving'
@@ -136,6 +162,13 @@ def receive(route, raw):
                     operation.execution_state = execution
                     operation.execution_updated_at = timezone.now()
                     operation.save(update_fields=['execution_state', 'execution_updated_at'])
+                    from .services import complete_command, refresh
+                    if complete_command(operation):
+                        refresh(device)
+            if address is not None:
+                from .services import settle_cabinet
+                for cabinet in device.cabinet_set.filter(rack__address=address):
+                    settle_cabinet(cabinet)
         else:
             raise ValueError("Unsupported message")
         Receipt.objects.create(device=device, message_id=message["message_id"])
@@ -196,7 +229,7 @@ def run_worker(stop=None):
                 time.sleep(1)
                 continue
             cutoff = timezone.now()-timedelta(seconds=5)
-            from django.db.models import Q, Case, When, Value, IntegerField
+            from django.db.models import F, Q, Case, When, Value, IntegerField
             try:
                 expire_operations()
                 rows = list(Outbox.objects.filter(acknowledged=False, device__enabled=True)
@@ -213,13 +246,18 @@ def run_worker(stop=None):
             batch_started = time.monotonic()
             for out in rows:
                 try:
+                    # A command may reach the edge without a PUBACK. Persist the
+                    # attempt first so expiry never treats it as unsent.
+                    Outbox.objects.filter(pk=out.pk).update(attempts=F('attempts')+1)
                     info = client.publish(topic(out.device_id, "down", out.channel), encode(out.body), qos=1)
                     info.wait_for_publish(timeout=3)
                     if info.is_published():
                         if out.body['message_type'] == 'command.execute':
                             log.info('command.publish device=%s command=%s attempt=%s', out.device_id, out.body['command_id'], out.attempts+1)
-                        update = {"sent_at": timezone.now(), "attempts": out.attempts+1}
-                        if out.channel in {"ack", "status"}:
+                        update = {"sent_at": timezone.now()}
+                        # Recovery requests are not retried: the edge has no
+                        # command journal for them and re-validates the fault.
+                        if out.channel in {"ack", "status"} or out.body['message_type'] == 'command.recovery':
                             update["acknowledged"] = True
                         # An application ACK may race ahead of this PUBACK update.
                         # Never reset an already acknowledged durable message.

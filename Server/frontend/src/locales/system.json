@@ -1,0 +1,2802 @@
+{
+  "Product created successfully.": [
+    "Đã tạo sản phẩm thành công.",
+    "Product created successfully."
+  ],
+  "Xem vị trí": [
+    "Xem vị trí",
+    "View locations"
+  ],
+  "Barcode / QR": [
+    "Mã vạch / QR",
+    "Barcode / QR"
+  ],
+  "Đóng / Close": [
+    "Đóng",
+    "Close"
+  ],
+  "Edge API token": [
+    "Mã truy cập API thiết bị",
+    "Edge API token"
+  ],
+  "Smart Inventory Edge": [
+    "Smart Inventory · Thiết bị IPC",
+    "Smart Inventory · IPC Edge"
+  ],
+  "Tài khoản chưa được cấp quyền. Liên hệ Admin và đồng bộ lại IPC.": [
+    "Tài khoản chưa được cấp quyền. Liên hệ quản trị viên và đồng bộ lại IPC.",
+    "This account has no assigned permissions. Contact an administrator and synchronize the IPC."
+  ],
+  "Checking faults…": [
+    "Đang kiểm tra lỗi…",
+    "Checking faults…"
+  ],
+  "Check faults": [
+    "Kiểm tra lỗi",
+    "Check faults"
+  ],
+  "· LIGHT ON": [
+    "· Đèn bật",
+    "· LIGHT ON"
+  ],
+  "GAP": [
+    "Khe tiếp cận",
+    "GAP"
+  ],
+  "GAP:": [
+    "Khe tiếp cận:",
+    "GAP:"
+  ],
+  "Current action": [
+    "Lệnh hiện tại",
+    "Current action"
+  ],
+  "Selected rack": [
+    "Rack được chọn",
+    "Selected rack"
+  ],
+  "Movement state": [
+    "Trạng thái chuyển động",
+    "Movement state"
+  ],
+  "Light: Auto": [
+    "Đèn: Tự bật khi mở rack",
+    "Light: Auto on rack opening"
+  ],
+  "· {0} command{1} waiting": [
+    "· {0} lệnh đang chờ",
+    "· {0} command{1} waiting"
+  ],
+  "rack": [
+    "rack",
+    "rack"
+  ],
+  "· Mã vạch {0}": [
+    "· Mã vạch {0}",
+    "· Barcode {0}"
+  ],
+  "Server": [
+    "Máy chủ",
+    "Server"
+  ],
+  "REAL SYSTEM": [
+    "Hệ thống thực tế",
+    "Real system"
+  ],
+  "SIMULATION": [
+    "Mô phỏng",
+    "Simulation"
+  ],
+  "REAL": [
+    "Thực tế",
+    "Real"
+  ],
+  "Cabinet {0} / Rack {1}": [
+    "Tủ {0} / Rack {1}",
+    "Cabinet {0} / Rack {1}"
+  ],
+  "Rack ID {0}": [
+    "Mã rack {0}",
+    "Rack ID {0}"
+  ],
+  "{0} readings": [
+    "{0} số đo",
+    "{0} readings"
+  ],
+  "{0} racks": [
+    "{0} rack",
+    "{0} racks"
+  ],
+  "Gas": [
+    "Khí",
+    "Gas"
+  ],
+  "Slot": [
+    "Vị trí",
+    "Slot"
+  ],
+  "Current:": [
+    "Hiện tại:",
+    "Current:"
+  ],
+  "Target:": [
+    "Đích:",
+    "Target:"
+  ],
+  "Command:": [
+    "Lệnh:",
+    "Command:"
+  ],
+  "Run homing": [
+    "Chạy về vị trí gốc",
+    "Run homing"
+  ],
+  "Resume interrupted command": [
+    "Tiếp tục lệnh bị gián đoạn",
+    "Resume interrupted command"
+  ],
+  "Abort interrupted command": [
+    "Hủy lệnh bị gián đoạn",
+    "Abort interrupted command"
+  ],
+  "Movement interrupted at Rack {0}": [
+    "Chuyển động bị gián đoạn tại rack {0}",
+    "Movement interrupted at Rack {0}"
+  ],
+  "Confirm inspection": [
+    "Xác nhận đã kiểm tra",
+    "Confirm inspection"
+  ],
+  "Confirm inspected obstacles, limit sensors and actual reference position.": [
+    "Xác nhận đã kiểm tra vật cản, cảm biến giới hạn và vị trí gốc thực tế.",
+    "Confirm inspected obstacles, limit sensors and actual reference position."
+  ],
+  "Homing moves from the current position. Do not confirm an unverified reference.": [
+    "Lệnh về gốc di chuyển từ vị trí hiện tại. Chỉ xác nhận sau khi đã kiểm tra vị trí gốc.",
+    "Homing moves from the current position. Do not confirm an unverified reference."
+  ],
+  "The same command continues from its saved position.": [
+    "Lệnh hiện tại tiếp tục từ vị trí đã lưu.",
+    "The same command continues from its saved position."
+  ],
+  "The cabinet stops in place; homing is required before a new command.": [
+    "Tủ dừng tại chỗ; cần chạy về gốc trước khi gửi lệnh mới.",
+    "The cabinet stops in place; homing is required before a new command."
+  ],
+  "Return Home complete": [
+    "Đã về vị trí gốc",
+    "Return Home complete"
+  ],
+  "Hardware command failed; inspect the cabinet.": [
+    "Lệnh phần cứng thất bại; hãy kiểm tra tủ.",
+    "Hardware command failed; inspect the cabinet."
+  ],
+  "Ventilating Cabinet": [
+    "Đang thông gió tủ",
+    "Ventilating cabinet"
+  ],
+  "Selected": [
+    "Đã chọn",
+    "Selected"
+  ],
+  "enum.kind.PUT": [
+    "Nhập hàng",
+    "Receive stock"
+  ],
+  "enum.kind.PICK": [
+    "Xuất hàng",
+    "Issue stock"
+  ],
+  "enum.kind.ADJUST": [
+    "Điều chỉnh tồn kho",
+    "Adjust stock"
+  ],
+  "enum.kind.INBOUND": [
+    "Nhập kho",
+    "Inbound"
+  ],
+  "enum.kind.OUTBOUND": [
+    "Xuất kho",
+    "Outbound"
+  ],
+  "enum.kind.MOVE": [
+    "Điều chuyển",
+    "Transfer"
+  ],
+  "enum.kind.BORROW": [
+    "Cho mượn",
+    "Borrow"
+  ],
+  "enum.kind.RETURN": [
+    "Trả hàng",
+    "Return"
+  ],
+  "enum.kind.OPEN": [
+    "Mở rack",
+    "Open rack"
+  ],
+  "enum.kind.CLOSE": [
+    "Đóng rack",
+    "Close rack"
+  ],
+  "enum.kind.HOME": [
+    "Về vị trí gốc",
+    "Return home"
+  ],
+  "enum.kind.VENTILATE": [
+    "Thông gió",
+    "Ventilate"
+  ],
+  "enum.kind.LIGHT": [
+    "Điều khiển đèn",
+    "Control light"
+  ],
+  "enum.action.create": [
+    "Tạo",
+    "Create"
+  ],
+  "enum.action.update": [
+    "Cập nhật",
+    "Update"
+  ],
+  "enum.action.delete": [
+    "Xóa",
+    "Delete"
+  ],
+  "enum.action.post": [
+    "Tạo",
+    "Create"
+  ],
+  "enum.action.patch": [
+    "Cập nhật",
+    "Update"
+  ],
+  "enum.action.login": [
+    "Đăng nhập",
+    "Sign in"
+  ],
+  "enum.action.bootstrap": [
+    "Khởi tạo",
+    "Bootstrap"
+  ],
+  "enum.action.access.denied": [
+    "Từ chối truy cập",
+    "Access denied"
+  ],
+  "enum.action.command.create": [
+    "Gửi lệnh",
+    "Send command"
+  ],
+  "enum.action.confirm": [
+    "Xác nhận",
+    "Confirm"
+  ],
+  "enum.resource.items": [
+    "Hàng hóa",
+    "Items"
+  ],
+  "enum.resource.goods": [
+    "Hàng hóa",
+    "Goods"
+  ],
+  "enum.resource.categories": [
+    "Danh mục",
+    "Categories"
+  ],
+  "enum.resource.users": [
+    "Tài khoản",
+    "Accounts"
+  ],
+  "enum.resource.roles": [
+    "Vai trò",
+    "Roles"
+  ],
+  "enum.resource.settings": [
+    "Cấu hình",
+    "Settings"
+  ],
+  "enum.resource.device": [
+    "Thiết bị",
+    "Device"
+  ],
+  "enum.resource.devices": [
+    "Thiết bị",
+    "Devices"
+  ],
+  "enum.resource.operations": [
+    "Vận hành",
+    "Operations"
+  ],
+  "enum.resource.operation": [
+    "Vận hành",
+    "Operation"
+  ],
+  "enum.resource.inventory": [
+    "Kho hàng",
+    "Inventory"
+  ],
+  "enum.resource.inventory-transactions": [
+    "Giao dịch kho",
+    "Inventory transactions"
+  ],
+  "enum.resource.topology": [
+    "Cấu trúc thiết bị",
+    "Device topology"
+  ],
+  "enum.resource.cabinets": [
+    "Tủ",
+    "Cabinets"
+  ],
+  "enum.resource.racks": [
+    "Rack",
+    "Racks"
+  ],
+  "enum.resource.shelves": [
+    "Tầng kệ",
+    "Shelves"
+  ],
+  "enum.resource.bins": [
+    "Ô chứa",
+    "Bins"
+  ],
+  "enum.resource.session": [
+    "Phiên đăng nhập",
+    "Session"
+  ],
+  "enum.status.success": [
+    "Thành công",
+    "Success"
+  ],
+  "enum.status.denied": [
+    "Bị từ chối",
+    "Denied"
+  ],
+  "enum.status.failed": [
+    "Thất bại",
+    "Failed"
+  ],
+  "enum.status.local_sent": [
+    "Đã gửi tới thiết bị",
+    "Sent to device"
+  ],
+  "enum.status.uncertain": [
+    "Chưa xác định",
+    "Uncertain"
+  ],
+  "enum.status.RECOVERING": [
+    "Đang phục hồi",
+    "Recovering"
+  ],
+  "enum.status.STOPPED": [
+    "Đã dừng",
+    "Stopped"
+  ],
+  "enum.status.COMMUNICATION_LOST": [
+    "Mất liên lạc",
+    "Communication lost"
+  ],
+  "enum.status.REFERENCE_LOST": [
+    "Mất vị trí gốc",
+    "Reference lost"
+  ],
+  "enum.status.OBSTRUCTED": [
+    "Có vật cản",
+    "Obstructed"
+  ],
+  "enum.status.RUNNING": [
+    "Đang chạy",
+    "Running"
+  ],
+  "enum.status.STOPPING": [
+    "Đang dừng",
+    "Stopping"
+  ],
+  "enum.alarm.temperature": [
+    "Nhiệt độ",
+    "Temperature"
+  ],
+  "enum.alarm.humidity": [
+    "Độ ẩm",
+    "Humidity"
+  ],
+  "enum.alarm.smoke": [
+    "Khói",
+    "Smoke"
+  ],
+  "enum.alarm.gas": [
+    "Khí",
+    "Gas"
+  ],
+  "enum.alarm.weight": [
+    "Tải trọng",
+    "Load"
+  ],
+  "enum.alarm.is_obstructed": [
+    "Vật cản",
+    "Obstruction"
+  ],
+  "enum.alarm.is_skewed": [
+    "Lệch rack",
+    "Rack skew"
+  ],
+  "enum.alarm.is_overload_motor": [
+    "Quá tải động cơ",
+    "Motor overload"
+  ],
+  "Chỉ Admin được quản lý vai trò.": [
+    "Chỉ quản trị viên được quản lý vai trò.",
+    "Only an Admin can manage roles."
+  ],
+  "Chọn nhóm nghiệp vụ Operator hoặc Storekeeper.": [
+    "Chọn nhóm nghiệp vụ vận hành hoặc thủ kho.",
+    "Choose the Operator or Storekeeper business role."
+  ],
+  "Danh sách quyền không hợp lệ.": [
+    "Danh sách quyền không hợp lệ.",
+    "Invalid permission list."
+  ],
+  "Không hỗ trợ sửa vai trò Admin.": [
+    "Không hỗ trợ sửa vai trò quản trị viên.",
+    "Editing the Admin role is not supported."
+  ],
+  "Không được chọn quyền trùng.": [
+    "Không được chọn quyền trùng.",
+    "Duplicate permissions are not allowed."
+  ],
+  "Không được đổi nhóm nghiệp vụ của vai trò.": [
+    "Không được đổi nhóm nghiệp vụ của vai trò.",
+    "The business role cannot be changed."
+  ],
+  "Mật khẩu Admin không đúng. Nội dung chỉnh sửa chưa được lưu.": [
+    "Mật khẩu quản trị viên không đúng. Nội dung chỉnh sửa chưa được lưu.",
+    "The current Admin password is incorrect. Your changes have not been saved."
+  ],
+  "Phải giữ quyền xem môi trường và cảnh báo môi trường ở cả hai nguồn.": [
+    "Phải giữ quyền xem môi trường và cảnh báo môi trường ở cả hai nguồn.",
+    "Environment and alert viewing must remain enabled for both sources."
+  ],
+  "Quyền vượt quá phạm vi nghiệp vụ của vai trò.": [
+    "Quyền vượt quá phạm vi nghiệp vụ của vai trò.",
+    "Permissions exceed this role's business boundaries."
+  ],
+  "Trường dữ liệu vai trò không hợp lệ.": [
+    "Trường dữ liệu vai trò không hợp lệ.",
+    "Invalid role fields."
+  ],
+  "Tên vai trò bắt buộc và tối đa 150 ký tự.": [
+    "Tên vai trò bắt buộc và tối đa 150 ký tự.",
+    "A role name is required and must not exceed 150 characters."
+  ],
+  "Tên vai trò hệ thống đã được dành riêng.": [
+    "Tên vai trò hệ thống đã được dành riêng.",
+    "System role names are reserved."
+  ],
+  "Tên vai trò đã tồn tại.": [
+    "Tên vai trò đã tồn tại.",
+    "Role name already exists."
+  ],
+  "A local physical transaction owns the hardware": [
+    "Một giao dịch tại thiết bị đang sử dụng phần cứng.",
+    "A local physical transaction owns the hardware"
+  ],
+  "Account no longer has permission to reconcile inventory": [
+    "Tài khoản không còn quyền đối soát tồn kho.",
+    "Account no longer has permission to reconcile inventory"
+  ],
+  "Account privilege fields cannot be set through this API": [
+    "Không được thay đổi các trường đặc quyền qua API này.",
+    "Account privilege fields cannot be set through this API"
+  ],
+  "Assign exactly one supported business role": [
+    "Hãy gán đúng một vai trò nghiệp vụ hợp lệ.",
+    "Assign exactly one supported business role"
+  ],
+  "Assign exactly one supported role": [
+    "Vui lòng chọn đúng một vai trò được hỗ trợ.",
+    "Assign exactly one supported role"
+  ],
+  "Assign exactly one supported role before accessing this API": [
+    "Cần được gán đúng một vai trò hợp lệ trước khi truy cập chức năng này.",
+    "Assign exactly one supported role before accessing this API"
+  ],
+  "Category is inactive": [
+    "Danh mục đã ngừng sử dụng.",
+    "Category is inactive"
+  ],
+  "Choose KEEP_OPEN or CLOSE": [
+    "Chọn giữ mở hoặc đóng rack.",
+    "Choose KEEP_OPEN or CLOSE"
+  ],
+  "Confirm inspected sensors and reference before recovery": [
+    "Xác nhận đã kiểm tra cảm biến và vị trí gốc trước khi phục hồi.",
+    "Confirm inspected sensors and reference before recovery"
+  ],
+  "Confirm the physical inventory operation first": [
+    "Hãy xác nhận thao tác hàng hóa thực tế trước.",
+    "Confirm the physical inventory operation first"
+  ],
+  "Fault context changed; refresh before recovery": [
+    "Tình trạng lỗi đã thay đổi; hãy làm mới trước khi phục hồi.",
+    "Fault context changed; refresh before recovery"
+  ],
+  "Fault occurrence not found": [
+    "Không tìm thấy lần phát sinh lỗi.",
+    "Fault occurrence not found"
+  ],
+  "Faulted hardware cannot commit inventory": [
+    "Không thể ghi nhận tồn kho khi phần cứng đang lỗi.",
+    "Faulted hardware cannot commit inventory"
+  ],
+  "Full sync required": [
+    "Cần đồng bộ đầy đủ dữ liệu.",
+    "Full sync required"
+  ],
+  "Invalid device operation state": [
+    "Trạng thái vận hành thiết bị không hợp lệ.",
+    "Invalid device operation state"
+  ],
+  "Invalid final operation state": [
+    "Trạng thái kết thúc thao tác không hợp lệ.",
+    "Invalid final operation state"
+  ],
+  "Invalid recovery request": [
+    "Yêu cầu phục hồi không hợp lệ.",
+    "Invalid recovery request"
+  ],
+  "Invalid source_type": [
+    "Nguồn dữ liệu không hợp lệ.",
+    "Invalid source_type"
+  ],
+  "Invalid transaction quantity": [
+    "Số lượng giao dịch không hợp lệ.",
+    "Invalid transaction quantity"
+  ],
+  "Invalid transaction scope or type": [
+    "Phạm vi hoặc loại giao dịch không hợp lệ.",
+    "Invalid transaction scope or type"
+  ],
+  "Inventory movement permission required": [
+    "Cần quyền xuất nhập và điều chuyển hàng hóa.",
+    "Inventory movement permission required"
+  ],
+  "Inventory operations require online Server": [
+    "Thao tác kho cần máy chủ đang kết nối.",
+    "Inventory operations require online Server"
+  ],
+  "Local physical transaction is active": [
+    "Đang có giao dịch thực tế tại thiết bị.",
+    "Local physical transaction is active"
+  ],
+  "Manual commands cannot carry inventory fields": [
+    "Lệnh thủ công không được kèm dữ liệu giao dịch kho.",
+    "Manual commands cannot carry inventory fields"
+  ],
+  "Multiple open cabinets require operator reconciliation": [
+    "Nhiều tủ đang mở; cần người vận hành kiểm tra và đối soát.",
+    "Multiple open cabinets require operator reconciliation"
+  ],
+  "Permission or source scope denied": [
+    "Bạn không có quyền thực hiện hoặc truy cập nguồn dữ liệu này.",
+    "Permission or source scope denied"
+  ],
+  "Physical stock conflict: reconcile Server baseline, then retry this same transaction": [
+    "Tồn kho thực tế xung đột; hãy đối soát với máy chủ rồi thử lại chính giao dịch này.",
+    "Physical stock conflict: reconcile Server baseline, then retry this same transaction"
+  ],
+  "Rack has a pending hardware command": [
+    "Rack đang có lệnh phần cứng chờ xử lý.",
+    "Rack has a pending hardware command"
+  ],
+  "Reconcile the previously open cabinet before switching": [
+    "Hãy kiểm tra và đối soát tủ đang mở trước khi chuyển tủ.",
+    "Reconcile the previously open cabinet before switching"
+  ],
+  "Recovery action is not safe in the current reconciled state": [
+    "Thao tác phục hồi chưa an toàn trong trạng thái hiện tại.",
+    "Recovery action is not safe in the current reconciled state"
+  ],
+  "Request key reused with a different command": [
+    "Mã yêu cầu đã được dùng cho một lệnh khác.",
+    "Request key reused with a different command"
+  ],
+  "Resolve the open cabinet fault before switching": [
+    "Hãy xử lý lỗi của tủ đang mở trước khi chuyển tủ.",
+    "Resolve the open cabinet fault before switching"
+  ],
+  "Resolve the other cabinet workflow before switching": [
+    "Hãy kết thúc quy trình tại tủ khác trước khi chuyển tủ.",
+    "Resolve the other cabinet workflow before switching"
+  ],
+  "Send role or roles, not both": [
+    "Chỉ gửi role hoặc roles, không gửi cả hai.",
+    "Send role or roles, not both"
+  ],
+  "Serial disabled by configuration": [
+    "Kết nối Serial đang bị tắt trong cấu hình.",
+    "Serial disabled by configuration"
+  ],
+  "Simulation Serial is offline": [
+    "Kết nối Serial tới bộ mô phỏng đang ngắt.",
+    "Simulation Serial is offline"
+  ],
+  "Simulation recovery is unavailable for this hardware": [
+    "Phần cứng này không hỗ trợ phục hồi bằng bộ mô phỏng.",
+    "Simulation recovery is unavailable for this hardware"
+  ],
+  "Successful OPEN evidence is required": [
+    "Cần xác nhận thiết bị đã mở rack thành công.",
+    "Successful OPEN evidence is required"
+  ],
+  "The transaction rack is no longer open": [
+    "Rack của giao dịch không còn mở.",
+    "The transaction rack is no longer open"
+  ],
+  "Timestamp requires timezone": [
+    "Thời gian phải kèm múi giờ.",
+    "Timestamp requires timezone"
+  ],
+  "Unknown mechanical state": [
+    "Chưa xác định trạng thái cơ khí.",
+    "Unknown mechanical state"
+  ],
+  "Unsupported device command": [
+    "Thiết bị không hỗ trợ lệnh này.",
+    "Unsupported device command"
+  ],
+  "Unsupported operation fields": [
+    "Dữ liệu thao tác chứa trường không được hỗ trợ.",
+    "Unsupported operation fields"
+  ],
+  "Wait for a fresh, safe Simulation state": [
+    "Chờ bộ mô phỏng cập nhật trạng thái mới và an toàn.",
+    "Wait for a fresh, safe Simulation state"
+  ],
+  "Wait for a safe Simulation state before finishing": [
+    "Chờ bộ mô phỏng ở trạng thái an toàn trước khi kết thúc.",
+    "Wait for a safe Simulation state before finishing"
+  ],
+  "Wait for the target rack to be safely open before confirmation": [
+    "Chờ rack đích mở an toàn trước khi xác nhận.",
+    "Wait for the target rack to be safely open before confirmation"
+  ],
+  "Simulation Monitor": [
+    "Giám sát mô phỏng",
+    "Simulation Monitor"
+  ],
+  "Group {0}  /  Rack monitoring": [
+    "Nhóm {0}  /  Giám sát rack",
+    "Group {0}  /  Rack monitoring"
+  ],
+  "SMART INVENTORY   /   SIMULATION WORKSPACE": [
+    "SMART INVENTORY   /   KHÔNG GIAN MÔ PHỎNG",
+    "SMART INVENTORY   /   SIMULATION WORKSPACE"
+  ],
+  "01   RACK OVERVIEW": [
+    "01   TỔNG QUAN RACK",
+    "01   RACK OVERVIEW"
+  ],
+  "02   CONNECTION & CONTROL": [
+    "02   KẾT NỐI VÀ ĐIỀU KHIỂN",
+    "02   CONNECTION & CONTROL"
+  ],
+  "03   ENVIRONMENT & SENSORS": [
+    "03   MÔI TRƯỜNG VÀ CẢM BIẾN",
+    "03   ENVIRONMENT & SENSORS"
+  ],
+  "04   OPERATION · LIVE HISTORY": [
+    "04   VẬN HÀNH · LỊCH SỬ TRỰC TIẾP",
+    "04   OPERATION · LIVE HISTORY"
+  ],
+  "05   FAULT SIMULATION": [
+    "05   MÔ PHỎNG LỖI",
+    "05   FAULT SIMULATION"
+  ],
+  "Click a rack to select · Green: open / ventilated · Yellow: light on": [
+    "Bấm để chọn rack · Xanh: mở / thông gió · Vàng: đèn bật",
+    "Click a rack to select · Green: open / ventilated · Yellow: light on"
+  ],
+  "Serial port": [
+    "Cổng Serial",
+    "Serial port"
+  ],
+  "Start Simulating": [
+    "Bắt đầu mô phỏng",
+    "Start simulating"
+  ],
+  "Move the access gap back to the right of Rack 6": [
+    "Đưa khe tiếp cận về bên phải rack 6",
+    "Move the access gap back to the right of Rack 6"
+  ],
+  "Ventilate group": [
+    "Thông gió nhóm",
+    "Ventilate group"
+  ],
+  "Light on": [
+    "Bật đèn",
+    "Light on"
+  ],
+  "No operation data": [
+    "Chưa có dữ liệu vận hành",
+    "No operation data"
+  ],
+  "Readings from the selected simulated rack": [
+    "Số đo từ rack mô phỏng đang chọn",
+    "Readings from the selected simulated rack"
+  ],
+  "Hard Locked": [
+    "Khóa cứng",
+    "Hard locked"
+  ],
+  "Binary state": [
+    "Trạng thái bật/tắt",
+    "Binary state"
+  ],
+  "Select a rack to inspect physical movement": [
+    "Chọn rack để xem chuyển động thực tế",
+    "Select a rack to inspect physical movement"
+  ],
+  "Apply / clear faults": [
+    "Áp dụng / xóa lỗi",
+    "Apply / clear faults"
+  ],
+  "Physical checkboxes": [
+    "Lỗi cơ khí được đánh dấu",
+    "Physical checkboxes"
+  ],
+  "Temporary stop": [
+    "Dừng tạm thời",
+    "Temporary stop"
+  ],
+  "Limit sensor inconsistent": [
+    "Cảm biến giới hạn không nhất quán",
+    "Limit sensor inconsistent"
+  ],
+  "Sensor confirmation timeout": [
+    "Hết thời gian chờ cảm biến",
+    "Sensor confirmation timeout"
+  ],
+  "Reference lost": [
+    "Mất vị trí gốc",
+    "Reference lost"
+  ],
+  "Fatal drive error": [
+    "Lỗi truyền động nghiêm trọng",
+    "Fatal drive error"
+  ],
+  "Inject fault": [
+    "Tạo lỗi mô phỏng",
+    "Inject fault"
+  ],
+  "Fault fixed": [
+    "Đã khắc phục lỗi",
+    "Fault fixed"
+  ],
+  "Resume (standalone)": [
+    "Tiếp tục (độc lập)",
+    "Resume (standalone)"
+  ],
+  "●   GROUP {0}": [
+    "●   NHÓM {0}",
+    "●   GROUP {0}"
+  ],
+  "Standalone (no IPC connection)": [
+    "Độc lập (không kết nối IPC)",
+    "Standalone (no IPC connection)"
+  ],
+  "Simulation end of a virtual COM pair; IPCSIM uses the other end.": [
+    "Đầu COM ảo của bộ mô phỏng; IPCSIM dùng đầu còn lại.",
+    "Simulation end of a virtual COM pair; IPCSIM uses the other end."
+  ],
+  "Standalone commands; connected mode receives commands from IPCSIM.": [
+    "Lệnh ở chế độ độc lập; khi kết nối, nhận lệnh từ IPCSIM.",
+    "Standalone commands; connected mode receives commands from IPCSIM."
+  ],
+  "Port {0} is already used by another group": [
+    "Cổng {0} đã được nhóm khác sử dụng",
+    "Port {0} is already used by another group"
+  ],
+  "Starting...": [
+    "Đang khởi động…",
+    "Starting…"
+  ],
+  "Stopping...": [
+    "Đang dừng…",
+    "Stopping…"
+  ],
+  "Serial error - see details": [
+    "Lỗi Serial - xem chi tiết",
+    "Serial error - see details"
+  ],
+  "Turn light off": [
+    "Tắt đèn",
+    "Turn light off"
+  ],
+  "Turn light on": [
+    "Bật đèn",
+    "Turn light on"
+  ],
+  "Close group": [
+    "Đóng nhóm",
+    "Close group"
+  ],
+  "Ventilating…": [
+    "Đang thông gió…",
+    "Ventilating…"
+  ],
+  "Start this group to operate its racks.": [
+    "Khởi động nhóm này để vận hành rack.",
+    "Start this group to operate its racks."
+  ],
+  "Connected mode: send commands from IPCSIM.": [
+    "Chế độ kết nối: gửi lệnh từ IPCSIM.",
+    "Connected mode: send commands from IPCSIM."
+  ],
+  "Wait for the current movement to complete.": [
+    "Chờ chuyển động hiện tại hoàn tất.",
+    "Wait for the current movement to complete."
+  ],
+  "Clear the fault before moving racks.": [
+    "Xử lý lỗi trước khi di chuyển rack.",
+    "Clear the fault before moving racks."
+  ],
+  "This rack is already open.": [
+    "Rack này đã mở.",
+    "This rack is already open."
+  ],
+  "Open the access aisle for rack {0}.": [
+    "Mở lối tiếp cận rack {0}.",
+    "Open the access aisle for rack {0}."
+  ],
+  "Close the access aisle for rack {0}.": [
+    "Đóng lối tiếp cận rack {0}.",
+    "Close the access aisle for rack {0}."
+  ],
+  "Close the ventilated group.": [
+    "Đóng nhóm đang thông gió.",
+    "Close the ventilated group."
+  ],
+  "Select the open rack to close it.": [
+    "Chọn rack đang mở để đóng.",
+    "Select the open rack to close it."
+  ],
+  "This group is already ventilated.": [
+    "Nhóm này đang thông gió.",
+    "This group is already ventilated."
+  ],
+  "Space all six racks evenly for ventilation.": [
+    "Giãn đều sáu rack để thông gió.",
+    "Space all six racks evenly for ventilation."
+  ],
+  "Select a rack to inspect its readings and operation history": [
+    "Chọn rack để xem số đo và lịch sử vận hành",
+    "Select a rack to inspect its readings and operation history"
+  ],
+  "Six racks with live position, lock and fault status": [
+    "Sáu rack với vị trí, khóa và trạng thái lỗi trực tiếp",
+    "Six racks with live position, lock and fault status"
+  ],
+  "Waiting for operation data": [
+    "Đang chờ dữ liệu vận hành",
+    "Waiting for operation data"
+  ],
+  "No Data Available": [
+    "Chưa có dữ liệu",
+    "No data available"
+  ],
+  "Waiting for sensor data from ESP32...": [
+    "Đang chờ dữ liệu cảm biến từ ESP32…",
+    "Waiting for sensor data from ESP32…"
+  ],
+  "IPC Sensor Dashboard": [
+    "Bảng giám sát cảm biến IPC",
+    "IPC Sensor Dashboard"
+  ],
+  "Live Monitoring": [
+    "Giám sát trực tiếp",
+    "Live monitoring"
+  ],
+  "System Overview": [
+    "Tổng quan hệ thống",
+    "System overview"
+  ],
+  "Monitoring of all racks and environmental sensors": [
+    "Giám sát tất cả rack và cảm biến môi trường",
+    "Monitoring of all racks and environmental sensors"
+  ],
+  "Error Racks": [
+    "Rack đang lỗi",
+    "Faulted racks"
+  ],
+  "Avg Temperature": [
+    "Nhiệt độ trung bình",
+    "Average temperature"
+  ],
+  "Max Gas Level": [
+    "Mức khí cao nhất",
+    "Maximum gas level"
+  ],
+  "Temperature & Humidity": [
+    "Nhiệt độ và độ ẩm",
+    "Temperature & humidity"
+  ],
+  "Gas Level": [
+    "Mức khí",
+    "Gas level"
+  ],
+  "Temperature (°C)": [
+    "Nhiệt độ (°C)",
+    "Temperature (°C)"
+  ],
+  "Humidity (%)": [
+    "Độ ẩm (%)",
+    "Humidity (%)"
+  ],
+  "Gas Level (ppm)": [
+    "Mức khí (ppm)",
+    "Gas level (ppm)"
+  ],
+  "Last update": [
+    "Cập nhật lần cuối",
+    "Last update"
+  ],
+  "Position": [
+    "Vị trí",
+    "Position"
+  ],
+  "DANGER": [
+    "Nguy hiểm",
+    "Danger"
+  ],
+  "HIGH": [
+    "Cao",
+    "High"
+  ],
+  "Operation status": [
+    "Trạng thái vận hành",
+    "Operation status"
+  ],
+  "Không có lỗi": [
+    "Không có lỗi",
+    "No faults"
+  ],
+  "Resume operation": [
+    "Tiếp tục thao tác",
+    "Resume operation"
+  ],
+  "Abort operation": [
+    "Hủy thao tác",
+    "Abort operation"
+  ],
+  "Verify reference before homing": [
+    "Xác minh vị trí gốc trước khi về gốc",
+    "Verify reference before homing"
+  ],
+  "Waiting for Simulation snapshot": [
+    "Đang chờ trạng thái Simulation",
+    "Waiting for Simulation snapshot"
+  ],
+  "RECOVERING": [
+    "Đang phục hồi",
+    "Recovering"
+  ],
+  "STOPPED": [
+    "Đã dừng",
+    "Stopped"
+  ],
+  "COMMUNICATION_LOST": [
+    "Mất liên lạc",
+    "Communication lost"
+  ],
+  "OBSTRUCTED": [
+    "Có vật cản",
+    "Obstructed"
+  ],
+  "REFERENCE_LOST": [
+    "Mất vị trí gốc",
+    "Reference lost"
+  ],
+  "This SKU already exists. Use a different SKU.": [
+    "SKU này đã tồn tại. Vui lòng sử dụng SKU khác.",
+    "This SKU already exists. Use a different SKU."
+  ],
+  "SKU, category code or barcode already exists. Choose a different code.": [
+    "Mã SKU / mã danh mục hoặc barcode đã tồn tại. Vui lòng chọn mã khác.",
+    "SKU, category code or barcode already exists. Choose a different code."
+  ],
+  "This data has references. Deactivate it instead of deleting.": [
+    "Dữ liệu đã được sử dụng. Hãy ngừng sử dụng thay vì xóa.",
+    "This data has references. Deactivate it instead of deleting."
+  ],
+  "Category is inactive. Choose another category.": [
+    "Danh mục đã ngừng sử dụng. Vui lòng chọn danh mục khác.",
+    "Category is inactive. Choose another category."
+  ],
+  "Deactivate category? Products and history will remain.": [
+    "Ngừng sử dụng danh mục? Sản phẩm và lịch sử vẫn được giữ lại.",
+    "Deactivate category? Products and history will remain."
+  ],
+  "Edit category": [
+    "Chỉnh sửa danh mục",
+    "Edit category"
+  ],
+  "Add category": [
+    "Thêm danh mục",
+    "Add category"
+  ],
+  "Category name *": [
+    "Tên danh mục *",
+    "Category name *"
+  ],
+  "Category code": [
+    "Mã danh mục",
+    "Category code"
+  ],
+  "Leave blank for an automatic code": [
+    "Để trống để tạo mã tự động",
+    "Leave blank for an automatic code"
+  ],
+  "Complete this required field.": [
+    "Vui lòng điền hoặc chọn trường này.",
+    "Complete this required field."
+  ],
+  "Enter a valid value.": [
+    "Vui lòng nhập giá trị hợp lệ.",
+    "Enter a valid value."
+  ],
+  "Edit product": [
+    "Chỉnh sửa sản phẩm",
+    "Edit product"
+  ],
+  "Add product": [
+    "Thêm sản phẩm",
+    "Add product"
+  ],
+  "Product metadata is shared by REAL and SIMULATION. Stock changes only through transactions.": [
+    "Thông tin sản phẩm dùng chung cho REAL và SIMULATION. Tồn kho chỉ thay đổi qua giao dịch.",
+    "Product metadata is shared by REAL and SIMULATION. Stock changes only through transactions."
+  ],
+  "Basic information": [
+    "Thông tin cơ bản",
+    "Basic information"
+  ],
+  "Product name *": [
+    "Tên sản phẩm *",
+    "Product name *"
+  ],
+  "Category *": [
+    "Danh mục *",
+    "Category *"
+  ],
+  "Choose category": [
+    "Chọn danh mục",
+    "Choose category"
+  ],
+  " (inactive)": [
+    " (ngừng sử dụng)",
+    " (inactive)"
+  ],
+  "+ Create category": [
+    "+ Tạo danh mục mới",
+    "+ Create category"
+  ],
+  "Unit *": [
+    "Đơn vị tính *",
+    "Unit *"
+  ],
+  "Stock management": [
+    "Quản lý tồn kho",
+    "Stock management"
+  ],
+  "Maximum stock (0: unlimited)": [
+    "Tồn kho tối đa (0: không giới hạn)",
+    "Maximum stock (0: unlimited)"
+  ],
+  "Additional information": [
+    "Thông tin bổ sung",
+    "Additional information"
+  ],
+  "Save product": [
+    "Lưu sản phẩm",
+    "Save product"
+  ],
+  "Search categories": [
+    "Tìm danh mục",
+    "Search categories"
+  ],
+  "Search categories…": [
+    "Tìm danh mục…",
+    "Search categories…"
+  ],
+  "+ Add category": [
+    "+ Thêm danh mục",
+    "+ Add category"
+  ],
+  "Category saved.": [
+    "Đã cập nhật danh mục.",
+    "Category saved."
+  ],
+  "Edit": [
+    "Sửa",
+    "Edit"
+  ],
+  "Activate": [
+    "Kích hoạt",
+    "Activate"
+  ],
+  "Deactivate": [
+    "Ngừng sử dụng",
+    "Deactivate"
+  ],
+  "Products and history remain. Inactive categories cannot be chosen for new products.": [
+    "Sản phẩm và lịch sử được giữ lại. Danh mục ngừng sử dụng không được chọn cho sản phẩm mới.",
+    "Products and history remain. Inactive categories cannot be chosen for new products."
+  ],
+  "Delete only categories without products": [
+    "Chỉ xóa danh mục chưa có sản phẩm",
+    "Delete only categories without products"
+  ],
+  "Delete only if no references exist.": [
+    "Chỉ xóa khi không có dữ liệu tham chiếu.",
+    "Delete only if no references exist."
+  ],
+  "No matching categories. Add a category or change the filters.": [
+    "Chưa có danh mục phù hợp. Thêm danh mục hoặc thay đổi bộ lọc.",
+    "No matching categories. Add a category or change the filters."
+  ],
+  "Move category": [
+    "Chuyển danh mục",
+    "Move category"
+  ],
+  "More actions": [
+    "Thao tác khác",
+    "More actions"
+  ],
+  "Select multiple products": [
+    "Chọn nhiều sản phẩm",
+    "Select multiple products"
+  ],
+  "Delete unused data": [
+    "Xóa dữ liệu chưa sử dụng",
+    "Delete unused data"
+  ],
+  "Products updated.": [
+    "Đã cập nhật sản phẩm.",
+    "Products updated."
+  ],
+  "Browse products": [
+    "Xem sản phẩm",
+    "Browse products"
+  ],
+  "Manage categories": [
+    "Quản lý danh mục",
+    "Manage categories"
+  ],
+  "Search cabinets / racks": [
+    "Tìm tủ / rack",
+    "Search cabinets / racks"
+  ],
+  "No racks configured.": [
+    "Chưa có rack.",
+    "No racks configured."
+  ],
+  "No matching devices.": [
+    "Không có thiết bị phù hợp.",
+    "No matching devices."
+  ],
+  "Cabinet/Rack access is not permitted.": [
+    "Không có quyền xem tủ/Rack.",
+    "Cabinet/Rack access is not permitted."
+  ],
+  "Could not load devices.": [
+    "Không tải được thiết bị.",
+    "Could not load devices."
+  ],
+  "Loading Cabinets/Racks…": [
+    "Đang tải tủ/Rack…",
+    "Loading Cabinets/Racks…"
+  ],
+  "Search IPC": [
+    "Tìm IPC",
+    "Search IPC"
+  ],
+  "Problems only": [
+    "Chỉ thiết bị cần chú ý",
+    "Problems only"
+  ],
+  "Metric": [
+    "Loại dữ liệu",
+    "Metric"
+  ],
+  "Sensor location": [
+    "Vị trí cảm biến",
+    "Sensor location"
+  ],
+  "No matching readings.": [
+    "Không có số đo phù hợp.",
+    "No matching readings."
+  ],
+  "Minimum": [
+    "Nhỏ nhất",
+    "Minimum"
+  ],
+  "Maximum": [
+    "Lớn nhất",
+    "Maximum"
+  ],
+  "Raw readings": [
+    "Số đo chi tiết",
+    "Raw readings"
+  ],
+  "Sensor type": [
+    "Loại cảm biến",
+    "Sensor type"
+  ],
+  "Sensor connectivity is not supplied by the API.": [
+    "Trạng thái kết nối cảm biến chưa được API cung cấp.",
+    "Sensor connectivity is not supplied by the API."
+  ],
+  "Threshold": [
+    "Ngưỡng",
+    "Threshold"
+  ],
+  "Current threshold": [
+    "Ngưỡng hiện tại",
+    "Current threshold"
+  ],
+  "Average of latest readings": [
+    "Trung bình các số đo gần nhất",
+    "Average of latest readings"
+  ],
+  "From received readings": [
+    "Theo số đo đã nhận",
+    "From received readings"
+  ],
+  "Unknown IPC": [
+    "Chưa xác định IPC",
+    "Unknown IPC"
+  ],
+  "Last received reading; sensor online status is not supplied by the API.": [
+    "Số đo cuối đã nhận; trạng thái trực tuyến sensor chưa được API cung cấp.",
+    "Last received reading; sensor online status is not supplied by the API."
+  ],
+  "Warehouse overview": [
+    "Tổng quan kho",
+    "Warehouse overview"
+  ],
+  "Receive / Issue": [
+    "Nhập / Xuất",
+    "Receive / Issue"
+  ],
+  "System logs": [
+    "Nhật ký hệ thống",
+    "System logs"
+  ],
+  "System status and your next actions.": [
+    "Tình trạng hệ thống và các việc cần xử lý.",
+    "System status and your next actions."
+  ],
+  "Find products, inspect locations and receive or issue stock.": [
+    "Tìm hàng, xem vị trí và thực hiện nhập/xuất.",
+    "Find products, inspect locations and receive or issue stock."
+  ],
+  "Follow each step and confirm the actual outcome.": [
+    "Theo dõi từng bước, xác nhận bằng kết quả thực tế.",
+    "Follow each step and confirm the actual outcome."
+  ],
+  "Connectivity, synchronization and devices managed by each IPC.": [
+    "Kết nối, đồng bộ và thiết bị do từng IPC quản lý.",
+    "Connectivity, synchronization and devices managed by each IPC."
+  ],
+  "Choose a cabinet and rack to inspect or operate.": [
+    "Chọn tủ và rack cần kiểm tra hoặc vận hành.",
+    "Choose a cabinet and rack to inspect or operate."
+  ],
+  "Individual rack status and issues that need attention.": [
+    "Trạng thái của từng rack, ưu tiên vấn đề cần xử lý.",
+    "Individual rack status and issues that need attention."
+  ],
+  "Review unsynchronized IPCs before operating.": [
+    "Kiểm tra IPC chưa đồng bộ trước khi vận hành.",
+    "Review unsynchronized IPCs before operating."
+  ],
+  "Review affected locations and acknowledge alerts.": [
+    "Xem vị trí bị ảnh hưởng và xác nhận đã tiếp nhận cảnh báo.",
+    "Review affected locations and acknowledge alerts."
+  ],
+  "Review stock transaction outcomes and times.": [
+    "Tra cứu kết quả và thời gian của giao dịch kho.",
+    "Review stock transaction outcomes and times."
+  ],
+  "Review and manage data within your permissions.": [
+    "Tra cứu và quản lý dữ liệu theo quyền được cấp.",
+    "Review and manage data within your permissions."
+  ],
+  "Could not update this page": [
+    "Không thể cập nhật màn hình",
+    "Could not update this page"
+  ],
+  "Displayed data may be stale. Check connectivity and retry.": [
+    "Dữ liệu hiện tại có thể chưa mới nhất. Kiểm tra kết nối rồi thử lại.",
+    "Displayed data may be stale. Check connectivity and retry."
+  ],
+  "Manual recording / move / borrow / return": [
+    "Ghi nhận thủ công / chuyển / mượn / trả",
+    "Manual recording / move / borrow / return"
+  ],
+  "Inventory view permission is required to select a product.": [
+    "Cần quyền xem hàng hóa để chọn sản phẩm.",
+    "Inventory view permission is required to select a product."
+  ],
+  "IPC synchronization": [
+    "Trạng thái đồng bộ IPC",
+    "IPC synchronization"
+  ],
+  "Synchronization reflects IPC dataset acknowledgement, not physical transaction completion.": [
+    "Đồng bộ phản ánh xác nhận dữ liệu của IPC, không phải xác nhận hoàn tất giao dịch.",
+    "Synchronization reflects IPC dataset acknowledgement, not physical transaction completion."
+  ],
+  "Records pending sync": [
+    "Bản ghi chờ đồng bộ",
+    "Records pending sync"
+  ],
+  "Active errors": [
+    "Lỗi đang hoạt động",
+    "Active errors"
+  ],
+  "IPC alerts could not be verified.": [
+    "Chưa xác minh được cảnh báo của IPC.",
+    "IPC alerts could not be verified."
+  ],
+  "Cabinet list could not be loaded.": [
+    "Chưa tải được danh sách tủ.",
+    "Cabinet list could not be loaded."
+  ],
+  "Measurement history": [
+    "Lịch sử đo",
+    "Measurement history"
+  ],
+  "Environment overview": [
+    "Tổng quan môi trường",
+    "Environment overview"
+  ],
+  "Maintenance": [
+    "Bảo trì",
+    "Maintenance"
+  ],
+  "Environmental alerts": [
+    "Cảnh báo môi trường",
+    "Environmental alerts"
+  ],
+  "Alerts & incidents": [
+    "Cảnh báo & sự cố",
+    "Alerts & incidents"
+  ],
+  "Inspection and maintenance alerts recorded by the system.": [
+    "Hiển thị cảnh báo kiểm tra/bảo trì do hệ thống ghi nhận.",
+    "Inspection and maintenance alerts recorded by the system."
+  ],
+  "Alert type": [
+    "Loại cảnh báo",
+    "Alert type"
+  ],
+  "Acknowledge alert": [
+    "Tiếp nhận cảnh báo",
+    "Acknowledge alert"
+  ],
+  "Active alert. Inspect the affected area and resolve the cause at the device. Acknowledging does not clear the fault.": [
+    "Cảnh báo đang hoạt động. Kiểm tra khu vực bị ảnh hưởng và xử lý nguyên nhân tại thiết bị. Tiếp nhận cảnh báo không tự xóa lỗi.",
+    "Active alert. Inspect the affected area and resolve the cause at the device. Acknowledging does not clear the fault."
+  ],
+  "Alert has cleared. Check the device before continuing.": [
+    "Cảnh báo đã kết thúc. Kiểm tra thiết bị trước khi tiếp tục thao tác.",
+    "Alert has cleared. Check the device before continuing."
+  ],
+  "View device": [
+    "Xem thiết bị",
+    "View device"
+  ],
+  "Return to overview": [
+    "Về tổng quan",
+    "Return to overview"
+  ],
+  "Receive / issue stock": [
+    "Nhập / xuất hàng",
+    "Receive / issue stock"
+  ],
+  "Start transaction": [
+    "Bắt đầu giao dịch",
+    "Start transaction"
+  ],
+  "Add user": [
+    "Thêm người dùng",
+    "Add user"
+  ],
+  "Repeated fault · inspection advised": [
+    "Lỗi lặp lại · nên kiểm tra",
+    "Repeated fault · inspection advised"
+  ],
+  "Inspection advisory for ≥3 device faults in 30 minutes, based on loaded records. Connectivity failures are excluded. This does not change device state.": [
+    "Khuyến nghị kiểm tra khi có ≥3 lỗi thiết bị trong 30 phút, dựa trên các bản ghi đã tải. Không tính mất kết nối. Đây là gợi ý, không tự thay đổi trạng thái thiết bị.",
+    "Inspection advisory for ≥3 device faults in 30 minutes, based on loaded records. Connectivity failures are excluded. This does not change device state."
+  ],
+  "Toggle navigation": [
+    "Thu/phóng điều hướng",
+    "Toggle navigation"
+  ],
+  "Active alerts": [
+    "Cảnh báo đang hoạt động",
+    "Active alerts"
+  ],
+  "Unable to load alerts.": [
+    "Không tải được cảnh báo.",
+    "Unable to load alerts."
+  ],
+  "No active alerts.": [
+    "Không có cảnh báo.",
+    "No active alerts."
+  ],
+  "User menu": [
+    "Menu tài khoản",
+    "User menu"
+  ],
+  "Account information": [
+    "Thông tin tài khoản",
+    "Account information"
+  ],
+  "Close navigation": [
+    "Đóng điều hướng",
+    "Close navigation"
+  ],
+  "Current location": [
+    "Vị trí trang",
+    "Current location"
+  ],
+  "System health": [
+    "Sức khỏe hệ thống",
+    "System health"
+  ],
+  "SYSTEM HEALTH": [
+    "SỨC KHỎE HỆ THỐNG",
+    "SYSTEM HEALTH"
+  ],
+  "Some status could not be verified": [
+    "Chưa xác minh đủ trạng thái",
+    "Some status could not be verified"
+  ],
+  "Attention required": [
+    "Có mục cần kiểm tra",
+    "Attention required"
+  ],
+  "No warnings in your accessible data": [
+    "Không có cảnh báo trong dữ liệu được phép xem",
+    "No warnings in your accessible data"
+  ],
+  "Status for the selected source. Devices are ready only when connected and synchronized.": [
+    "Trạng thái theo nguồn đang chọn. Thiết bị chỉ sẵn sàng khi kết nối và đồng bộ đầy đủ.",
+    "Status for the selected source. Devices are ready only when connected and synchronized."
+  ],
+  "Some status could not be loaded. Please try again.": [
+    "Không tải được một phần trạng thái. Vui lòng thử lại.",
+    "Some status could not be loaded. Please try again."
+  ],
+  "IPC online / total": [
+    "IPC trực tuyến / tổng",
+    "IPC online / total"
+  ],
+  "Available cabinets": [
+    "Tủ khả dụng",
+    "Available cabinets"
+  ],
+  "Available racks": [
+    "Rack khả dụng",
+    "Available racks"
+  ],
+  "Stock warnings": [
+    "Cảnh báo tồn kho",
+    "Stock warnings"
+  ],
+  "Quick actions": [
+    "Thao tác nhanh",
+    "Quick actions"
+  ],
+  "Find products / locations": [
+    "Tra cứu hàng / vị trí",
+    "Find products / locations"
+  ],
+  "View alerts": [
+    "Xem cảnh báo",
+    "View alerts"
+  ],
+  "Pending operation": [
+    "Thao tác đang chờ",
+    "Pending operation"
+  ],
+  "Blocks new commands on this IPC. Inspect the actual outcome and confirm this operation before sending another.": [
+    "Đang chặn lệnh mới trên IPC này. Kiểm tra kết quả thực tế và xác nhận thao tác trước khi gửi lại.",
+    "Blocks new commands on this IPC. Inspect the actual outcome and confirm this operation before sending another."
+  ],
+  "Review operation": [
+    "Kiểm tra thao tác",
+    "Review operation"
+  ],
+  "Active alert. Inspect the location and device before operating.": [
+    "Có cảnh báo đang hoạt động. Kiểm tra vị trí và thiết bị trước khi vận hành.",
+    "Active alert. Inspect the location and device before operating."
+  ],
+  "Commands are unavailable. Check IPC power and connectivity.": [
+    "Không thể gửi lệnh. Kiểm tra nguồn điện và kết nối tại IPC.",
+    "Commands are unavailable. Check IPC power and connectivity."
+  ],
+  "Low / out of stock": [
+    "Tồn kho thấp / hết hàng",
+    "Low / out of stock"
+  ],
+  "View product": [
+    "Xem hàng hóa",
+    "View product"
+  ],
+  "records pending sync": [
+    "bản ghi chờ đồng bộ",
+    "records pending sync"
+  ],
+  "Review IPC synchronization and unresolved transactions.": [
+    "Kiểm tra IPC và giao dịch cần đối soát.",
+    "Review IPC synchronization and unresolved transactions."
+  ],
+  "Review sync": [
+    "Kiểm tra đồng bộ",
+    "Review sync"
+  ],
+  "IPC synchronization is not confirmed. Review before issuing commands.": [
+    "IPC chưa xác nhận đồng bộ. Kiểm tra trước khi gửi lệnh.",
+    "IPC synchronization is not confirmed. Review before issuing commands."
+  ],
+  "No items need attention.": [
+    "Không có mục cần xử lý.",
+    "No items need attention."
+  ],
+  "View all IPCs": [
+    "Xem tất cả IPC",
+    "View all IPCs"
+  ],
+  "No accessible devices.": [
+    "Không có thiết bị được phép xem.",
+    "No accessible devices."
+  ],
+  "View history →": [
+    "Xem lịch sử →",
+    "View history →"
+  ],
+  "Control permission required.": [
+    "Không có quyền điều khiển.",
+    "Control permission required."
+  ],
+  "IPC is offline.": [
+    "IPC đang mất kết nối.",
+    "IPC is offline."
+  ],
+  "IPC is not synchronized.": [
+    "IPC chưa đồng bộ dữ liệu.",
+    "IPC is not synchronized."
+  ],
+  "Serial is disconnected from Simulation/device.": [
+    "Serial chưa kết nối với Simulation/thiết bị.",
+    "Serial is disconnected from Simulation/device."
+  ],
+  "Checking pending commands…": [
+    "Đang kiểm tra lệnh chờ…",
+    "Checking pending commands…"
+  ],
+  "Resolve and confirm the pending command before sending another.": [
+    "Xử lý và xác nhận kết quả lệnh đang chờ trước khi gửi lệnh mới.",
+    "Resolve and confirm the pending command before sending another."
+  ],
+  "Sending request…": [
+    "Đang gửi yêu cầu…",
+    "Sending request…"
+  ],
+  "Device confirmed completion. Record the outcome below to resolve the command.": [
+    "Thiết bị đã xác nhận hoàn thành. Ghi nhận kết quả vận hành bên dưới để giải phóng lệnh.",
+    "Device confirmed completion. Record the outcome below to resolve the command."
+  ],
+  "Response timeout; the physical outcome is unknown.": [
+    "Hết thời gian chờ phản hồi; chưa biết kết quả thực tế.",
+    "Response timeout; the physical outcome is unknown."
+  ],
+  "Device reported a fault; inspection required.": [
+    "Thiết bị báo lỗi; cần kiểm tra.",
+    "Device reported a fault; inspection required."
+  ],
+  "Command not confirmed; inspect before retrying.": [
+    "Lệnh không được xác nhận; cần kiểm tra trước khi thử lại.",
+    "Command not confirmed; inspect before retrying."
+  ],
+  "Waiting for actual device feedback.": [
+    "Đang chờ phản hồi thực tế từ thiết bị.",
+    "Waiting for actual device feedback."
+  ],
+  "Transaction": [
+    "Nghiệp vụ",
+    "Transaction"
+  ],
+  "Actor": [
+    "Người thực hiện",
+    "Actor"
+  ],
+  "Module": [
+    "Module",
+    "Module"
+  ],
+  "Object": [
+    "Đối tượng",
+    "Object"
+  ],
+  "Transaction details": [
+    "Chi tiết giao dịch",
+    "Transaction details"
+  ],
+  "No settings are supplied by the server for this group.": [
+    "Chưa có cấu hình được máy chủ cung cấp trong nhóm này.",
+    "No settings are supplied by the server for this group."
+  ],
+  "Could not save settings. Check values and try again.": [
+    "Không thể lưu cấu hình. Hãy kiểm tra giá trị và thử lại.",
+    "Could not save settings. Check values and try again."
+  ],
+  "Reset": [
+    "Khôi phục",
+    "Reset"
+  ],
+  "Both sources": [
+    "Cả hai nguồn",
+    "Both sources"
+  ],
+  "Enter a role name, up to 150 characters.": [
+    "Nhập tên vai trò, tối đa 150 ký tự.",
+    "Enter a role name, up to 150 characters."
+  ],
+  "Enter your current Admin password.": [
+    "Nhập mật khẩu Admin đang đăng nhập.",
+    "Enter your current Admin password."
+  ],
+  "Role saved successfully.": [
+    "Đã lưu vai trò thành công.",
+    "Role saved successfully."
+  ],
+  "The backend enforces permissions and business role boundaries.": [
+    "Quyền được kiểm tra tại backend. Nhóm nghiệp vụ giới hạn các quyền có thể cấp.",
+    "The backend enforces permissions and business role boundaries."
+  ],
+  "No.": [
+    "STT",
+    "No."
+  ],
+  "Permission details": [
+    "Chi tiết phân quyền",
+    "Permission details"
+  ],
+  "No permissions.": [
+    "Chưa có quyền.",
+    "No permissions."
+  ],
+  "Edit role": [
+    "Sửa vai trò",
+    "Edit role"
+  ],
+  "Business role": [
+    "Nhóm nghiệp vụ",
+    "Business role"
+  ],
+  "Operator — Technical and IPC operations": [
+    "Operator — Kỹ thuật, bảo trì và vận hành IPC",
+    "Operator — Technical and IPC operations"
+  ],
+  "Storekeeper — Goods and Server stock operations": [
+    "Storekeeper — Hàng hóa, xuất nhập qua máy chủ",
+    "Storekeeper — Goods and Server stock operations"
+  ],
+  "Environment and alert viewing are mandatory. The business role cannot change after creation.": [
+    "Quyền xem môi trường và cảnh báo được giữ bắt buộc. Nhóm nghiệp vụ không đổi sau khi tạo.",
+    "Environment and alert viewing are mandatory. The business role cannot change after creation."
+  ],
+  "Selected permissions": [
+    "Quyền đã chọn",
+    "Selected permissions"
+  ],
+  "Required": [
+    "Bắt buộc",
+    "Required"
+  ],
+  "Remove": [
+    "Bỏ quyền",
+    "Remove"
+  ],
+  "Keep existing scopes": [
+    "Giữ phạm vi hiện tại",
+    "Keep existing scopes"
+  ],
+  "Discard changes?": [
+    "Bỏ thay đổi?",
+    "Discard changes?"
+  ],
+  "Confirm role save": [
+    "Xác nhận lưu vai trò",
+    "Confirm role save"
+  ],
+  "Unsaved changes will be lost.": [
+    "Nội dung chưa lưu sẽ bị mất.",
+    "Unsaved changes will be lost."
+  ],
+  "Continue editing": [
+    "Tiếp tục chỉnh sửa",
+    "Continue editing"
+  ],
+  "Discard changes": [
+    "Bỏ thay đổi",
+    "Discard changes"
+  ],
+  "selected permissions": [
+    "quyền đã chọn",
+    "selected permissions"
+  ],
+  "Current Admin password": [
+    "Mật khẩu Admin đang đăng nhập",
+    "Current Admin password"
+  ],
+  "Command is outside the history window. Inspect the device before continuing.": [
+    "Không tìm thấy lệnh trong cửa sổ lịch sử. Kiểm tra thiết bị trước khi tiếp tục.",
+    "Command is outside the history window. Inspect the device before continuing."
+  ],
+  "Device execution": [
+    "IPC thực hiện",
+    "Device execution"
+  ],
+  "Outcome has not been confirmed.": [
+    "Kết quả chưa được xác nhận.",
+    "Outcome has not been confirmed."
+  ],
+  "Receive / issue step by step": [
+    "Nhập / xuất theo từng bước",
+    "Receive / issue step by step"
+  ],
+  "Continuing the saved transaction. Its source and location remain unchanged.": [
+    "Đang tiếp tục giao dịch đã lưu. Nguồn và vị trí của lệnh được giữ nguyên.",
+    "Continuing the saved transaction. Its source and location remain unchanged."
+  ],
+  "Review pending operations on Dashboard": [
+    "Xem thao tác đang chờ tại Dashboard",
+    "Review pending operations on Dashboard"
+  ],
+  "Select a product": [
+    "Chọn sản phẩm",
+    "Select a product"
+  ],
+  "Enter the actual quantity to transact.": [
+    "Nhập số lượng thực tế cần giao dịch.",
+    "Enter the actual quantity to transact."
+  ],
+  "Transaction location": [
+    "Vị trí giao dịch",
+    "Transaction location"
+  ],
+  "Select a location": [
+    "Chọn vị trí",
+    "Select a location"
+  ],
+  "No location matches the quantity and current state.": [
+    "Không có vị trí phù hợp với số lượng và trạng thái hiện tại.",
+    "No location matches the quantity and current state."
+  ],
+  "Review before sending": [
+    "Kiểm tra trước khi gửi lệnh",
+    "Review before sending"
+  ],
+  "IPC will open the rack. Verify the physical goods before confirming; sending the command does not change stock.": [
+    "IPC sẽ mở rack. Kiểm tra hàng thực tế trước khi xác nhận giao dịch; tồn kho chưa thay đổi khi chỉ gửi lệnh.",
+    "IPC will open the rack. Verify the physical goods before confirming; sending the command does not change stock."
+  ],
+  "Cabinet view permission is required to track device execution. Ask your administrator for access.": [
+    "Cần quyền xem tủ để theo dõi lệnh thiết bị. Nhờ người quản trị cấp quyền phù hợp.",
+    "Cabinet view permission is required to track device execution. Ask your administrator for access."
+  ],
+  "Back": [
+    "Quay lại",
+    "Back"
+  ],
+  "Send to IPC": [
+    "Gửi lệnh tới IPC",
+    "Send to IPC"
+  ],
+  "Continue": [
+    "Tiếp tục",
+    "Continue"
+  ],
+  "Rack is open. Receive/issue the goods, count them and confirm the outcome.": [
+    "Rack đã mở. Thực hiện nhập/xuất, kiểm đếm rồi xác nhận kết quả.",
+    "Rack is open. Receive/issue the goods, count them and confirm the outcome."
+  ],
+  "Waiting for actual IPC feedback. Do not repeat or confirm before checking the device.": [
+    "Đang chờ kết quả thật từ IPC. Không gửi lại lệnh hoặc xác nhận khi chưa kiểm tra thiết bị.",
+    "Waiting for actual IPC feedback. Do not repeat or confirm before checking the device."
+  ],
+  "I counted the goods and completed the physical operation": [
+    "Đã kiểm đếm và hoàn thành thao tác hàng hóa",
+    "I counted the goods and completed the physical operation"
+  ],
+  "Confirming…": [
+    "Đang xác nhận…",
+    "Confirming…"
+  ],
+  "Confirm completed transaction": [
+    "Xác nhận giao dịch hoàn tất",
+    "Confirm completed transaction"
+  ],
+  "Close resolved transaction": [
+    "Kết thúc giao dịch đã hủy",
+    "Close resolved transaction"
+  ],
+  "Reconcile request": [
+    "Kiểm tra lại yêu cầu",
+    "Reconcile request"
+  ],
+  "Technical details": [
+    "Chi tiết kỹ thuật",
+    "Technical details"
+  ],
+  "Reconciliation reuses the same request key to avoid duplicate commands.": [
+    "Khi mất phản hồi, kiểm tra lại dùng cùng mã yêu cầu để tránh tạo lệnh trùng.",
+    "Reconciliation reuses the same request key to avoid duplicate commands."
+  ],
+  "Inspect device and resolve command": [
+    "Xem thiết bị và xử lý lệnh",
+    "Inspect device and resolve command"
+  ],
+  "Transaction completed": [
+    "Giao dịch đã hoàn tất",
+    "Transaction completed"
+  ],
+  "Cabinet retains its current state. Inspect the area and close the rack on the devices page when needed.": [
+    "Tủ giữ trạng thái hiện tại. Kiểm tra khu vực và đóng rack tại trang thiết bị khi cần.",
+    "Cabinet retains its current state. Inspect the area and close the rack on the devices page when needed."
+  ],
+  "View history": [
+    "Xem lịch sử",
+    "View history"
+  ],
+  "Cabinet {0}": [
+    "Tủ {0}",
+    "Cabinet {0}"
+  ],
+  "Rack {0}": [
+    "Rack {0}",
+    "Rack {0}"
+  ],
+  "Rack {0} · ": [
+    "Rack {0} · ",
+    "Rack {0} · "
+  ],
+  "Rack {0} opened · GAP aligned": [
+    "Rack {0} đã mở · Khe tiếp cận đã căn chỉnh",
+    "Rack {0} opened · GAP aligned"
+  ],
+  "Rack {0}: {1}{2}": [
+    "Rack {0}: {1}{2}",
+    "Rack {0}: {1}{2}"
+  ],
+  "Rack {0} · {1} / {2} mm": [
+    "Rack {0} · {1} / {2} mm",
+    "Rack {0} · {1} / {2} mm"
+  ],
+  "Cabinet {0} – {1}": [
+    "Tủ {0} – {1}",
+    "Cabinet {0} – {1}"
+  ],
+  "Rack {0} has an active breakdown ({1}). Please clear the issue before continuing.": [
+    "Rack {0} đang lỗi ({1}). Hãy xử lý lỗi trước khi tiếp tục.",
+    "Rack {0} has an active breakdown ({1}). Please clear the issue before continuing."
+  ],
+  "Cabinet {0} · {1} · Rack {2}": [
+    "Tủ {0} · {1} · Rack {2}",
+    "Cabinet {0} · {1} · Rack {2}"
+  ],
+  "Elapsed time (s)": [
+    "Thời gian đã chạy (s)",
+    "Elapsed time (s)"
+  ],
+  "Speed (mm/s)": [
+    "Tốc độ (mm/s)",
+    "Speed (mm/s)"
+  ],
+  "Displacement (mm)": [
+    "Quãng đường (mm)",
+    "Displacement (mm)"
+  ],
+  "CLEAR": [
+    "Không có",
+    "Clear"
+  ],
+  "DETECTED": [
+    "Phát hiện",
+    "Detected"
+  ],
+  "UNLOCKED": [
+    "Chưa khóa",
+    "Unlocked"
+  ],
+  "LOCKED": [
+    "Đã khóa",
+    "Locked"
+  ],
+  "LIGHT ON": [
+    "Đèn bật",
+    "Light on"
+  ],
+  "LIGHT OFF": [
+    "Đèn tắt",
+    "Light off"
+  ],
+  "VENTILATING GROUP": [
+    "Đang thông gió nhóm",
+    "Ventilating group"
+  ],
+  "GROUP VENTILATED": [
+    "Nhóm đã thông gió",
+    "Group ventilated"
+  ],
+  "HOME  /  READY": [
+    "Vị trí gốc  /  Sẵn sàng",
+    "HOME  /  READY"
+  ],
+  "HOME / Right of R6": [
+    "Vị trí gốc / Bên phải R6",
+    "HOME / Right of R6"
+  ],
+  "CURRENT GAP 6  /  IDLE": [
+    "Khe tiếp cận 6  /  Chờ lệnh",
+    "CURRENT GAP 6  /  IDLE"
+  ],
+  "GAP 6  /  IDLE": [
+    "Khe tiếp cận 6  /  Chờ lệnh",
+    "GAP 6  /  IDLE"
+  ],
+  "5 gaps × 20 mm": [
+    "5 khe × 20 mm",
+    "5 gaps × 20 mm"
+  ],
+  "Distributing gaps": [
+    "Đang giãn khe",
+    "Distributing gaps"
+  ],
+  "Gap {0} = {1}": [
+    "Khe {0} = {1}",
+    "Gap {0} = {1}"
+  ],
+  "MOVING RACK {0} {1}": [
+    "Đang di chuyển rack {0} {1}",
+    "MOVING RACK {0} {1}"
+  ],
+  "{0} RACK {1}": [
+    "{0} rack {1}",
+    "{0} RACK {1}"
+  ],
+  "RACK {0} OPEN": [
+    "Rack {0} đang mở",
+    "RACK {0} OPEN"
+  ],
+  "Rack {0} · State: {1} · {2}\nPosition: {3} → {4} mm · Now: {5} mm · Slot: {6}\nDuration: {7} s · Progress: {8}%": [
+    "Rack {0} · Trạng thái: {1} · {2}\nVị trí: {3} → {4} mm · Hiện tại: {5} mm · Ô: {6}\nThời gian: {7} s · Tiến độ: {8}%",
+    "Rack {0} · State: {1} · {2}\nPosition: {3} → {4} mm · Now: {5} mm · Slot: {6}\nDuration: {7} s · Progress: {8}%"
+  ],
+  "Turn the light {0} in rack {1}.": [
+    "Chuyển đèn sang trạng thái {0} tại rack {1}.",
+    "Turn the light {0} in rack {1}."
+  ],
+  "Motor overload": [
+    "Quá tải động cơ",
+    "Motor overload"
+  ],
+  "Obstruction": [
+    "Vật cản",
+    "Obstruction"
+  ],
+  "Skew": [
+    "Lệch rack",
+    "Skew"
+  ],
+  "Overload Motor": [
+    "Quá tải động cơ",
+    "Motor overload"
+  ],
+  "Starting": [
+    "Đang khởi động",
+    "Starting"
+  ],
+  "Standalone": [
+    "Độc lập",
+    "Standalone"
+  ],
+  "Connected to {0}": [
+    "Đã kết nối {0}",
+    "Connected to {0}"
+  ],
+  "Standalone - no IPC connection": [
+    "Độc lập - không kết nối IPC",
+    "Standalone - no IPC connection"
+  ],
+  "Serial error": [
+    "Lỗi Serial",
+    "Serial error"
+  ],
+  "Cabinet ·": [
+    "Tủ ·",
+    "Cabinet ·"
+  ],
+  "Rack ·": [
+    "Rack ·",
+    "Rack ·"
+  ],
+  "/ Rack": [
+    "/ Rack",
+    "/ Rack"
+  ],
+  ". Rack": [
+    ". Rack",
+    ". Rack"
+  ],
+  "· GAP": [
+    "· Khe tiếp cận",
+    "· GAP"
+  ],
+  "{0} · Gas: {1}": [
+    "{0} · Khí: {1}",
+    "{0} · Gas: {1}"
+  ],
+  "System": [
+    "Hệ thống",
+    "System"
+  ],
+  "Close dialog": [
+    "Đóng popup",
+    "Close dialog"
+  ],
+  "field.level": [
+    "Tầng",
+    "Level"
+  ],
+  "field.shelf_id": [
+    "Mã tầng kệ",
+    "Shelf ID"
+  ],
+  "field.bin_id": [
+    "Mã ô chứa",
+    "Bin ID"
+  ],
+  "field.actor": [
+    "Người thực hiện",
+    "Actor"
+  ],
+  "field.acknowledged_revision": [
+    "Phiên bản đã xác nhận",
+    "Acknowledged revision"
+  ],
+  "field.applied_revision": [
+    "Phiên bản đã áp dụng",
+    "Applied revision"
+  ],
+  "field.revision": [
+    "Phiên bản dữ liệu",
+    "Revision"
+  ],
+  "field.before": [
+    "Dữ liệu trước thay đổi",
+    "Before"
+  ],
+  "field.after": [
+    "Dữ liệu sau thay đổi",
+    "After"
+  ],
+  "field.configuration_status": [
+    "Trạng thái cấu hình",
+    "Configuration status"
+  ],
+  "field.confirmed_by": [
+    "Người xác nhận",
+    "Confirmed by"
+  ],
+  "field.requested_by": [
+    "Người yêu cầu",
+    "Requested by"
+  ],
+  "field.delta": [
+    "Biến động số lượng",
+    "Quantity change"
+  ],
+  "field.digest": [
+    "Mã kiểm tra dữ liệu",
+    "Digest"
+  ],
+  "field.domain": [
+    "Phạm vi thiết bị",
+    "Device domain"
+  ],
+  "field.execution_updated_at": [
+    "Cập nhật thực thi lần cuối",
+    "Execution updated at"
+  ],
+  "field.is_demo": [
+    "Dữ liệu mẫu",
+    "Demo data"
+  ],
+  "field.min_qty": [
+    "Số lượng tối thiểu",
+    "Minimum quantity"
+  ],
+  "field.max_qty": [
+    "Số lượng tối đa",
+    "Maximum quantity"
+  ],
+  "field.message_id": [
+    "Mã thông điệp",
+    "Message ID"
+  ],
+  "field.payload": [
+    "Dữ liệu thông điệp",
+    "Payload"
+  ],
+  "field.quantity_after": [
+    "Số lượng sau giao dịch",
+    "Quantity after"
+  ],
+  "field.resource": [
+    "Phân hệ",
+    "Module"
+  ],
+  "field.snapshot": [
+    "Bản chụp dữ liệu",
+    "Snapshot"
+  ],
+  "field.topology_locked": [
+    "Khóa cấu trúc thiết bị",
+    "Topology locked"
+  ],
+  "pending_hardware": [
+    "Chờ chuẩn bị phần cứng",
+    "Hardware setup pending"
+  ],
+  "serial_mapped": [
+    "Đã cấu hình cổng Serial",
+    "Serial mapped"
+  ],
+  "pending_simulator": [
+    "Chờ bộ mô phỏng",
+    "Simulator pending"
+  ],
+  "SAFE": [
+    "An toàn",
+    "Safe"
+  ],
+  "Total Racks": [
+    "Tổng số rack",
+    "Total racks"
+  ],
+  "Could not load sensor data. Check the connection.": [
+    "Không tải được dữ liệu cảm biến. Hãy kiểm tra kết nối.",
+    "Could not load sensor data. Check the connection."
+  ],
+  "MOVING_LEFT": [
+    "Đang di chuyển sang trái",
+    "Moving left"
+  ],
+  "MOVING_RIGHT": [
+    "Đang di chuyển sang phải",
+    "Moving right"
+  ],
+  "OPENED": [
+    "Đã mở",
+    "Opened"
+  ],
+  "IN_PROGRESS": [
+    "Đang thực hiện",
+    "In progress"
+  ],
+  "HOMING": [
+    "Đang về vị trí gốc",
+    "Homing"
+  ],
+  "RESUME": [
+    "Tiếp tục",
+    "Resume"
+  ],
+  "RESET": [
+    "Đặt lại",
+    "Reset"
+  ],
+  "REQUIRES_HOME": [
+    "Cần về vị trí gốc",
+    "Homing required"
+  ],
+  "RECOVERY": [
+    "Phục hồi",
+    "Recovery"
+  ],
+  "INSPECTION": [
+    "Kiểm tra",
+    "Inspection"
+  ],
+  "MAINTENANCE": [
+    "Bảo trì",
+    "Maintenance"
+  ],
+  "REQUIRES_CONFIRMATION": [
+    "Cần xác nhận",
+    "Confirmation required"
+  ],
+  "FATAL": [
+    "Lỗi nghiêm trọng",
+    "Fatal fault"
+  ],
+  "No telemetry yet": [
+    "Chưa có dữ liệu thiết bị",
+    "No telemetry yet"
+  ],
+  "OPEN_RACK {0} requested": [
+    "Đã yêu cầu mở rack {0}",
+    "OPEN_RACK {0} requested"
+  ],
+  "OPEN_RACK {0} confirmed and added to queue": [
+    "Đã xác nhận mở rack {0} và thêm vào hàng chờ",
+    "OPEN_RACK {0} confirmed and added to queue"
+  ],
+  "Rack {0} command sent · waiting for endpoint": [
+    "Đã gửi lệnh rack {0} · đang chờ điểm kết thúc",
+    "Rack {0} command sent · waiting for endpoint"
+  ],
+  "HOME command sent · waiting for endpoint": [
+    "Đã gửi lệnh về gốc · đang chờ điểm kết thúc",
+    "HOME command sent · waiting for endpoint"
+  ],
+  "Gas Status:": [
+    "Trạng thái khí:",
+    "Gas status:"
+  ],
+  "System Error Detected!": [
+    "Phát hiện lỗi hệ thống!",
+    "System error detected!"
+  ],
+  "Serial connected: {0}": [
+    "Đã kết nối Serial: {0}",
+    "Serial connected: {0}"
+  ],
+  "Standalone simulation - no IPC connection": [
+    "Mô phỏng độc lập - không kết nối IPC",
+    "Standalone simulation - no IPC connection"
+  ],
+  "Serial client not connected": [
+    "Chưa kết nối Serial với thiết bị",
+    "Serial client not connected"
+  ],
+  "Active hardware breakdown; wait for an explicit clear snapshot": [
+    "Rack còn trạng thái lỗi. Kiểm tra phần cứng, nhấn đặt lại và chờ ESP32 xác nhận an toàn.",
+    "Rack has an active hardware fault. Inspect the hardware, reset and wait for ESP32 to confirm a safe state."
+  ],
+  "OPEN_TIMEOUT": [
+    "Mở rack quá 5 giây nhưng chưa nhận limit OPEN. Kiểm tra công tắc giới hạn và chiều quay servo, rồi đặt lại.",
+    "Rack opening timed out without reaching the OPEN limit. Check the limit switch and servo direction, then reset."
+  ],
+  "CLOSE_TIMEOUT": [
+    "Đóng rack quá 5 giây nhưng chưa nhận limit CLOSE. Kiểm tra công tắc giới hạn và chiều quay servo, rồi đặt lại.",
+    "Rack closing timed out without reaching the CLOSE limit. Check the limit switch and servo direction, then reset."
+  ],
+  "SMOKE_ALARM": [
+    "Cảm biến MQ-2 đang báo khói. Kiểm tra điều kiện an toàn trước khi đặt lại.",
+    "MQ-2 smoke alarm. Check safe conditions before resetting."
+  ],
+  "LIMIT_CONFLICT": [
+    "Cả hai công tắc OPEN và CLOSE đang kích hoạt. Kiểm tra dây và công tắc trước khi đặt lại.",
+    "Both OPEN and CLOSE limit switches are active. Check wiring and switches before resetting."
+  ],
+  "RESET rack before moving": [
+    "Cần đặt lại rack trước khi điều khiển chuyển động.",
+    "Reset the rack before moving."
+  ],
+  "Không kết nối được API local. Thử làm mới và kiểm tra thiết bị đang chạy.": [
+    "Không kết nối được API tại thiết bị. Thử làm mới và kiểm tra thiết bị đang chạy.",
+    "Cannot connect to the local API. Refresh and check that the edge is running."
+  ],
+  "Cấu hình kết nối được quản lý trong môi trường chạy thiết bị. Quản lý danh mục tại Server.": [
+    "Cấu hình kết nối được quản lý trong môi trường chạy thiết bị. Quản lý danh mục tại máy chủ.",
+    "Connections are configured in the edge runtime environment. Manage the catalog on the Server."
+  ],
+  "Offline / Unknown": [
+    "mất kết nối / Chưa rõ",
+    "Offline / Unknown"
+  ],
+  "No fresh online sensor data": [
+    "Chưa có số đo mới từ cảm biến trực tuyến",
+    "No fresh online sensor data"
+  ],
+  "Server connection reported by IPC; MQTT detail is not provided.": [
+    "Kết nối máy chủ do IPC báo cáo; API chưa cung cấp trạng thái MQTT riêng.",
+    "Server connection reported by IPC; MQTT detail is not provided."
+  ],
+  "Cabinet đã sẵn sàng. Chỉ xác nhận sau khi đã thực sự lấy hoặc đặt hàng.": [
+    "Tủ đã sẵn sàng. Chỉ xác nhận sau khi đã thực sự lấy hoặc đặt hàng.",
+    "The cabinet is ready. Confirm only after physically picking or placing the goods."
+  ],
+  "Tồn kho đã cập nhật. Chọn giữ cabinet mở hoặc đóng cabinet.": [
+    "Tồn kho đã cập nhật. Chọn giữ tủ mở hoặc đóng tủ.",
+    "Inventory updated. Choose whether to keep the cabinet open or close it."
+  ],
+  "Giao dịch hoàn tất. Cabinet vẫn OPEN / ACTIVE.": [
+    "Giao dịch hoàn tất. tủ vẫn OPEN / ACTIVE.",
+    "Transaction completed. Cabinet remains OPEN / ACTIVE."
+  ],
+  "Giao dịch hoàn tất. Cabinet đã đóng.": [
+    "Giao dịch hoàn tất. tủ đã đóng.",
+    "Transaction completed. Cabinet is closed."
+  ],
+  "Keep Cabinet Open": [
+    "Giữ tủ mở",
+    "Keep Cabinet Open"
+  ],
+  "SMART INVENTORY · Server-managed inventory · Auto refresh 10s": [
+    "SMART INVENTORY · Kho hàng do máy chủ quản lý · Tự làm mới mỗi 10 giây",
+    "SMART INVENTORY · Server-managed inventory · Auto refresh 10s"
+  ],
+  "Commands run locally; no Server confirmation is required.": [
+    "Lệnh chạy cục bộ, không cần xác nhận từ máy chủ.",
+    "Commands run locally; no Server confirmation is required."
+  ],
+  "Đang kết nối Server…": [
+    "Đang kết nối máy chủ…",
+    "Connecting to Server…"
+  ],
+  "Danh mục được quản lý và đồng bộ từ Server.": [
+    "Danh mục được quản lý và đồng bộ từ máy chủ.",
+    "The catalog is managed and synchronized from Server."
+  ],
+  "Kết nối Server": [
+    "Kết nối máy chủ",
+    "Server connection"
+  ],
+  "Server: chưa xác định": [
+    "Máy chủ: chưa xác định",
+    "Server: unknown"
+  ],
+  "Server offline": [
+    "Máy chủ mất kết nối",
+    "Server offline"
+  ],
+  "Server online": [
+    "Máy chủ đang kết nối",
+    "Server online"
+  ],
+  "Server offline · Vận hành local": [
+    "Máy chủ mất kết nối · Vận hành tại thiết bị",
+    "Server offline · Local operation"
+  ],
+  "Server đang offline.": [
+    "Máy chủ đang mất kết nối.",
+    "Server is offline."
+  ],
+  "Offline · lưu dữ liệu tại local": [
+    "mất kết nối · lưu dữ liệu tại thiết bị",
+    "Offline · data stored locally"
+  ],
+  "Đồng bộ Server": [
+    "Đồng bộ máy chủ",
+    "Server sync"
+  ],
+  "Dữ liệu local": [
+    "Dữ liệu tại thiết bị",
+    "Local data"
+  ],
+  "Có thể thao tác tại local": [
+    "Có thể thao tác tại thiết bị",
+    "Local operation available"
+  ],
+  "Có thể vận hành với dữ liệu local.": [
+    "Có thể vận hành với dữ liệu tại thiết bị.",
+    "Operation is available with local data."
+  ],
+  "Kiểm tra kết nối thiết bị, dữ liệu local và tiến trình đồng bộ Server tại một nơi.": [
+    "Kiểm tra kết nối thiết bị, dữ liệu tại thiết bị và tiến trình đồng bộ máy chủ tại một nơi.",
+    "Check device connections, local data and Server sync in one place."
+  ],
+  "Cấu hình kết nối được quản lý trong môi trường chạy IPCSIM. Quản lý danh mục tại Server.": [
+    "Cấu hình kết nối được quản lý trong môi trường chạy IPCSIM. Quản lý danh mục tại máy chủ.",
+    "Connections are configured in the IPCSIM runtime environment. Manage the catalog on Server."
+  ],
+  "Không kết nối được API local. Thử làm mới và kiểm tra IPCSIM đang chạy.": [
+    "Không kết nối được API tại thiết bị. Thử làm mới và kiểm tra IPCSIM đang chạy.",
+    "Cannot connect to the local API. Refresh and check that IPCSIM is running."
+  ],
+  "Không tải được giao dịch local. Vui lòng kiểm tra kết nối và phiên đăng nhập.": [
+    "Không tải được giao dịch tại thiết bị. Vui lòng kiểm tra kết nối và phiên đăng nhập.",
+    "Cannot load local transactions. Check the connection and sign-in session."
+  ],
+  "Không đọc được trạng thái local/telemetry. Lệnh vận hành đã bị khóa.": [
+    "Không đọc được trạng thái tại thiết bị/telemetry. Lệnh vận hành đã bị khóa.",
+    "Cannot read local status or telemetry. Operation commands are disabled."
+  ],
+  "Serial offline. Không thể gửi lệnh tới rack.": [
+    "Serial mất kết nối. Không thể gửi lệnh tới rack.",
+    "Serial is offline. Cannot send commands to racks."
+  ],
+  "Chưa xác minh được phiên local. Kiểm tra kết nối tới IPC.": [
+    "Chưa xác minh được phiên tại thiết bị. Kiểm tra kết nối tới IPC.",
+    "Cannot verify the local session. Check the IPC connection."
+  ],
+  "Đăng nhập local thất bại; kiểm tra tài khoản đã đồng bộ về IPC.": [
+    "Đăng nhập tại thiết bị thất bại; kiểm tra tài khoản đã đồng bộ về IPC.",
+    "Local sign-in failed; check that the account has synchronized to IPC."
+  ],
+  "Sử dụng tài khoản Server đã đồng bộ về IPC để tiếp tục.": [
+    "Sử dụng tài khoản máy chủ đã đồng bộ về IPC để tiếp tục.",
+    "Use a Server account synchronized to IPC to continue."
+  ],
+  "Phân công cabinet cho IPC": [
+    "Phân công tủ cho IPC",
+    "Assign cabinet to IPC"
+  ],
+  "Cấu hình cabinet / rack": [
+    "Cấu hình tủ / rack",
+    "Configure cabinet / rack"
+  ],
+  "Tồn kho tách theo nguồn. Tổng của sản phẩm bao gồm mọi vị trí trong nguồn đã chọn; bộ lọc IPC/Cabinet giúp tìm nơi chứa hàng. Available loại trừ vị trí BUSY / FAULT.": [
+    "Tồn kho tách theo nguồn. Tổng của sản phẩm bao gồm mọi vị trí trong nguồn đã chọn; bộ lọc IPC/tủ giúp tìm nơi chứa hàng. Available loại trừ vị trí BUSY / FAULT.",
+    "Stock is separated by source. Product totals include all locations in the selected source; IPC/cabinet filters help locate goods. Available stock excludes BUSY / FAULT locations."
+  ],
+  "Sync Status phản ánh xác nhận dataset hiện tại của IPC; Failed là giao dịch offline cần đối soát.": [
+    "Sync Status phản ánh xác nhận dataset hiện tại của IPC; Failed là giao dịch mất kết nối cần đối soát.",
+    "Sync status reflects the IPC acknowledgement of the current dataset; failed offline transactions require reconciliation."
+  ],
+  "(thời điểm kiểm đếm; Server lưu thời điểm xác nhận trong lịch sử)": [
+    "(thời điểm kiểm đếm; máy chủ lưu thời điểm xác nhận trong lịch sử)",
+    "(counting time; Server records the confirmation time in history)"
+  ],
+  "Cần đúng 6 rack theo thứ tự địa chỉ để dùng sơ đồ GAP. Cabinet hiện có": [
+    "Cần đúng 6 rack theo thứ tự địa chỉ để dùng sơ đồ GAP. tủ hiện có",
+    "The GAP layout requires exactly 6 racks in address order. This cabinet has"
+  ],
+  "Điều khiển GAP tạm khóa trong khi thao tác cabinet khác đang chạy.": [
+    "Điều khiển GAP tạm khóa trong khi thao tác tủ khác đang chạy.",
+    "GAP controls are locked while another cabinet operation is running."
+  ],
+  "Đang gửi tới cabinet workflow…": [
+    "Đang gửi tới tủ workflow…",
+    "Sending to cabinet workflow…"
+  ],
+  "Cabinet đã mở. Hoàn tất thao tác thực tế rồi xác nhận để workflow đóng rack và cập nhật tồn kho cục bộ.": [
+    "Tủ đã mở. Hoàn tất thao tác thực tế rồi xác nhận để workflow đóng rack và cập nhật tồn kho cục bộ.",
+    "The cabinet is open. Complete the physical operation, then confirm to close the rack and update local stock."
+  ],
+  "Operation completed. Inventory đã cập nhật sau khi cabinet đóng thành công.": [
+    "Operation completed. Inventory đã cập nhật sau khi tủ đóng thành công.",
+    "Operation completed. Inventory was updated after the cabinet closed successfully."
+  ],
+  "Resolve the outstanding Server command before local inventory operations": [
+    "Xử lý lệnh máy chủ đang chờ trước khi thao tác kho cục bộ",
+    "Resolve the outstanding Server command before local inventory operations"
+  ],
+  "Inspect cabinet": [
+    "Kiểm tra tủ",
+    "Inspect cabinet"
+  ],
+  "Cabinet / Rack safety": [
+    "Trạng thái an toàn tủ / Rack",
+    "Cabinet / Rack safety"
+  ],
+  "All cabinets": [
+    "Tất cả tủ",
+    "All cabinets"
+  ],
+  "Cabinet / Rack": [
+    "Tủ / Rack",
+    "Cabinet / Rack"
+  ],
+  "Tồn kho tách theo nguồn. Tổng của sản phẩm bao gồm mọi vị trí trong nguồn đã chọn; bộ lọc IPC/tủ giúp tìm nơi chứa hàng. Available loại trừ vị trí BUSY / FAULT.": [
+    "Tồn kho tách theo nguồn. Tổng của sản phẩm bao gồm mọi vị trí trong nguồn đã chọn; bộ lọc IPC/tủ giúp tìm nơi chứa hàng. Available loại trừ vị trí BUSY / FAULT.",
+    "Stock is separated by source. Product totals include all locations in the selected source; IPC/cabinet filters help locate goods. Available stock excludes BUSY / FAULT locations."
+  ],
+  "Sync Status phản ánh xác nhận dataset hiện tại của IPC; Failed là giao dịch mất kết nối cần đối soát.": [
+    "Sync Status phản ánh xác nhận dataset hiện tại của IPC; Failed là giao dịch mất kết nối cần đối soát.",
+    "Sync status reflects the IPC acknowledgement of the current dataset; failed offline transactions require reconciliation."
+  ],
+  "(thời điểm kiểm đếm; máy chủ lưu thời điểm xác nhận trong lịch sử)": [
+    "(thời điểm kiểm đếm; máy chủ lưu thời điểm xác nhận trong lịch sử)",
+    "(counting time; Server records the confirmation time in history)"
+  ],
+  "Đang kết nối máy chủ…": [
+    "Đang kết nối máy chủ…",
+    "Connecting to Server…"
+  ],
+  "Cấu hình tủ / rack": [
+    "Cấu hình tủ / rack",
+    "Configure cabinet / rack"
+  ],
+  "Phân công tủ cho IPC": [
+    "Phân công tủ cho IPC",
+    "Assign cabinet to IPC"
+  ],
+  "Chưa xác minh được phiên tại thiết bị. Kiểm tra kết nối tới IPC.": [
+    "Chưa xác minh được phiên tại thiết bị. Kiểm tra kết nối tới IPC.",
+    "Cannot verify the local session. Check the IPC connection."
+  ],
+  "Đăng nhập tại thiết bị thất bại; kiểm tra tài khoản đã đồng bộ về IPC.": [
+    "Đăng nhập tại thiết bị thất bại; kiểm tra tài khoản đã đồng bộ về IPC.",
+    "Local sign-in failed; check that the account has synchronized to IPC."
+  ],
+  "Máy chủ: chưa xác định": [
+    "Máy chủ: chưa xác định",
+    "Server: unknown"
+  ],
+  "Dữ liệu tại thiết bị": [
+    "Dữ liệu tại thiết bị",
+    "Local data"
+  ],
+  "Danh mục được quản lý và đồng bộ từ máy chủ.": [
+    "Danh mục được quản lý và đồng bộ từ máy chủ.",
+    "The catalog is managed and synchronized from Server."
+  ],
+  "Sử dụng tài khoản máy chủ đã đồng bộ về IPC để tiếp tục.": [
+    "Sử dụng tài khoản máy chủ đã đồng bộ về IPC để tiếp tục.",
+    "Use a Server account synchronized to IPC to continue."
+  ],
+  "Không đọc được trạng thái tại thiết bị/telemetry. Lệnh vận hành đã bị khóa.": [
+    "Không đọc được trạng thái tại thiết bị/telemetry. Lệnh vận hành đã bị khóa.",
+    "Cannot read local status or telemetry. Operation commands are disabled."
+  ],
+  "Serial mất kết nối. Không thể gửi lệnh tới rack.": [
+    "Serial mất kết nối. Không thể gửi lệnh tới rack.",
+    "Serial is offline. Cannot send commands to racks."
+  ],
+  "Cần đúng 6 rack theo thứ tự địa chỉ để dùng sơ đồ GAP. tủ hiện có": [
+    "Cần đúng 6 rack theo thứ tự địa chỉ để dùng sơ đồ GAP. tủ hiện có",
+    "The GAP layout requires exactly 6 racks in address order. This cabinet has"
+  ],
+  "Điều khiển GAP tạm khóa trong khi thao tác tủ khác đang chạy.": [
+    "Điều khiển GAP tạm khóa trong khi thao tác tủ khác đang chạy.",
+    "GAP controls are locked while another cabinet operation is running."
+  ],
+  "Máy chủ đang mất kết nối.": [
+    "Máy chủ đang mất kết nối.",
+    "Server is offline."
+  ],
+  "Có thể vận hành với dữ liệu tại thiết bị.": [
+    "Có thể vận hành với dữ liệu tại thiết bị.",
+    "Operation is available with local data."
+  ],
+  "Máy chủ mất kết nối · Vận hành tại thiết bị": [
+    "Máy chủ mất kết nối · Vận hành tại thiết bị",
+    "Server offline · Local operation"
+  ],
+  "Đang gửi tới tủ workflow…": [
+    "Đang gửi tới tủ workflow…",
+    "Sending to cabinet workflow…"
+  ],
+  "Tủ đã sẵn sàng. Chỉ xác nhận sau khi đã thực sự lấy hoặc đặt hàng.": [
+    "Tủ đã sẵn sàng. Chỉ xác nhận sau khi đã thực sự lấy hoặc đặt hàng.",
+    "The cabinet is ready. Confirm only after physically picking or placing the goods."
+  ],
+  "Tồn kho đã cập nhật. Chọn giữ tủ mở hoặc đóng tủ.": [
+    "Tồn kho đã cập nhật. Chọn giữ tủ mở hoặc đóng tủ.",
+    "Inventory updated. Choose whether to keep the cabinet open or close it."
+  ],
+  "Đang đóng tủ. Chờ Simulation xác nhận CLOSED.": [
+    "Đang đưa toàn bộ giá về Home. Chờ Simulation xác nhận hoàn tất.",
+    "Closing cabinet. Waiting for Simulation to confirm CLOSED."
+  ],
+  "Giao dịch hoàn tất. tủ vẫn OPEN / ACTIVE.": [
+    "Giao dịch hoàn tất. tủ vẫn OPEN / ACTIVE.",
+    "Transaction completed. Cabinet remains OPEN / ACTIVE."
+  ],
+  "Giao dịch hoàn tất. tủ đã đóng.": [
+    "Giao dịch hoàn tất. tủ đã đóng.",
+    "Transaction completed. Cabinet is closed."
+  ],
+  "mất kết nối · lưu dữ liệu tại thiết bị": [
+    "mất kết nối · lưu dữ liệu tại thiết bị",
+    "Offline · data stored locally"
+  ],
+  "Kết nối máy chủ": [
+    "Kết nối máy chủ",
+    "Server connection"
+  ],
+  "Kiểm tra kết nối thiết bị, dữ liệu tại thiết bị và tiến trình đồng bộ máy chủ tại một nơi.": [
+    "Kiểm tra kết nối thiết bị, dữ liệu tại thiết bị và tiến trình đồng bộ máy chủ tại một nơi.",
+    "Check device connections, local data and Server sync in one place."
+  ],
+  "Không kết nối được API tại thiết bị. Thử làm mới và kiểm tra thiết bị đang chạy.": [
+    "Không kết nối được API tại thiết bị. Thử làm mới và kiểm tra thiết bị đang chạy.",
+    "Cannot connect to the local API. Refresh and check that the edge is running."
+  ],
+  "Đồng bộ máy chủ": [
+    "Đồng bộ máy chủ",
+    "Server sync"
+  ],
+  "Có thể thao tác tại thiết bị": [
+    "Có thể thao tác tại thiết bị",
+    "Local operation available"
+  ],
+  "Cấu hình kết nối được quản lý trong môi trường chạy thiết bị. Quản lý danh mục tại máy chủ.": [
+    "Cấu hình kết nối được quản lý trong môi trường chạy thiết bị. Quản lý danh mục tại máy chủ.",
+    "Connections are configured in the edge runtime environment. Manage the catalog on the Server."
+  ],
+  "Không tải được giao dịch tại thiết bị. Vui lòng kiểm tra kết nối và phiên đăng nhập.": [
+    "Không tải được giao dịch tại thiết bị. Vui lòng kiểm tra kết nối và phiên đăng nhập.",
+    "Cannot load local transactions. Check the connection and sign-in session."
+  ],
+  "Actions": [
+    "Thao tác",
+    "Actions"
+  ],
+  "Last login": [
+    "Đăng nhập lần cuối",
+    "Last login"
+  ],
+  "Delete": [
+    "Xóa",
+    "Delete"
+  ],
+  "Previous": [
+    "Trước",
+    "Previous"
+  ],
+  "Next": [
+    "Sau",
+    "Next"
+  ],
+  "Page": [
+    "Trang",
+    "Page"
+  ],
+  "Users": [
+    "Người dùng",
+    "Users"
+  ],
+  "Username": [
+    "Tên đăng nhập",
+    "Username"
+  ],
+  "Email": [
+    "Email",
+    "Email"
+  ],
+  "Roles": [
+    "Vai trò",
+    "Roles"
+  ],
+  "Status": [
+    "Trạng thái",
+    "Status"
+  ],
+  "Active": [
+    "Hoạt động",
+    "Active"
+  ],
+  "Inactive": [
+    "Ngừng sử dụng",
+    "Inactive"
+  ],
+  "Cancel": [
+    "Hủy",
+    "Cancel"
+  ],
+  "Save": [
+    "Lưu",
+    "Save"
+  ],
+  "Confirm": [
+    "Xác nhận",
+    "Confirm"
+  ],
+  "Password": [
+    "Mật khẩu",
+    "Password"
+  ],
+  "Create account": [
+    "Tạo tài khoản",
+    "Create account"
+  ],
+  "Update account": [
+    "Sửa tài khoản",
+    "Update account"
+  ],
+  "Delete account": [
+    "Xóa tài khoản",
+    "Delete account"
+  ],
+  "Choose role": [
+    "Chọn vai trò",
+    "Choose role"
+  ],
+  "New password (leave blank to keep)": [
+    "Mật khẩu mới (để trống để giữ nguyên)",
+    "New password (leave blank to keep)"
+  ],
+  "Confirm deletion of account": [
+    "Xác nhận xóa tài khoản",
+    "Confirm deletion of account"
+  ],
+  "Confirm deletion": [
+    "Xác nhận xóa",
+    "Confirm deletion"
+  ],
+  "Confirm with Admin password": [
+    "Xác nhận bằng mật khẩu Admin",
+    "Confirm with Admin password"
+  ],
+  "Enter the password of the Admin currently signed in.": [
+    "Nhập mật khẩu của Admin đang đăng nhập.",
+    "Enter the password of the Admin currently signed in."
+  ],
+  "Admin password": [
+    "Mật khẩu Admin",
+    "Admin password"
+  ],
+  "Processing?": [
+    "?ang x? l??",
+    "Processing?"
+  ],
+  "Account changes saved successfully.": [
+    "Đã lưu thay đổi tài khoản thành công.",
+    "Account changes saved successfully."
+  ],
+  "Only Admin can manage accounts.": [
+    "Chỉ Admin được quản lý tài khoản.",
+    "Only Admin can manage accounts."
+  ],
+  "Admin password is incorrect. No changes were saved.": [
+    "Mật khẩu Admin không đúng. Chưa lưu thay đổi.",
+    "Admin password is incorrect. No changes were saved."
+  ],
+  "Cannot delete yourself.": [
+    "Không thể xóa tài khoản đang đăng nhập.",
+    "Cannot delete yourself."
+  ],
+  "Username is required.": [
+    "Vui lòng nhập tên đăng nhập.",
+    "Username is required."
+  ],
+  "Username already exists.": [
+    "Tên đăng nhập đã tồn tại.",
+    "Username already exists."
+  ],
+  "Email already exists.": [
+    "Email đã tồn tại.",
+    "Email already exists."
+  ],
+  "Cannot remove the last active Admin.": [
+    "Không thể xóa, vô hiệu hóa hoặc hạ quyền Admin hoạt động cuối cùng.",
+    "Cannot remove the last active Admin."
+  ],
+  "Account has related records. Deactivate it instead.": [
+    "Tài khoản có dữ liệu liên quan nên không thể xóa. Hãy ngừng sử dụng tài khoản.",
+    "Account has related records. Deactivate it instead."
+  ],
+  "Manage superusers through Django administration": [
+    "Vui lòng quản lý superuser qua trang quản trị Django.",
+    "Manage superusers through Django administration"
+  ],
+  "Enter a valid email address.": [
+    "Vui lòng nhập địa chỉ email hợp lệ.",
+    "Enter a valid email address."
+  ],
+  "Cannot deactivate yourself": [
+    "Không thể vô hiệu hóa tài khoản đang đăng nhập.",
+    "Cannot deactivate yourself"
+  ],
+  "Password required": [
+    "Vui lòng nhập mật khẩu.",
+    "Password required"
+  ],
+  "is_active must be boolean": [
+    "Trạng thái hoạt động phải là giá trị boolean.",
+    "is_active must be boolean"
+  ],
+  "Processing…": [
+    "Đang xử lý…",
+    "Processing…"
+  ]
+}

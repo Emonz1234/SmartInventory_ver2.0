@@ -44,7 +44,7 @@ export default function RackCommands({ rack, api, allowed }) {
   const reason = !allowed
     ? text("Không có quyền điều khiển.", "Control permission required.")
     : !rack.online
-      ? text("IPC đang offline.", "IPC is offline.")
+      ? text("IPC đang mất kết nối.", "IPC is offline.")
       : !rack.synchronized
         ? text("IPC chưa đồng bộ dữ liệu.", "IPC is not synchronized.")
         : !rack.serial_connected
@@ -54,6 +54,11 @@ export default function RackCommands({ rack, api, allowed }) {
             )
           : rack.configuration_status === "pending_simulator"
             ? t("Simulator does not support this cabinet group yet")
+            : rack.simulation_connected === false
+              ? text(
+                  `Simulation nhóm tủ ${Math.floor((rack.address - 1) / 6) + 1} chưa kết nối với IPC. Chạy nhóm này trên cổng Serial của IPC trước khi gửi lệnh.`,
+                  `Simulation for cabinet group ${Math.floor((rack.address - 1) / 6) + 1} is not connected to the IPC. Start this group on the IPC Serial port before sending commands.`,
+                )
             : loading
               ? text("Đang kiểm tra lệnh chờ…", "Checking pending commands…")
               : pending
@@ -94,7 +99,7 @@ export default function RackCommands({ rack, api, allowed }) {
     <>
       {allowed && (
         <div className="actions">
-          {["OPEN", "CLOSE", "VENTILATE"].map((command) => (
+          {(rack.source_type === 'REAL' ? ["OPEN", "CLOSE"] : ["OPEN", "CLOSE", "VENTILATE"]).map((command) => (
             <ConfirmButton
               key={command}
               message={t(
@@ -134,7 +139,22 @@ export default function RackCommands({ rack, api, allowed }) {
                 "Thiết bị đã xác nhận hoàn thành. Ghi nhận kết quả vận hành bên dưới để giải phóng lệnh.",
                 "Device confirmed completion. Record the outcome below to resolve the command.",
               )
-            : current.execution_state === "timeout"
+            : current.execution_state === "rejected"
+              ? text(
+                  "IPC từ chối lệnh trước khi gửi xuống Simulation; thiết bị không thực hiện. Đã tự động ghi nhận không thành công.",
+                  "The IPC rejected the command before sending it to the Simulation; it did not execute. Automatically recorded as failed.",
+                )
+            : current.execution_state === "not_sent"
+              ? text(
+                  "Lệnh hết hạn trước khi gửi tới thiết bị; thiết bị không thực hiện. Đã tự động ghi nhận không thành công.",
+                  "Command expired before reaching the device; it did not execute. Automatically recorded as failed.",
+                )
+              : current.state === "failed"
+              ? text(
+                  "Lệnh đã được ghi nhận không thành công. Kiểm tra rack trước khi gửi lệnh mới.",
+                  "Command was recorded as failed. Inspect the rack before sending another command.",
+                )
+              : current.execution_state === "timeout"
               ? text(
                   "Hết thời gian chờ phản hồi; chưa biết kết quả thực tế.",
                   "Response timeout; the physical outcome is unknown.",

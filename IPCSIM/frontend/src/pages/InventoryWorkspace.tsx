@@ -1,3 +1,6 @@
+import { formatNumber as displayNumber } from "../i18n";
+import { t as localeTemplate } from "../i18n";
+import { t as localeText } from "../i18n";
 import { TablePageMenu, useTablePage } from '@components/TablePageMenu'
 import { t as uiText, errorText, statusText, useLanguage, LanguageSelector } from '../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -55,6 +58,7 @@ function stockStatus(quantity: number, minimum: number) {
 }
 
 function isCabinetActive(cabinet: any) {
+  if (typeof cabinet?.inventory_ready === 'boolean') return cabinet.inventory_ready
   const mechanical = cabinet?.mechanical
   return String(cabinet?.status || '').toUpperCase() === 'ACTIVE' && (!mechanical ||
     mechanical.online && ['IDLE', 'OPEN', 'VENTILATED'].includes(mechanical.system_state) &&
@@ -71,7 +75,7 @@ function availableQuantity(item: any, cabinetById?: Map<number, any>) {
 }
 
 function cabinetLabel(cabinet: any) {
-  if (cabinet.cabinet_index) return `Cabinet ${String(cabinet.cabinet_index).padStart(2, '0')}`
+  if (cabinet.cabinet_index) return localeTemplate("Cabinet {0}", String(cabinet.cabinet_index).padStart(2, '0'))
   const name = String(cabinet.cabinet_name || '').trim()
   if (name && !/^cabinet$/i.test(name)) return name
   const code = String(cabinet.cabinet_code || '')
@@ -80,8 +84,8 @@ function cabinetLabel(cabinet: any) {
 }
 
 function rackLabel(rack: any) {
-  if (rack.rack_index) return `Rack ${String(rack.rack_index).padStart(2, '0')}`
-  return rack.rack_name || `Rack ${rack.rack_code}`
+  if (rack.rack_index) return localeTemplate("Rack {0}", String(rack.rack_index).padStart(2, '0'))
+  return rack.rack_name || localeTemplate("Rack {0}", rack.rack_code)
 }
 
 function cabinetRackLabel(location: any) {
@@ -118,7 +122,7 @@ export const InventoryWorkspace = ({ session, permissions, onSessionExpired }: I
   const mechanicalStates: any[] = liveHealth.data?.simulation_states || []
   // An idle offline cabinet must not block inventory in a connected cabinet.
   // An interrupted command still owns a workflow and requires reconciliation.
-  const physicalFault = mechanicalStates.some(entry => entry.fault_context &&
+  const physicalFault = typeof liveHealth.data?.inventory_blocked === 'boolean' ? liveHealth.data.inventory_blocked : mechanicalStates.some(entry => entry.fault_context &&
     ['ERROR', 'RECOVERING', 'STOPPED', 'COMMUNICATION_LOST'].includes(entry.system_state) &&
     (entry.fault_context.error_code !== 'COMMUNICATION_LOST' ||
       entry.active_rack || entry.active_command_id || entry.current_command || entry.fault_context.command_id))
@@ -156,10 +160,10 @@ export const InventoryWorkspace = ({ session, permissions, onSessionExpired }: I
     const cabinet = rack && (cabinetById.get(Number(rack.cabinet_id)) || cabinets.find((row: any) => Number(row.id) === Number(rack.cabinet_id)))
     if (!shelf || !rack || !cabinet) return []
     const mechanical = cabinet.mechanical
-    const status = mechanical ? !mechanical.online ? 'OFFLINE' : mechanical.fault_context ? 'FAULT' :
+    const status = cabinet.availability_status || (mechanical ? !mechanical.online ? 'OFFLINE' : mechanical.fault_context ? 'FAULT' :
       mechanical.active_command_id || mechanical.command_pending ? 'MOVING' :
       ['IDLE', 'OPEN', 'VENTILATED'].includes(mechanical.system_state) ? 'READY' : mechanical.system_state :
-      String(rack.status || rack.state || 'READY').toUpperCase()
+      String(rack.status || rack.state || 'READY').toUpperCase())
     return [{ bin, shelf, rack, cabinet, status, quantityFor: (itemId: number) => stockByItemBin.get(`${itemId}:${bin.id}`) || 0 }]
   }), [bins, shelves, racks, cabinets, rackById, cabinetById])
   const itemRows = useMemo(() => items.map(item => {
@@ -224,6 +228,7 @@ export const InventoryWorkspace = ({ session, permissions, onSessionExpired }: I
   const locationName = (location: any) => `${cabinetRackLabel(location)} / ${location.bin.bin_code}`
   const openItem = (item: any) => { setSelectedItem(item); setError('') }
   const openOperation = (item: any, kind: OperationKind) => {
+    if (!canOperate) return
     if (!itemRows.find(row => row.id === item.id)?.transactionReady) return
     if (physicalFault || actionBusy.current || activeOperation.data && !['COMPLETED','FAILED','CANCELLED'].includes(activeOperation.data.operation_status)) return
     requestKeys.current.clear()
@@ -254,6 +259,7 @@ export const InventoryWorkspace = ({ session, permissions, onSessionExpired }: I
     setError(remaining ? `Không đủ vị trí khả dụng cho ${remaining} đơn vị.` : '')
   }
   const submitPlanStep = async (index: number, plan = operationPlan) => {
+    if (!canOperate) return
     const step = plan[index]
     if (!step || !operationItem || actionBusy.current || physicalFault) return
     actionBusy.current = true; setBusy(true)
@@ -292,6 +298,7 @@ export const InventoryWorkspace = ({ session, permissions, onSessionExpired }: I
     else if (row.operation_status === 'COMPLETED') setOperationPhase('done')
   }, [operations.data, operationItem, activeOperationId])
   const confirmOperation = async (success: boolean) => {
+    if (!canOperate) return
     if (!activeOperationId || !operationNote.trim() || actionBusy.current || physicalFault) return
     actionBusy.current = true; setBusy(true); setError('')
     try {
@@ -305,6 +312,7 @@ export const InventoryWorkspace = ({ session, permissions, onSessionExpired }: I
     } finally { actionBusy.current = false; setBusy(false) }
   }
   const finishOperation = async (keepOpen: boolean) => {
+    if (!canOperate) return
     if (!activeOperationId || actionBusy.current || physicalFault) return
     actionBusy.current = true; setBusy(true); setError('')
     try {
@@ -344,7 +352,7 @@ export const InventoryWorkspace = ({ session, permissions, onSessionExpired }: I
     {mechanicalStates.some(entry => entry.active_rack) && <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
       {mechanicalStates.filter(entry => entry.active_rack).map(entry => <Chip key={entry.cabinet_index}
         color={entry.online && !liveHealth.isError && entry.system_state === 'OPEN' ? 'success' : 'warning'}
-        label={`Cabinet ${String(entry.cabinet_index).padStart(2, '0')} · ${entry.online && !liveHealth.isError ? entry.system_state : uiText('Unknown status')} · Rack ${(entry.active_rack-1)%6+1}`} />)}
+        label={localeTemplate("Cabinet {0} · {1} · Rack {2}", String(entry.cabinet_index).padStart(2, '0'), entry.online && !liveHealth.isError ? entry.system_state : uiText('Unknown status'), (entry.active_rack-1)%6+1)} />)}
     </Stack>}
     <Box className="inventory-summary" aria-label={uiText("Tổng quan kho hàng")}>
       <SummaryMetric label={uiText("Loại sản phẩm")} value={inventoryQuery.isLoading || inventoryQuery.isError ? '—' : itemRows.length} icon={<Inventory2 />} />
@@ -380,7 +388,7 @@ export const InventoryWorkspace = ({ session, permissions, onSessionExpired }: I
       </Stack></>}
     </Paper>
 
-    {!health.server_online && <Alert className="inventory-alert" severity="info">{uiText("Server offline · Vận hành local")} {health.local_operation_available ? uiText('available') : uiText('unavailable')} · {pendingTransactions} {uiText("giao dịch chờ đồng bộ")}</Alert>}
+    {!health.server_online && <Alert className="inventory-alert" severity="info">{uiText("Máy chủ mất kết nối · Vận hành tại thiết bị")} {health.local_operation_available ? uiText('available') : uiText('unavailable')} · {pendingTransactions} {uiText("giao dịch chờ đồng bộ")}</Alert>}
     {error && <Alert className="inventory-alert" severity="error" onClose={() => setError('')}>{errorText(error)}</Alert>}
     {notice && <Alert className="inventory-alert" severity="success" onClose={() => setNotice('')}>{uiText(notice)}</Alert>}
     {inventoryQuery.isError && <Alert className="inventory-alert" severity="error" action={<Button color="inherit" size="small" onClick={() => void inventoryQuery.refetch()}>{uiText("Thử lại")}</Button>}>{uiText("Không tải được dữ liệu kho hàng hoặc cấu trúc tủ. Vui lòng thử lại.")}</Alert>}
@@ -401,7 +409,7 @@ export const InventoryWorkspace = ({ session, permissions, onSessionExpired }: I
           <Box className="inventory-detail-title">
             <Typography variant="overline">{uiText("Chi tiết sản phẩm")}</Typography>
             <Typography component="h2" className="inventory-detail-name">{selectedItem.item_name}</Typography>
-            <Typography className="inventory-detail-sku">SKU {selectedItem.item_code}</Typography>
+            <Typography className="inventory-detail-sku">{localeText("SKU")}{" "}{selectedItem.item_code}</Typography>
           </Box>
           <IconButton aria-label={uiText("Đóng chi tiết sản phẩm")} onClick={() => setSelectedItem(null)}><Close /></IconButton>
         </Box>
@@ -411,13 +419,13 @@ export const InventoryWorkspace = ({ session, permissions, onSessionExpired }: I
             <Box><Typography variant="caption">{uiText("Danh mục")}</Typography><Typography>{(selectedItem.category || uiText('Chưa phân loại'))}</Typography></Box>
           </Box>
           <Box className="inventory-detail-quantities">
-            <Box><Typography variant="caption">{uiText("Tổng số lượng")}</Typography><Typography className="inventory-detail-value">{selectedItem.total} <small>{(selectedItem.unit || '')}</small></Typography></Box>
+            <Box><Typography variant="caption">{uiText("Tổng số lượng")}</Typography><Typography className="inventory-detail-value">{displayNumber(selectedItem.total)} <small>{(selectedItem.unit || '')}</small></Typography></Box>
             <Box><Typography variant="caption">{uiText("Có thể xuất")}</Typography><Typography className="inventory-detail-value">{availableQuantity(selectedItem, cabinetById)} <small>{(selectedItem.unit || '')}</small></Typography></Box>
             <LocationStatus status={selectedItem.stock.label.toUpperCase()} />
           </Box>
           <Divider />
           <Box className="inventory-detail-locations-heading">
-            <Box><Typography component="h3">{uiText("Vị trí lưu trữ")}</Typography><Typography variant="caption">{selectedItem.locations.length} {uiText("vị trí lưu trữ")}</Typography></Box>
+            <Box><Typography component="h3">{uiText("Vị trí lưu trữ")}</Typography><Typography variant="caption">{displayNumber(selectedItem.locations.length)} {uiText("vị trí lưu trữ")}</Typography></Box>
             <LocationOn fontSize="small" />
           </Box>
           {selectedItem.locations.length
@@ -431,7 +439,7 @@ export const InventoryWorkspace = ({ session, permissions, onSessionExpired }: I
                   <Stack spacing={0.5} alignItems="flex-end"><LocationStatus status={location.status} /><LocationStatus status={isCabinetActive(cabinetById.get(Number(location.cabinet.id)) || location.cabinet) ? 'ACTIVE' : 'OFFLINE'} /></Stack>
                 </Stack>
                 <Box className="inventory-location-facts">
-                  <Box><Typography variant="caption">{uiText("Số lượng")}</Typography><Typography>{location.quantity} {(selectedItem.unit || '')}</Typography></Box>
+                  <Box><Typography variant="caption">{uiText("Số lượng")}</Typography><Typography>{displayNumber(location.quantity)} {(selectedItem.unit || '')}</Typography></Box>
                   <Box><Typography variant="caption">{uiText("Sức chứa ô")}</Typography><Typography>{(Number(location.bin.capacity || 0) || uiText('Chưa cấu hình'))}</Typography></Box>
                 </Box>
               </Paper>)}
@@ -440,8 +448,10 @@ export const InventoryWorkspace = ({ session, permissions, onSessionExpired }: I
         </Box>
         <Box className="inventory-detail-actions">
           {!canOperate && <Typography variant="caption" color="text.secondary">{uiText("Tài khoản không có quyền inventory.move.")}</Typography>}
-          <Button variant="contained" startIcon={<Remove />} disabled={!canOperate || !selectedTransactionReady || !availableQuantity(selectedItem, cabinetById)} onClick={() => openOperation(selectedItem, 'PICK')}>{uiText("Xuất hàng · PICK")}</Button>
-          <Button variant="outlined" startIcon={<Add />} disabled={!canOperate || !selectedTransactionReady || !hasActivePutLocation} onClick={() => openOperation(selectedItem, 'PUT')}>{uiText("Nhập hàng · PUT")}</Button>
+          {canOperate && <>
+            <Button variant="contained" startIcon={<Remove />} disabled={!selectedTransactionReady || !availableQuantity(selectedItem, cabinetById)} onClick={() => openOperation(selectedItem, 'PICK')}>{uiText("Xuất hàng · PICK")}</Button>
+            <Button variant="outlined" startIcon={<Add />} disabled={!selectedTransactionReady || !hasActivePutLocation} onClick={() => openOperation(selectedItem, 'PUT')}>{uiText("Nhập hàng · PUT")}</Button>
+          </>}
         </Box>
       </Box>}
     </Drawer>
@@ -505,13 +515,13 @@ function ProductView({ items, onSelect }: { items: any[]; onSelect: (item: any) 
             sx={{ opacity: item.transactionReady ? 1 : 0.45 }}>
             <TableCell data-label={uiText("Sản phẩm")} className="inventory-product-cell">
               <Typography className="inventory-product-name">{item.item_name}</Typography>
-              <Typography variant="caption">SKU {item.item_code}{item.barcode || item.item_barcode ? uiText(" · Mã vạch {0}", (item.barcode || item.item_barcode)) : ''}</Typography>
+              <Typography variant="caption">{localeText("SKU")}{" "}{item.item_code}{item.barcode || item.item_barcode ? uiText(" · Mã vạch {0}", (item.barcode || item.item_barcode)) : ''}</Typography>
             </TableCell>
-            <TableCell data-label={uiText("Tổng số lượng")} align="right"><Typography className="inventory-quantity-value">{item.total} <small>{(item.unit || '')}</small></Typography></TableCell>
+            <TableCell data-label={uiText("Tổng số lượng")} align="right"><Typography className="inventory-quantity-value">{displayNumber(item.total)} <small>{(item.unit || '')}</small></Typography></TableCell>
             <TableCell data-label={uiText("Có thể xuất")} align="right"><Typography className="inventory-quantity-value">{item.available} <small>{(item.unit || '')}</small></Typography></TableCell>
             <TableCell data-label={uiText("Tủ / rack")} className="inventory-product-location">
               {firstLocation
-                ? <><Typography className="inventory-location-path">{cabinetRackLabel(firstLocation)}</Typography><Typography variant="caption">{item.locations.length} {uiText("vị trí")}</Typography></>
+                ? <><Typography className="inventory-location-path">{cabinetRackLabel(firstLocation)}</Typography><Typography variant="caption">{displayNumber(item.locations.length)} {uiText("vị trí")}</Typography></>
                 : <Typography variant="body2">{uiText("Chưa có vị trí")}</Typography>}
             </TableCell>
             <TableCell data-label={uiText("Trạng thái")}><LocationStatus status={item.stock.label.toUpperCase()} /></TableCell>
@@ -562,7 +572,7 @@ function LocationView({ cabinets, racks, locations, allLocations, stockByItemBin
 
       return <Paper variant="outlined" className="inventory-cabinet" key={cabinetId} sx={{ opacity: isCabinetActive(cabinet) ? 1 : 0.5 }}>
         <Box className="inventory-cabinet-heading" sx={{ flexWrap: 'wrap' }}>
-          <Box><Typography className="inventory-location-path">{cabinetLabel(cabinet)}</Typography><Typography variant="caption">{fullCabinetLocations.length} {uiText("ô chứa")}</Typography></Box>
+          <Box><Typography className="inventory-location-path">{cabinetLabel(cabinet)}</Typography><Typography variant="caption">{displayNumber(fullCabinetLocations.length)} {uiText("ô chứa")}</Typography></Box>
           <Stack direction="row" spacing={0.75} alignItems="center"><LocationStatus status={isCabinetActive(cabinet) ? 'ACTIVE' : 'OFFLINE'} /><Chip size="small" label={uiText("{0} units", cabinetQuantity)} variant="outlined" /><Button size="small" aria-expanded={!!expanded[cabinetId]} aria-controls={`cabinet-locations-${cabinetId}`} onClick={() => setExpanded(current => ({ ...current, [cabinetId]: !current[cabinetId] }))} endIcon={<ExpandMore sx={{ transform: expanded[cabinetId] ? 'rotate(180deg)' : undefined }} />}>{uiText(expanded[cabinetId] ? 'Show stocked racks' : 'Show all racks')}</Button></Stack>
         </Box>
         <Box id={`cabinet-locations-${cabinetId}`}>
@@ -579,7 +589,7 @@ function LocationView({ cabinets, racks, locations, allLocations, stockByItemBin
                 return <TableRow key={rack.id} data-testid={rackLocations.length ? 'inventory-location-rack' : 'inventory-empty-rack'}>
                   <TableCell data-label={uiText('T\u1ee7 / rack')}><Typography className="inventory-location-path">{rackLabel(rack)}</Typography></TableCell>
                   <TableCell data-label={uiText('Tr\u1ea1ng th\u00e1i')}><LocationStatus status={rackStatus} /></TableCell>
-                  <TableCell data-label={uiText('H\u00e0ng l\u01b0u tr\u1eef')}>{stockedItems.length ? <Typography variant="body2">{stockedItems[0].item.item_name} <b>&times; {stockedItems[0].quantity}</b>{stockedItems.length > 1 && <Typography component="span" variant="caption" color="text.secondary"> &middot; +{stockedItems.length - 1} {uiText('more')}</Typography>}</Typography> : uiText('Tr\u1ed1ng')}</TableCell>
+                  <TableCell data-label={uiText('H\u00e0ng l\u01b0u tr\u1eef')}>{stockedItems.length ? <Typography variant="body2">{stockedItems[0].item.item_name} <b>&times; {displayNumber(stockedItems[0].quantity)}</b>{stockedItems.length > 1 && <Typography component="span" variant="caption" color="text.secondary"> &middot; +{stockedItems.length - 1} {uiText('more')}</Typography>}</Typography> : uiText('Tr\u1ed1ng')}</TableCell>
                   <TableCell data-label={uiText('S\u1ee9c ch\u1ee9a')} align="right">{quantity} / {capacity || '\u2014'}</TableCell>
                   <TableCell data-label={uiText('Chi ti\u1ebft')} align="right"><IconButton size="small" aria-label={uiText('View {0}', `${cabinetLabel(cabinet)} \u00b7 ${rackLabel(rack)}`)} disabled={!rackLocations.length} onClick={() => setDetailRack({ cabinet, rack })}><InfoOutlined fontSize="small" /></IconButton></TableCell>
                 </TableRow>
@@ -639,27 +649,27 @@ function OperationDialog({ busy, operation, hasNext, onNext, onKeepOpen, onClose
           <Typography className="inventory-field-label">{uiText("Kế hoạch thao tác")}</Typography>
           {plan.map((entry: any) => <Box className="inventory-operation-plan-row" key={entry.location.bin.id}>
             <Box><Typography className="inventory-location-path">{cabinetRackLabel(entry.location)}</Typography><Typography variant="caption">{entry.location.bin.bin_code}</Typography></Box>
-            <Typography fontWeight={700}>{entry.quantity} {uiText("· còn lại")} {entry.after}</Typography>
+            <Typography fontWeight={700}>{displayNumber(entry.quantity)} {uiText("· còn lại")} {entry.after}</Typography>
           </Box>)}
         </Box>}
         {!plan.length && <Button variant="outlined" onClick={onPrepare} disabled={quantity < 1}>{uiText("Xem vị trí đề xuất")}</Button>}
       </Stack>}
-      {phase === 'sending' && <Stack spacing={1.25} alignItems="center" sx={{ py: 2 }}><CircularProgress size={28} /><Typography>{uiText("Đang gửi tới cabinet workflow…")}</Typography>{step && <Typography color="text.secondary">{locationName(step.location)} · {step.quantity}</Typography>}</Stack>}
+      {phase === 'sending' && <Stack spacing={1.25} alignItems="center" sx={{ py: 2 }}><CircularProgress size={28} /><Typography>{uiText("Đang gửi tới tủ workflow…")}</Typography>{step && <Typography color="text.secondary">{locationName(step.location)} · {displayNumber(step.quantity)}</Typography>}</Stack>}
       {phase === 'awaiting' && <Stack spacing={1.25}>
         {rackAlreadyOpen && <Alert severity="success">{uiText('Rack đang mở đã sẵn sàng. Không gửi lại OPEN.')}</Alert>}
         <Typography fontWeight={700}>{uiText(kind === 'PICK' ? 'Bạn đã lấy hàng khỏi rack này chưa?' : 'Bạn đã đặt hàng vào rack này chưa?')}</Typography>
-        <Alert severity="info">{uiText("Cabinet đã sẵn sàng. Chỉ xác nhận sau khi đã thực sự lấy hoặc đặt hàng.")}</Alert>
-        <Box className="inventory-operation-target inventory-operation-confirm-target"><Typography variant="caption">{uiText("Confirm target")}</Typography><Typography className="inventory-location-path">{step && cabinetRackLabel(step.location)}</Typography><Typography>{uiText("Quantity:")} <b>{step?.quantity}</b></Typography></Box>
+        <Alert severity="info">{uiText("Tủ đã sẵn sàng. Chỉ xác nhận sau khi đã thực sự lấy hoặc đặt hàng.")}</Alert>
+        <Box className="inventory-operation-target inventory-operation-confirm-target"><Typography variant="caption">{uiText("Confirm target")}</Typography><Typography className="inventory-location-path">{step && cabinetRackLabel(step.location)}</Typography><Typography>{uiText("Quantity:")} <b>{displayNumber(step?.quantity)}</b></Typography></Box>
         <TextField label={uiText("Ghi chú xác nhận")} value={note} onChange={event => setNote(event.target.value)} required multiline minRows={2} />
       </Stack>}
       {phase === 'decision' && <Stack spacing={1.5}>
         <Alert severity="success">{uiText(kind === 'PICK' ? 'Xuất hàng thành công' : 'Nhập hàng thành công')}</Alert>
-        <Typography>{item?.item_name} · {step?.quantity} · {step && cabinetRackLabel(step.location)}</Typography>
+        <Typography>{item?.item_name} · {displayNumber(step?.quantity)} · {step && cabinetRackLabel(step.location)}</Typography>
         <Typography variant="caption">{operation?.id}</Typography>
-        <Typography>{uiText('Tồn kho đã cập nhật. Chọn giữ cabinet mở hoặc đóng cabinet.')}</Typography>
+        <Typography>{uiText("Tồn kho đã cập nhật. Chọn giữ tủ mở hoặc đóng tủ.")}</Typography>
       </Stack>}
-      {phase === 'closing' && <Stack spacing={1.5}><LinearProgress /><Typography>{uiText('Đang đóng cabinet. Chờ Simulation xác nhận CLOSED.')}</Typography></Stack>}
-      {phase === 'done' && <Alert severity="success">{uiText(operation?.phase === 'KEEP_OPEN' ? 'Giao dịch hoàn tất. Cabinet vẫn OPEN / ACTIVE.' : 'Giao dịch hoàn tất. Cabinet đã đóng.')}</Alert>}
+      {phase === 'closing' && <Stack spacing={1.5}><LinearProgress /><Typography>{uiText("Đang đóng tủ. Chờ Simulation xác nhận CLOSED.")}</Typography></Stack>}
+      {phase === 'done' && <Alert severity="success">{uiText(operation?.phase === 'KEEP_OPEN' ? "Giao dịch hoàn tất. tủ vẫn OPEN / ACTIVE." : "Giao dịch hoàn tất. tủ đã đóng.")}</Alert>}
       {phase === 'failed' && <Alert severity="warning">{uiText("Thao tác đang dừng. Trạng thái xác nhận hàng và tồn kho được giữ nguyên.")}</Alert>}
     </DialogContent>
     <DialogActions>

@@ -1,0 +1,735 @@
+/* Table presentation only. All selectors are limited to the Server console. */
+.operator-navigation table td.empty {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.operator-navigation .dashboard-recent-activity {
+  min-width: 0;
+}
+.operator-navigation .dashboard-recent-activity .section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.operator-navigation .recent-activity-scroll {
+  max-width: 100%;
+  container-type: inline-size;
+}
+.operator-navigation .recent-activity-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+.operator-navigation .recent-activity-table .recent-index { width: 5%; }
+.operator-navigation .recent-activity-table .recent-product { font-weight: 600; }
+.operator-navigation .recent-activity-table col.recent-product { width: 19%; }
+.operator-navigation .recent-activity-table .recent-kind { width: 11%; }
+.operator-navigation .recent-activity-table .recent-quantity { width: 9%; }
+.operator-navigation .recent-activity-table col.recent-location { width: 30%; }
+.operator-navigation .recent-activity-table .recent-status { width: 13%; }
+.operator-navigation .recent-activity-table .recent-time { width: 13%; }
+.operator-navigation .recent-activity-table th {
+  background: var(--color-header);
+  text-transform: none;
+  text-align: left;
+}
+.operator-navigation .recent-activity-table :is(th, td) {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+.operator-navigation .recent-activity-table th.numeric-cell {
+  text-align: right;
+}
+.operator-navigation .recent-activity-table tbody tr {
+  background: white;
+  cursor: pointer;
+}
+.operator-navigation .recent-activity-table tbody tr:hover {
+  background: var(--color-hover);
+}
+.operator-navigation .recent-activity-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.operator-navigation .recent-activity-table .recent-product {
+  min-height: 0;
+  padding: 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--color-ink);
+}
+.operator-navigation .recent-activity-table div.recent-location {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: normal;
+}
+.operator-navigation .recent-activity-table .recent-location > span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.operator-navigation .recent-activity-table .recent-location small {
+  font-size: 12px;
+}
+.operator-navigation .recent-activity-table .inv-chip {
+  white-space: normal;
+  overflow-wrap: normal;
+  border: 0;
+  background: #edf1f5;
+  color: var(--color-muted);
+}
+.operator-navigation .recent-activity-table .inv-chip.completed {
+  background: #e8f5ed;
+  color: #276640;
+}
+.operator-navigation .recent-activity-table .inv-chip.failed {
+  background: #fcebed;
+  color: #a33743;
+}
+.operator-navigation .recent-activity-table .inv-chip.cancelled {
+  background: #edf1f5;
+  color: var(--color-muted);
+}
+/* Keep all fields readable without horizontal scrolling in narrow containers. */
+@container (max-width: 980px) {
+  .operator-navigation .recent-activity-table,
+  .operator-navigation .recent-activity-table tbody {
+    display: block;
+    width: 100%;
+  }
+  .operator-navigation .recent-activity-table colgroup {
+    display: none;
+  }
+  .operator-navigation .recent-activity-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .operator-navigation .recent-activity-table tbody tr {
+    display: block;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .operator-navigation .recent-activity-table tbody td {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: center;
+    gap: 12px;
+    padding: 5px 8px;
+    width: auto;
+    min-width: 0;
+    text-align: left;
+    border: 0;
+    white-space: normal;
+  }
+  .operator-navigation .recent-activity-table tbody td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .operator-navigation .recent-activity-table tbody td[colspan] {
+    display: table-cell;
+    text-align: center;
+  }
+  .operator-navigation .recent-activity-table .inv-chip {
+    white-space: normal;
+  }
+}
+.operator-navigation
+  :is(.table-scroll, .table-wrap, .account-table, .inventory-table-scroll) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  max-height: none;
+}
+.operator-navigation .inventory-table-scroll {
+  width: 100%;
+}
+.operator-navigation table {
+  table-layout: auto;
+  width: 100%;
+  border-collapse: collapse;
+}
+.operator-navigation :is(th, td) {
+  padding: 12px;
+  vertical-align: middle;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+.operator-navigation .numeric-cell {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.operator-navigation .numeric-cell .sort-button {
+  justify-content: flex-end;
+  text-align: right;
+}
+.operator-navigation .sort-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+}
+.operator-navigation .sort-button .sort-label {
+  min-width: 0;
+  opacity: 1;
+  overflow-wrap: normal;
+  white-space: normal;
+}
+.operator-navigation .sort-button > [aria-hidden] {
+  flex: 0 0 auto;
+}
+.operator-navigation table .inv-chip {
+  width: fit-content;
+  max-width: 100%;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+.operator-navigation table .inv-chip.compact-status {
+  white-space: nowrap;
+}
+.operator-navigation table :is(.actions, .account-actions) {
+  gap: 8px;
+  justify-content: flex-start;
+  margin: 0;
+}
+.operator-navigation table :is(.actions, .account-actions) > button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  min-height: 36px;
+}
+.operator-navigation table .table-actions {
+  min-width: max-content;
+}
+.operator-navigation .table-cell-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.operator-navigation .table-cell-stack > small {
+  display: block;
+  margin: 0;
+  line-height: 1.5;
+}
+.operator-navigation .numeric-cell .table-cell-stack {
+  align-items: flex-end;
+}
+.operator-navigation .table-date-time {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.operator-navigation .table-date-time > span {
+  display: block;
+}
+.operator-navigation .table-location {
+  word-break: normal;
+  overflow-wrap: normal;
+}
+.operator-navigation .location-segment {
+  white-space: nowrap;
+}
+.operator-navigation .server-data-table {
+  min-width: calc(var(--table-column-count) * 112px);
+}
+.operator-navigation
+  .server-data-table
+  :is(.column-source_type, .column-result, .column-status, .column-severity) {
+  min-width: 108px;
+}
+.operator-navigation .server-data-table .column-actions {
+  min-width: 100px;
+}
+.operator-navigation .server-data-table td.column-location {
+  overflow-wrap: normal;
+}
+.operator-navigation
+  .server-data-table
+  :is(.column-created_at, .column-last_seen, .column-last_sync) {
+  min-width: 136px;
+}
+.operator-navigation :is(.transaction-history, .audit-history) table {
+  min-width: 1104px;
+}
+.operator-navigation
+  :is(.transaction-history, .audit-history)
+  col.column-created_at {
+  width: 140px;
+}
+.operator-navigation :is(.transaction-history, .audit-history) col.column-kind {
+  width: 116px;
+}
+.operator-navigation
+  :is(.transaction-history, .audit-history)
+  col.column-product {
+  width: 140px;
+}
+.operator-navigation
+  :is(.transaction-history, .audit-history)
+  col.column-quantity {
+  width: 92px;
+}
+.operator-navigation
+  :is(.transaction-history, .audit-history)
+  col.column-location {
+  width: 180px;
+}
+.operator-navigation
+  :is(.transaction-history, .audit-history)
+  col.column-source_type {
+  width: 108px;
+}
+.operator-navigation
+  :is(.transaction-history, .audit-history)
+  col.column-actor {
+  width: 100px;
+}
+.operator-navigation
+  :is(.transaction-history, .audit-history)
+  col.column-result {
+  width: 132px;
+}
+.operator-navigation
+  :is(.transaction-history, .audit-history)
+  col.column-actions {
+  width: 96px;
+}
+.operator-navigation .category-table {
+  min-width: 780px;
+}
+.operator-navigation .category-table .column-category {
+  width: 42%;
+}
+.operator-navigation .category-table .column-count {
+  width: 110px;
+}
+.operator-navigation .category-table .column-status {
+  width: 120px;
+}
+.operator-navigation .category-table .column-actions {
+  width: 310px;
+}
+.operator-navigation .category-table td {
+  max-width: none;
+}
+.operator-navigation .category-table td:first-child {
+  min-width: 240px;
+}
+.operator-navigation .category-table td:first-child small {
+  color: var(--muted);
+}
+.operator-navigation .role-table {
+  min-width: 660px;
+}
+.operator-navigation .role-table th:first-child {
+  width: 64px;
+}
+.operator-navigation .role-table th:nth-child(3) {
+  width: 112px;
+}
+.operator-navigation .role-table th:last-child {
+  width: 320px;
+}
+.operator-navigation .account-table table {
+  min-width: 960px;
+}
+
+/* Eight explicit inventory columns. Legacy grid rules are neutralized only here. */
+.operator-navigation .inventory-product-table {
+  table-layout: fixed;
+  min-width: 0;
+}
+.operator-navigation .inventory-product-table .column-product {
+  width: 18%;
+}
+.operator-navigation .inventory-product-table .column-category {
+  width: 10%;
+}
+.operator-navigation .inventory-product-table .column-total,
+.operator-navigation .inventory-product-table .column-available {
+  width: 12%;
+}
+.operator-navigation .inventory-product-table .column-location {
+  width: 15%;
+}
+.operator-navigation .inventory-product-table .column-stock {
+  width: 12%;
+}
+.operator-navigation .inventory-product-table .column-actions {
+  width: 200px;
+}
+.operator-navigation .inventory-product-table .inv-product-row {
+  display: table-row;
+  min-width: 0;
+  background: white;
+}
+.operator-navigation .inventory-product-table .inv-product-row:hover {
+  background: var(--color-hover);
+}
+.operator-navigation .inventory-product-table .inv-product-row > td {
+  display: table-cell;
+  max-width: none;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+  text-align: left;
+}
+.operator-navigation
+  .inventory-product-table
+  .inv-product-row
+  > td.numeric-cell {
+  text-align: right;
+}
+.operator-navigation .inventory-product-table .product-cell {
+  min-width: 0;
+}
+.operator-navigation .inventory-product-table .product-location {
+  min-width: 0;
+}
+.operator-navigation .inventory-product-table .product-category {
+  min-width: 0;
+  max-width: 180px !important;
+  color: var(--muted);
+}
+.operator-navigation .inventory-product-table th {
+  background: var(--color-header);
+  text-transform: none;
+}
+.operator-navigation .inventory-product-table .sort-button {
+  text-transform: none;
+}
+.operator-navigation .inventory-product-table .table-cell-stack {
+  gap: 4px;
+}
+.operator-navigation .inventory-product-table .table-cell-stack > small {
+  margin: 0;
+  font-size: 12px;
+}
+.operator-navigation .inventory-product-table .product-cell button.link {
+  color: var(--color-ink);
+  font-weight: 600;
+  min-height: 0;
+  padding: 0;
+  line-height: 1.5;
+}
+.operator-navigation .inventory-product-table .product-source,
+.operator-navigation .inventory-product-table .product-stock,
+.operator-navigation .inventory-product-table .inventory-sync-status {
+  white-space: nowrap;
+}
+.operator-navigation .inventory-product-table .table-actions {
+  min-width: 0;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.operator-navigation .inventory-product-table .table-actions > button {
+  min-height: 32px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.operator-navigation .inventory-product-table .table-actions > button.link {
+  padding-inline: 0;
+}
+.operator-navigation .inventory-product-table .inventory-sync-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.operator-navigation .inventory-product-table .inventory-sync-dot {
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8796a1;
+}
+.operator-navigation .inventory-product-table .sync-synced .inventory-sync-dot {
+  background: #27854f;
+}
+.operator-navigation
+  .inventory-product-table
+  .sync-pending
+  .inventory-sync-dot {
+  background: #b47a16;
+}
+.operator-navigation .inventory-product-table .sync-failed .inventory-sync-dot {
+  background: #ba4942;
+}
+
+.operator-navigation .inventory-product-table .column-index {
+  width: 48px;
+}
+.operator-navigation .inventory-product-table .product-index {
+  color: var(--muted);
+  text-align: center;
+}
+.operator-navigation .inventory-product-table .inv-product-row > td.product-index {
+  text-align: center;
+}
+/* Product details reuse the existing native dialog, with a separately scrolling body. */
+.operator-navigation .inventory-table-scroll {
+  container-type: inline-size;
+}
+.operator-navigation .inventory-product-table th {
+  padding: 10px 8px;
+  white-space: normal;
+}
+.operator-navigation .inventory-product-table .numeric-cell {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.operator-navigation .inventory-product-table .sort-button {
+  gap: 4px;
+}
+/* Narrow containers use labelled records instead of a horizontally scrolling table.
+   Keep the native table and all eight headers/fields; sort controls remain above it. */
+@container (max-width: 760px) {
+  .operator-navigation .inventory-product-table,
+  .operator-navigation .inventory-product-table thead,
+  .operator-navigation .inventory-product-table tbody {
+    display: block;
+    width: 100%;
+  }
+  .operator-navigation .inventory-product-table colgroup {
+    display: none;
+  }
+  .operator-navigation .inventory-product-table thead tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-bottom: 12px;
+    border: 1px solid var(--border);
+  }
+  .operator-navigation .inventory-product-table th {
+    display: block;
+    min-width: 0;
+    text-align: left;
+  }
+  .operator-navigation .inventory-product-table .numeric-cell .sort-button {
+    justify-content: space-between;
+    text-align: left;
+  }
+  .operator-navigation .inventory-product-table .inv-product-row {
+    display: block;
+    width: 100%;
+    margin-bottom: 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .operator-navigation .inventory-product-table .inv-product-row > td {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 12px;
+    align-items: center;
+    width: auto;
+    max-width: none !important;
+    padding: 8px 12px;
+    text-align: left;
+  }
+  .operator-navigation .inventory-product-table td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .operator-navigation .inventory-product-table td:last-child {
+    border-bottom: 0;
+  }
+  .operator-navigation .inventory-product-table .table-actions {
+    min-width: 0;
+  }
+}
+.operator-navigation .role-modal.inventory-product-modal {
+  width: min(1040px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow: visible;
+}
+.operator-navigation .inventory-product-modal[open] {
+  display: flex;
+  flex-direction: column;
+}
+.operator-navigation .inventory-product-modal .role-modal-heading {
+  position: static;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  border-radius: 12px 12px 0 0;
+}
+.operator-navigation .inventory-product-modal .role-modal-heading h2 {
+  flex: 1;
+  margin: 0;
+}
+.operator-navigation .inventory-product-modal .product-modal-body {
+  padding: 20px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.operator-navigation .inventory-product-modal .product-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  flex: 0 0 auto;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+}
+.operator-navigation .inventory-product-modal .product-modal-grid,
+.operator-navigation .inventory-product-modal .product-modal-location-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.operator-navigation .inventory-product-modal section {
+  margin: 0;
+  min-width: 0;
+  padding: 16px;
+}
+.operator-navigation .inventory-product-modal .product-modal-locations {
+  margin-top: 16px;
+}
+.operator-navigation
+  .inventory-product-modal
+  .product-modal-location-grid
+  article {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  min-width: 0;
+}
+.operator-navigation .inventory-product-modal dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 12px 0 0;
+}
+.operator-navigation .inventory-product-modal dl > div {
+  min-width: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #edf1f5;
+}
+.operator-navigation .inventory-product-modal dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.operator-navigation .inventory-product-modal pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .operator-navigation .inventory-product-modal .product-modal-grid,
+  .operator-navigation .inventory-product-modal .product-modal-location-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .operator-navigation .inventory-product-modal .product-modal-body {
+    padding: 12px;
+  }
+  .operator-navigation .inventory-product-modal .role-modal-heading {
+    padding: 12px;
+  }
+}
+/* Inventory row access: two equal controls; the existing product link remains available. */
+.operator-navigation .inventory-product-table .product-name-link {
+  color: var(--color-ink);
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: none;
+}
+.operator-navigation .inventory-product-table .product-name-link:hover {
+  text-decoration: underline;
+}
+.operator-navigation .inventory-product-table .table-actions > button {
+  padding: 6px 12px;
+}
+.operator-navigation .inventory-actions-modal.inventory-actions-select {
+  width: min(640px, calc(100vw - 32px));
+}
+.operator-navigation .inventory-actions-modal .inventory-action-product {
+  margin: 0 0 16px;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+.operator-navigation .inventory-actions-modal .inventory-action-product strong {
+  color: var(--color-ink);
+}
+.operator-navigation .inventory-actions-modal .inventory-action-choices .inventory-action-receive {
+  background: #6495ED;
+  border-color: #6495ED;
+  color: #0B1930;
+}
+.operator-navigation .inventory-actions-modal .inventory-action-choices .inventory-action-receive:hover:not(:disabled) {
+  background: #5889E3;
+}
+.operator-navigation .inventory-actions-modal .inventory-action-choices .inventory-action-issue {
+  background: #22834B;
+  border-color: #22834B;
+  color: #FFFFFF;
+}
+.operator-navigation .inventory-actions-modal .inventory-action-choices .inventory-action-issue:hover:not(:disabled) {
+  background: #196B3C;
+}
+.operator-navigation .inventory-actions-modal .inventory-action-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.operator-navigation .inventory-actions-modal .inventory-action-choices > div {
+  min-width: 0;
+}
+.operator-navigation
+  .inventory-actions-modal
+  .inventory-action-choices
+  > :not(div) {
+  grid-column: 1/-1;
+}
+.operator-navigation .inventory-actions-modal .inventory-action-choices button {
+  min-height: 40px;
+}
+.operator-navigation .inventory-actions-modal .inventory-action-back {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.operator-navigation .inventory-actions-modal .stock-wizard {
+  border: 0;
+  box-shadow: none;
+  margin: 0;
+  padding: 0;
+}
+.operator-navigation .inventory-actions-modal .wizard-body {
+  margin: 12px 0;
+  max-width: none;
+}
+.operator-navigation .inventory-actions-modal .embedded-success {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.operator-navigation .inventory-actions-modal .inventory-action-guard .actions {
+  margin-top: 16px;
+}
+@media (max-width: 640px) {
+  .operator-navigation .inventory-actions-modal .inventory-action-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

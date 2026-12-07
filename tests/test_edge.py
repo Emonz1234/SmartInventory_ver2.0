@@ -331,7 +331,139 @@ def test_serial_adapters_preserve_both_existing_protocols():
     command = {"address": 7, "action": "OPEN"}
     assert SimulationAdapter().encode(command) == "0|7|1"
     assert SimulationAdapter().encode({"address": 7, "action": "HOME"}) == "0|7|4"
-    with pytest.raises(NotImplementedError):
-        HardwareAdapter().encode(command)
+    assert HardwareAdapter().encode(command) == 'OPEN 7'
+    with pytest.raises(ValueError, match='does not support'):
+        HardwareAdapter().encode({'address': 7, 'action': 'VENTILATE'})
     assert SimulationAdapter().parse("ENVSTT|7|22|60|80|Có").payload["smoke"] == 1
     assert HardwareAdapter().parse('{"rack_id":7,"temperature":22}').msg_type == "telemetry"
+
+
+def test_simulation_guard_rejection_replies_not_executed_without_serial_write(tmp_path):
+    settings = SimpleNamespace(DB_PATH=str(tmp_path / 'guard.db'), DEVICE_ID='sim-a', DEVICE_TYPE='IPCSIM')
+    serial = SimpleNamespace(connected=True, send=lambda *a, **k: pytest.fail('Serial write'))
+    runtime = Runtime(settings, serial)
+    expires = (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat()
+    msg = envelope('sim-a', 'IPCSIM', 'command.execute', {'rack_id': 9, 'address': 9, 'action': 'OPEN', 'expires_at': expires},
+                   command_id='op-guard', revision=0)
+    runtime.receive(topic('sim-a', 'down', 'command'), encode(msg))
+    with runtime.store.transaction() as db:
+        body = json.loads(db.execute("SELECT body FROM edge_outbox WHERE body LIKE '%events.command_result%'").fetchone()[0])
+    assert body['payload']['state'] == 'expired' and body['payload']['not_executed'] is True
+    assert 'Reconcile a fresh Simulation snapshot' in body['payload']['error']
+    heartbeat = runtime.store.emit('status', 'status.heartbeat', {'serial_connected': True,
+        'simulation_groups': sorted(s['cabinet_index'] for s in runtime.recovery.states() if s['online'])})
+    assert heartbeat['payload']['simulation_groups'] == []
+
+
+def test_synced_server_transactions_are_listed_read_only(tmp_path):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from ipc_core.app.database.database import Base
+    from ipc_core.app.repositories.inventory_repository import InventoryRepository
+    store = Store(tmp_path / 'tx.db', 'sim-a', 'IPCSIM')
+    record = {'key': 'transaction:7', 'kind': 'transaction', 'domain': 'IPCSIM',
+              'data': {'id': 7, 'item_id': 1, 'transaction_type': 'PUT', 'quantity': 4, 'bin_id': 1,
+                       'reference_no': 'op-7', 'user': 'admin', 'created_at': '2026-10-31T09:00:00+00:00'}}
+    with store.transaction() as db:
+        db.execute('INSERT INTO edge_records VALUES(?,?,?)', ('sim-a', record['key'], json.dumps(record)))
+    engine = create_engine(f"sqlite:///{tmp_path / 'tx.db'}")
+    Base.metadata.create_all(engine)
+    with sessionmaker(bind=engine)() as session:
+        rows = InventoryRepository().get_synced_transactions(session)
+    assert [(r['source'], r['transaction_type'], r['reference_no']) for r in rows] == [('SERVER', 'PUT', 'op-7')]
+    with store.transaction() as db:
+        auth = {'key': 'auth:3', 'kind': 'auth', 'data': {'id': 3, 'username': 'kho01'}}
+        db.execute('INSERT INTO edge_records VALUES(?,?,?)', ('sim-a', auth['key'], json.dumps(auth)))
+    assert store.usernames() == {3: 'kho01'}
+    with sessionmaker(bind=engine)() as session:
+        assert InventoryRepository().get_usernames(session) == {3: 'kho01'}
+
+
+def test_server_goods_command_waits_for_ipc_operator_confirmation(tmp_path):
+    settings = SimpleNamespace(DB_PATH=str(tmp_path / 'approval.db'), DEVICE_ID='sim-a', DEVICE_TYPE='IPCSIM')
+    runtime = Runtime(settings, SimpleNamespace(connected=True, send=lambda *a, **k: pytest.fail('Serial write')))
+    runtime.simulation_rejection = lambda body: None
+    executed = []
+    runtime.store.execute = lambda message, send, online: executed.append(message['command_id']) or 'sent'
+    expires = (datetime.now(timezone.utc) + timedelta(seconds=120)).isoformat()
+    payload = {'rack_id': 9, 'address': 9, 'action': 'OPEN', 'expires_at': expires, 'kind': 'PUT',
+               'details': {'item_code': 'BR-A01', 'quantity': 4, 'cabinet_index': 1, 'rack_index': 2}}
+
+    def results():
+        with runtime.store.transaction() as db:
+            rows = db.execute("SELECT body FROM edge_outbox WHERE body LIKE '%events.command_result%' ORDER BY rowid").fetchall()
+        return [(json.loads(r[0])['command_id'], json.loads(r[0])['payload']['state']) for r in rows]
+
+    for command_id in ('op-ok', 'op-cancel'):
+        message = envelope('sim-a', 'IPCSIM', 'command.execute', payload, command_id=command_id, revision=0)
+        runtime.receive(topic('sim-a', 'down', 'command'), encode(message))
+    # Held, not executed; a redelivery only repeats the waiting state.
+    runtime.receive(topic('sim-a', 'down', 'command'), encode(message))
+    assert executed == [] and [state for _, state in results()] == ['awaiting_approval'] * 3
+    pending = runtime.pending_approvals()
+    assert [(p['id'], p['kind'], p['item_code'], p['rack_index']) for p in pending] == [
+        ('op-ok', 'PUT', 'BR-A01', 2), ('op-cancel', 'PUT', 'BR-A01', 2)]
+
+    assert runtime.decide_approval('op-ok', True) == 'sent'
+    assert runtime.decide_approval('op-cancel', False) == 'cancelled'
+    assert executed == ['op-ok'] and runtime.pending_approvals() == []
+    assert results()[-2:] == [('op-ok', 'sent'), ('op-cancel', 'expired')]
+    with runtime.store.transaction() as db:
+        cancelled = json.loads(db.execute("SELECT result FROM edge_operations WHERE id='op-cancel'").fetchone()[0])
+    assert cancelled['not_executed'] is True
+    with pytest.raises(ValueError):
+        runtime.decide_approval('op-cancel', True)
+    # The Server restarts the response window on release, so its finalization carries a later expires_at.
+    final = envelope('sim-a', 'IPCSIM', 'command.finalize', {'state': 'confirmed', 'command': {
+        **payload, 'expires_at': (datetime.now(timezone.utc) + timedelta(seconds=150)).isoformat()}}, command_id='op-ok', revision=0)
+    runtime.receive(topic('sim-a', 'down', 'command'), encode(final))
+    with runtime.store.transaction() as db:
+        assert db.execute("SELECT state FROM edge_operations WHERE id='op-ok'").fetchone()[0] == 'confirmed'
+
+
+def test_held_server_goods_command_has_no_confirmation_deadline(tmp_path):
+    settings = SimpleNamespace(DB_PATH=str(tmp_path / 'approval-late.db'), DEVICE_ID='sim-a', DEVICE_TYPE='IPCSIM')
+    runtime = Runtime(settings, SimpleNamespace(connected=True, send=lambda *a, **k: pytest.fail('Serial write')))
+    runtime.simulation_rejection = lambda body: None
+    executed = []
+    runtime.store.execute = lambda message, send, online: executed.append(message['command_id']) or 'sent'
+    payload = {'rack_id': 9, 'address': 9, 'action': 'OPEN', 'kind': 'PICK', 'details': {},
+               'expires_at': (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat()}
+    message = envelope('sim-a', 'IPCSIM', 'command.execute', payload, command_id='op-late', revision=0)
+    runtime.receive(topic('sim-a', 'down', 'command'), encode(message))
+    # A redelivery after the Server deadline still waits instead of expiring.
+    late = envelope('sim-a', 'IPCSIM', 'command.execute', {**payload, 'expires_at':
+                    (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()}, command_id='op-late', revision=0)
+    runtime.receive(topic('sim-a', 'down', 'command'), encode(late))
+    assert [p['id'] for p in runtime.pending_approvals()] == ['op-late']
+    with runtime.store.transaction() as db:
+        stored = json.loads(db.execute("SELECT message FROM edge_command_approvals").fetchone()[0])
+        stored['payload']['expires_at'] = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()
+        db.execute("UPDATE edge_command_approvals SET message=?", (json.dumps(stored),))
+    assert runtime.decide_approval('op-late', True) == 'sent' and executed == ['op-late']
+
+
+def test_confirmed_command_stays_visible_until_simulation_finishes(tmp_path):
+    settings = SimpleNamespace(DB_PATH=str(tmp_path / 'approval-progress.db'), DEVICE_ID='sim-a', DEVICE_TYPE='IPCSIM')
+    runtime = Runtime(settings, SimpleNamespace(connected=True, send=lambda *a, **k: None))
+    runtime.simulation_rejection = lambda body: None
+    payload = {'rack_id': 9, 'address': 9, 'action': 'OPEN', 'kind': 'PUT', 'details': {'item_code': 'BR-A01'},
+               'expires_at': (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat()}
+    runtime.receive(topic('sim-a', 'down', 'command'), encode(
+        envelope('sim-a', 'IPCSIM', 'command.execute', payload, command_id='op-run', revision=0)))
+    stamp = datetime.now(timezone.utc).isoformat()
+
+    def progress(state, result):
+        with runtime.store.transaction() as db:
+            db.execute("UPDATE edge_command_approvals SET state='approved'")
+            db.execute("INSERT OR REPLACE INTO edge_operations VALUES('op-run',?,?,?)", ('{}', state, json.dumps(result) if result else None))
+            db.execute("INSERT OR REPLACE INTO edge_operation_times(id,created_at,updated_at) VALUES('op-run',?,?)", (stamp, stamp))
+        return [(r['state'], r.get('execution'), r.get('finished')) for r in runtime.pending_approvals()]
+
+    assert progress('uncertain', None) == [('approved', 'sending', False)]
+    assert progress('sent', None) == [('approved', 'sent', False)]
+    assert progress('sent', {'state': 'sent', 'execution_state': 'moving'}) == [('approved', 'moving', False)]
+    assert progress('sent', {'state': 'sent', 'execution_state': 'completed'}) == [('approved', 'completed', True)]
+    with runtime.store.transaction() as db:
+        db.execute("UPDATE edge_operation_times SET updated_at=?", ((datetime.now(timezone.utc) - timedelta(seconds=10)).isoformat(),))
+    assert runtime.pending_approvals() == []

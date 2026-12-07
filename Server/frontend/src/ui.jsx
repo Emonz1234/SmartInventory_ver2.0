@@ -1,3 +1,5 @@
+import { formatNumber as displayNumber } from "./i18n";
+import { formatDateTime } from "./i18n";
 import {
   t as uiText,
   errorText,
@@ -5,7 +7,8 @@ import {
   useLanguage,
   fieldText,
 } from "./i18n";
-import React, { useState, useRef, useEffect } from "react";
+import { formatNumber, systemText } from "./i18n";
+import React, { useState, useRef, useEffect, useId } from "react";
 
 export function Icon({ name = "grid" }) {
   const paths = {
@@ -19,6 +22,20 @@ export function Icon({ name = "grid" }) {
     list: "M8 5h13 M8 12h13 M8 19h13 M3 5h1 M3 12h1 M3 19h1",
     settings: "M4 6h16 M4 12h16 M4 18h16 M8 3v6 M16 9v6 M10 15v6",
     collapse: "M9 4H3v16h6 M21 12H11 M15 8l-4 4 4 4",
+    product: "M4 7l8-4 8 4v10l-8 4-8-4z M4 7l8 4 8-4 M12 11v10 M8 5l8 4",
+    categories: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M17.5 14l4 7h-8z",
+    "stock-transfer": "M3 7h17 M16 3l4 4-4 4 M21 17H4 M8 13l-4 4 4 4",
+    receipt: "M5 3h14v18l-3-2-4 2-4-2-3 2z M8 7h8 M8 11h8 M8 15h5",
+    hierarchy: "M9 3h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 8v4 M6 16v-4h12v4",
+    wrench: "M14 5a6 6 0 0 0-7 7l-4 4a3 3 0 0 0 4 4l4-4a6 6 0 0 0 8-7l-4 4-4-4 4-4z",
+    sensor: "M9 9h6v6H9z M9 3a9 9 0 0 0-6 6 M15 3a9 9 0 0 1 6 6 M3 15a9 9 0 0 0 6 6 M21 15a9 9 0 0 1-6 6 M7 7l-1 1 M17 7l1 1 M7 17l-1-1 M17 17l1-1",
+    "environment-alert": "M4 17h16l-2-4V9a6 6 0 0 0-12 0v4z M10 21h4 M12 7v4 M12 14h.01",
+    "chart-history": "M3 3v18h18 M6 15l4-5 4 3 6-7 M16 6h4v4",
+    alert: "M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3z M12 9v4 M12 17h.01",
+    sync: "M20 7a8 8 0 0 0-14-2L3 8 M3 3v5h5 M4 17a8 8 0 0 0 14 2l3-3 M16 16h5v5",
+    clipboard: "M8 5H5v16h14V5h-3 M8 3h8v4H8z M8 11h8 M8 15h8 M8 18h5",
+    user: "M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M4 21v-2a8 8 0 0 1 16 0v2",
+    shield: "M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z M8 12l3 3 5-6",
   };
   return (
     <svg
@@ -35,42 +52,93 @@ export function Icon({ name = "grid" }) {
     </svg>
   );
 }
-export function StatusBadge({ value }) {
+export function StatusBadge({ value, className = "" }) {
   useLanguage();
   if (value === null || value === undefined || value === "")
     return <span className="muted">—</span>;
   const text = String(value);
+  const label = systemText(text);
+  const icon = {
+    Error: "✕",
+    Critical: "✕",
+    Fault: "✕",
+    Warning: "⚠",
+    Offline: "○",
+    Unconfirmed: "○",
+    Pending: "◷",
+    Syncing: "◷",
+    Maintenance: "⚒",
+    Ready: "●",
+    Online: "●",
+    Normal: "●",
+    Synced: "●",
+    Cleared: "●",
+  }[text.charAt(0).toUpperCase() + text.slice(1).toLowerCase()];
   return (
     <span
       className={
-        "inv-chip ui-status " + text.toLowerCase().replaceAll(" ", "-")
+        "inv-chip ui-status " +
+        text.toLowerCase().replaceAll(" ", "-") +
+        " " +
+        (label.length <= 28 ? "compact-status " : "") +
+        className
       }
     >
-      <span aria-hidden="true">
-        {{
-          Error: "✕ ",
-          Critical: "✕ ",
-          Fault: "✕ ",
-          Warning: "⚠ ",
-          Offline: "○ ",
-          Unconfirmed: "○ ",
-          Pending: "◷ ",
-          Syncing: "◷ ",
-          Maintenance: "⚒ ",
-          Ready: "● ",
-          Online: "● ",
-          Normal: "● ",
-          Synced: "● ",
-          Cleared: "● ",
-        }[text.charAt(0).toUpperCase() + text.slice(1).toLowerCase()] || ""}
-      </span>
-      {["REAL", "SIMULATION"].includes(text) ? text : statusText(text)}
+      {icon && (
+        <span className="status-icon" aria-hidden="true">
+          {icon}
+        </span>
+      )}
+      {label}
     </span>
   );
 }
 export function SourceBadge({ source }) {
   useLanguage();
   return source ? <StatusBadge value={source} /> : null;
+}
+export function TableDateTime({ value }) {
+  useLanguage();
+  const full = formatDateTime(value);
+  if (full === "—") return full;
+  return (
+    <time className="table-date-time" dateTime={String(value)} title={full}>
+      <span>
+        {formatDateTime(value, {
+          hour: undefined,
+          minute: undefined,
+          second: undefined,
+        })}
+      </span>
+      <span className="muted">
+        {formatDateTime(value, {
+          year: undefined,
+          month: undefined,
+          day: undefined,
+        })}
+      </span>
+    </time>
+  );
+}
+
+function TableLocation({ value }) {
+  if (typeof value !== "string") return value ?? "—";
+  return (
+    <span className="table-location">
+      {value.split(/(\s*\/\s*|\s*→\s*)/).map((part, index) =>
+        index % 2 ? (
+          <React.Fragment key={index}>
+            {part}
+            <wbr />
+          </React.Fragment>
+        ) : (
+          <span className="location-segment" key={index}>
+            {part}
+          </span>
+        ),
+      )}
+    </span>
+  );
 }
 export function EmptyState({
   children = "Không có dữ liệu phù hợp với bộ lọc.",
@@ -185,6 +253,65 @@ export function SearchBar({
 export function FilterBar({ children }) {
   return <div className="filter-bar">{children}</div>;
 }
+// Native modal dialogs provide focus trapping and inert background content.
+export function Modal({
+  title,
+  children,
+  onClose,
+  busy = false,
+  className = "",
+}) {
+  const ref = useRef(null),
+    opener = useRef(document.activeElement),
+    titleId = useId();
+  useEffect(() => {
+    const node = ref.current;
+    node.showModal();
+    return () => {
+      node.close();
+      if (opener.current?.isConnected)
+        opener.current.focus({ preventScroll: true });
+    };
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className={`role-modal ${className}`}
+      aria-labelledby={titleId}
+      aria-busy={busy}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) onClose();
+      }}
+      onClick={(e) => {
+        if (e.target !== e.currentTarget || busy) return;
+        const box = e.currentTarget.getBoundingClientRect();
+        if (
+          e.clientX < box.left ||
+          e.clientX > box.right ||
+          e.clientY < box.top ||
+          e.clientY > box.bottom
+        )
+          onClose();
+      }}
+    >
+      <header className="role-modal-heading">
+        <h2 id={titleId}>{title}</h2>
+        <button
+          type="button"
+          className="secondary"
+          aria-label={uiText("Close dialog")}
+          disabled={busy}
+          onClick={onClose}
+        >
+          ×
+        </button>
+      </header>
+      {children}
+    </dialog>
+  );
+}
+
 export function ConfirmDialog({ message, onCancel, onConfirm }) {
   useLanguage();
   const dialog = useRef(null);
@@ -205,7 +332,7 @@ export function ConfirmDialog({ message, onCancel, onConfirm }) {
           {" "}
           {uiText("Hủy")}{" "}
         </button>
-        <button onClick={onConfirm}>{uiText("Xác nhận")}</button>
+        <button className="success-action" onClick={onConfirm}>{uiText("Xác nhận")}</button>
       </div>
     </dialog>
   );
@@ -307,9 +434,22 @@ export function DataTable({
     Math.max(0, Math.ceil(sorted.length / size) - 1),
   );
   const label = (c) => columnLabels[c] || fieldText(c);
+  const numeric = (c) => rows.some((row) => typeof row[c] === "number");
+  const columnClass = (c) => `column-${c}${numeric(c) ? " numeric-cell" : ""}`;
   const value = (r, c) => {
+    if (c === "location" && typeof r[c] === "string")
+      return <TableLocation value={r[c]} />;
+    if (["kind", "action", "resource"].includes(c) && r[c])
+      return systemText(r[c], c);
+    if (c === "code" && ("severity" in r || "active" in r))
+      return systemText(r[c], "alarm");
     if (c === "is_active" && typeof r[c] === "boolean")
-      return <StatusBadge value={r[c] ? "Active" : "Inactive"} />;
+      return (
+        <StatusBadge
+          className="account-status"
+          value={r[c] ? "Active" : "Inactive"}
+        />
+      );
     if (c === "role_names" && Array.isArray(r[c]))
       return r[c].join(", ") || "—";
     if (["error", "error_message", "sync_error", "message"].includes(c) && r[c])
@@ -366,12 +506,11 @@ export function DataTable({
       r[c] &&
       !Number.isNaN(Date.parse(r[c]))
     )
-      return (
-        <time dateTime={r[c]} title={r[c]}>
-          {new Date(r[c]).toLocaleString()}
-        </time>
-      );
-    return renderValue(r[c]);
+      return <TableDateTime value={r[c]} />;
+    return typeof r[c] === "number" &&
+      !["id", "rack_id", "device_id", "address", "cabinet_id"].includes(c)
+      ? formatNumber(r[c])
+      : renderValue(r[c]);
   };
   return (
     <div className="data-table">
@@ -399,24 +538,31 @@ export function DataTable({
             ))}
           </select>
         </label>
-        <Pagination
-          page={current}
-          total={filtered.length}
-          size={size}
-          onChange={setPage}
-        />
         <span className="muted">
-          {filtered.length} {uiText("kết quả")}
+          {displayNumber(filtered.length)} {uiText("kết quả")}
         </span>
       </FilterBar>
       {sorted.length ? (
         <div className="table-scroll">
-          <table>
+          <table
+            className="server-data-table"
+            style={{
+              "--table-column-count": columns.length + (actions ? 1 : 0),
+            }}
+          >
+            <colgroup>
+              {columns.map((c) => (
+                <col key={c} className={`column-${c}`} />
+              ))}
+              {actions && <col className="column-actions" />}
+            </colgroup>
             <thead>
               <tr>
                 {columns.map((c) => (
                   <th
                     key={c}
+                    scope="col"
+                    className={columnClass(c)}
                     aria-sort={
                       sort?.key === c
                         ? sort.direction === 1
@@ -435,7 +581,7 @@ export function DataTable({
                         setPage(0);
                       }}
                     >
-                      {uiText(label(c))}{" "}
+                      <span className="sort-label">{uiText(label(c))}</span>
                       <span aria-hidden="true">
                         {sort?.key === c
                           ? sort.direction === 1
@@ -446,7 +592,11 @@ export function DataTable({
                     </button>
                   </th>
                 ))}
-                {actions && <th>{uiText("Actions")}</th>}
+                {actions && (
+                  <th scope="col" className="column-actions">
+                    {uiText("Actions")}
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -455,14 +605,14 @@ export function DataTable({
                 .map((r, i) => (
                   <tr key={r.id ?? i}>
                     {columns.map((c) => (
-                      <td
-                        key={c}
-                        className={
-                          typeof r[c] === "number" ? "numeric-cell" : undefined
-                        }
-                      >
+                      <td key={c} className={columnClass(c)}>
                         {c === columns[0] && onSelect ? (
-                          <button className="link" onClick={() => onSelect(r)}>
+                          <button
+                            className={
+                              c === "username" ? "link username-link" : "link"
+                            }
+                            onClick={() => onSelect(r)}
+                          >
                             {value(r, c)}
                           </button>
                         ) : (
@@ -471,7 +621,7 @@ export function DataTable({
                       </td>
                     ))}
                     {actions && (
-                      <td>
+                      <td className="column-actions">
                         <div className="actions table-actions">
                           {actions(r)}
                         </div>
@@ -485,6 +635,12 @@ export function DataTable({
       ) : (
         <EmptyState />
       )}
+      <Pagination
+        page={current}
+        total={filtered.length}
+        size={size}
+        onChange={setPage}
+      />
     </div>
   );
 }

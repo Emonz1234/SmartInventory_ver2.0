@@ -1,7 +1,10 @@
+import json
 from typing import List, Optional
 
 from sqlalchemy import func
 from sqlalchemy import or_
+from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from ipc_core.app.database.models.inventory import Bin
@@ -258,6 +261,7 @@ class InventoryRepository:
             query = query.filter(InventoryTransaction.item_id == item_id)
 
         transactions = query.order_by(InventoryTransaction.created_at.desc()).all()
+        names = self.get_usernames(db)
         result = []
         for tx in transactions:
             item = db.query(Item).filter(Item.id == tx.item_id).first()
@@ -270,6 +274,32 @@ class InventoryRepository:
                 "quantity": tx.quantity,
                 "reference_no": tx.reference_no,
                 "user_id": tx.user_id,
+                "user": names.get(tx.user_id),
                 "created_at": tx.created_at
             })
         return result
+
+    def get_usernames(self, db: Session) -> dict:
+        try:
+            rows = db.execute(text("SELECT body FROM edge_records WHERE key LIKE 'auth:%'")).scalars().all()
+        except OperationalError:  # bare API database without the edge read model
+            return {}
+        return {d["id"]: d["username"] for d in (json.loads(b)["data"] for b in rows) if "id" in d and "username" in d}
+
+    def get_synced_transactions(self, db: Session, item_id: Optional[int] = None) -> List[dict]:
+        """Server history from the read model; local rows win when both describe one operation."""
+        local = {r[0] for r in db.query(InventoryTransaction.reference_no).filter(InventoryTransaction.reference_no.isnot(None))}
+        try:
+            rows = db.execute(text("SELECT body FROM edge_records WHERE key LIKE 'transaction:%'")).scalars().all()
+        except OperationalError:
+            return []
+        names = {i.id: i for i in db.query(Item).all()}
+        result = []
+        for body in rows:
+            data = json.loads(body)["data"]
+            if (item_id is not None and data.get("item_id") != item_id) or data.get("reference_no") in local:
+                continue
+            item = names.get(data.get("item_id"))
+            result.append({**data, "source": "SERVER", "item_code": item.item_code if item else None,
+                           "item_name": item.item_name if item else None})
+        return sorted(result, key=lambda r: r.get("created_at") or "", reverse=True)

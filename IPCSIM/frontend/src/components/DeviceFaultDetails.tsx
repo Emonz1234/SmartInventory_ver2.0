@@ -1,3 +1,4 @@
+import { t as localeTemplate } from "../i18n";
 import { Alert, Button, Stack, Typography } from '@mui/material'
 import { Link as RouterLink } from 'react-router-dom'
 import { t, useLanguage } from '../i18n'
@@ -23,8 +24,8 @@ export function deviceFaultSummary(health: any, language: string) {
       MOTOR_OVERLOAD: vi ? 'Động cơ quá tải' : 'Motor overload',
     }
     const rack = fault.rack_id || fault.moving_rack_id
-    const position = [fault.cabinet_index ? `Cabinet ${fault.cabinet_index}` : '', rack ? `Rack ${(Number(rack)-1)%6+1}` : ''].filter(Boolean).join(' / ')
-    const recovery = fault.cleared ? (vi ? ' · Lỗi đã clear, chờ xác nhận phục hồi' : ' · Fault cleared, awaiting recovery confirmation') : ''
+    const position = [fault.cabinet_index ? localeTemplate("Cabinet {0}", fault.cabinet_index) : '', rack ? localeTemplate("Rack {0}", (Number(rack)-1)%6+1) : ''].filter(Boolean).join(' / ')
+    const recovery = fault.cleared ? (vi ? " · Lỗi đã xóa, chờ xác nhận phục hồi" : ' · Fault cleared, awaiting recovery confirmation') : ''
     return `${position ? position + ': ' : ''}${names[code] || t(code)} (${code})${recovery}${fault.current_step ? ' · ' + fault.current_step : ''}`
   }).join('\n') || (vi ? 'Chưa nhận được nguyên nhân chi tiết; kiểm tra trang Sự cố và Hoạt động thiết bị.' : 'No detailed reason received; inspect Faults and Device activity.')
 }

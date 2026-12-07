@@ -1,10 +1,12 @@
+import { formatDateTime } from "./i18n";
 import React, { useState } from "react";
-import { useLanguage, fieldText } from "./i18n";
+import { useLanguage, fieldText, systemText, errorText } from "./i18n";
 import {
   DataTable,
   DetailDrawer,
   TechnicalDetails,
   StatusBadge,
+  Modal,
 } from "./ui.jsx";
 
 export function RecordBrowser({ rows, kind }) {
@@ -40,7 +42,7 @@ export function RecordBrowser({ rows, kind }) {
     quantity: text("Số lượng", "Quantity"),
     location: text("Vị trí", "Location"),
     actor: text("Người thực hiện", "Actor"),
-    resource: text("Module", "Module"),
+    resource: text("Phân hệ", "Module"),
     object: text("Đối tượng", "Object"),
     source_type: text("Nguồn", "Source"),
     action: text("Hành động", "Action"),
@@ -50,8 +52,8 @@ export function RecordBrowser({ rows, kind }) {
     ["source_type", "result"].includes(key) ? (
       <StatusBadge value={row[key]} />
     ) : key === "created_at" ? (
-      new Date(row[key]).toLocaleString()
-    ) : (
+      formatDateTime(row[key])
+    ) : ['kind', 'action', 'resource'].includes(key) ? systemText(row[key], key) : (
       (row[key] ?? "—")
     );
   const filterKeys =
@@ -71,7 +73,7 @@ export function RecordBrowser({ rows, kind }) {
   );
   return (
     <>
-      <div className="filter-bar record-filters">
+      <div className={`filter-bar record-filters${kind === "transactions" ? " transaction-record-filters" : " audit-record-filters"}`}>
         {filterKeys.map((key) => (
           <label key={key}>
             {labels[key]}
@@ -85,7 +87,7 @@ export function RecordBrowser({ rows, kind }) {
               {[...new Set(rows.map((row) => row[key]).filter(Boolean))].map(
                 (val) => (
                   <option key={val} value={val}>
-                    {val}
+                    {['kind', 'action', 'resource'].includes(key) ? systemText(val, key) : key === 'result' ? systemText(val) : val}
                   </option>
                 ),
               )}
@@ -93,7 +95,7 @@ export function RecordBrowser({ rows, kind }) {
           </label>
         ))}
         {["from", "to"].map((key) => (
-          <label key={key}>
+          <label key={key} className={`date-${key}`}>
             {key === "from" ? text("Từ", "From") : text("Đến", "To")}
             <input
               type="datetime-local"
@@ -108,6 +110,7 @@ export function RecordBrowser({ rows, kind }) {
           {text("Xóa lọc", "Clear filters")}
         </button>
       </div>
+      <div className={kind === "transactions" ? "transaction-history" : "audit-history"}>
       <DataTable
         rows={visible}
         columns={columns}
@@ -120,6 +123,7 @@ export function RecordBrowser({ rows, kind }) {
           </button>
         )}
       />
+      </div>
       {selected && (
         <DetailDrawer
           title={
@@ -147,7 +151,9 @@ export function RecordBrowser({ rows, kind }) {
   );
 }
 
-export function SettingsPanel({ data, submit }) {
+const CABINET_COUNT = "simulation_cabinet_count";
+
+export function SettingsPanel({ data, submit, isAdmin = false }) {
   const lang = useLanguage(),
     text = (vi, en) => (lang === "en" ? en : vi);
   const groups = [
@@ -162,7 +168,15 @@ export function SettingsPanel({ data, submit }) {
   const [tab, setTab] = useState("environment"),
     [busy, setBusy] = useState(false),
     [draft, setDraft] = useState({}),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [pendingCount, setPendingCount] = useState(null),
+    [password, setPassword] = useState(""),
+    [confirmError, setConfirmError] = useState("");
+  const cancelCount = () => {
+    setPendingCount(null);
+    setPassword("");
+    setConfirmError("");
+  };
   const classify = (key) =>
     /temperature|humidity|smoke/.test(key)
       ? "environment"
@@ -199,7 +213,7 @@ export function SettingsPanel({ data, submit }) {
       {!entries.length ? (
         <p className="empty">
           {text(
-            "Chưa có cấu hình được Server cung cấp trong nhóm này.",
+            "Chưa có cấu hình được máy chủ cung cấp trong nhóm này.",
             "No settings are supplied by the server for this group.",
           )}
         </p>
@@ -212,18 +226,20 @@ export function SettingsPanel({ data, submit }) {
             try {
               for (const [key] of entries)
                 if (
+                  key !== CABINET_COUNT &&
                   draft[key] !== undefined &&
                   Number(draft[key]) !== Number(data[key])
                 )
                   await submit({ key, value: Number(draft[key]) });
-              setDraft({});
-            } catch {
-              setError(
-                text(
-                  "Không thể lưu cấu hình. Hãy kiểm tra giá trị và thử lại.",
-                  "Could not save settings. Check values and try again.",
-                ),
-              );
+              // The cabinet count is only saved after the Admin re-enters their password.
+              if (
+                draft[CABINET_COUNT] !== undefined &&
+                Number(draft[CABINET_COUNT]) !== Number(data[CABINET_COUNT])
+              )
+                setPendingCount(Number(draft[CABINET_COUNT]));
+              else setDraft({});
+            } catch (error) {
+              setError(error);
             } finally {
               setBusy(false);
             }
@@ -234,6 +250,27 @@ export function SettingsPanel({ data, submit }) {
               const editable = ["temperature_max", "humidity_max"].includes(
                 key,
               );
+              if (key === CABINET_COUNT)
+                return (
+                  <label key={key}>
+                    {text("Số tủ Simulation (IPCSIM)", "Simulation cabinets (IPCSIM)")}
+                    {isAdmin ? (
+                      <input
+                        type="number"
+                        min="1"
+                        max="22"
+                        step="1"
+                        required
+                        value={draft[key] ?? val ?? ""}
+                        onChange={(event) =>
+                          setDraft({ ...draft, [key]: event.target.value })
+                        }
+                      />
+                    ) : (
+                      <span>{val ?? text("Chưa cấu hình", "Not configured")}</span>
+                    )}
+                  </label>
+                );
               return (
                 <label key={key}>
                   {fieldText(key)}
@@ -266,14 +303,15 @@ export function SettingsPanel({ data, submit }) {
           )}
           {error && (
             <p className="error" role="alert">
-              {error}
+              {errorText(error)}
             </p>
           )}
-          {entries.some(([key]) =>
-            ["temperature_max", "humidity_max"].includes(key),
+          {entries.some(
+            ([key]) =>
+              ["temperature_max", "humidity_max"].includes(key) ||
+              (isAdmin && key === CABINET_COUNT),
           ) && (
-            <div className="actions">
-              <button disabled={busy}>{text("Lưu", "Save")}</button>
+            <div className="actions environment-settings-actions">
               <button
                 type="button"
                 className="secondary"
@@ -282,9 +320,65 @@ export function SettingsPanel({ data, submit }) {
               >
                 {text("Khôi phục", "Reset")}
               </button>
+              <button className="success-action" disabled={busy}>{text("Lưu", "Save")}</button>
             </div>
           )}
         </form>
+      )}
+      {pendingCount !== null && (
+        <Modal
+          title={text("Xác nhận bằng mật khẩu Admin", "Confirm with Admin password")}
+          busy={busy}
+          onClose={cancelCount}
+        >
+          <form
+            onSubmit={async (event) => {
+              event.preventDefault();
+              setBusy(true);
+              setConfirmError("");
+              try {
+                await submit({ key: CABINET_COUNT, value: pendingCount, password });
+                setDraft({});
+                cancelCount();
+              } catch (error) {
+                setConfirmError(error);
+                setPassword("");
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <p>
+              {text("Số tủ Simulation mới", "New number of Simulation cabinets")}:{" "}
+              <strong>{pendingCount}</strong>
+            </p>
+            <label>
+              {text("Mật khẩu Admin", "Admin password")}
+              <input
+                autoFocus
+                required
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                disabled={busy}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </label>
+            {confirmError && (
+              <p className="error" role="alert">
+                {errorText(confirmError)}
+              </p>
+            )}
+            <div className="actions">
+              <button type="button" className="secondary" disabled={busy} onClick={cancelCount}>
+                {text("Huỷ", "Cancel")}
+              </button>
+              <button className="success-action" disabled={busy}>
+                {text("Xác nhận", "Confirm")}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
     </>
   );

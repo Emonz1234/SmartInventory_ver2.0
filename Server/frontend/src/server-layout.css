@@ -1,0 +1,878 @@
+/* Server console layout. Loaded after legacy styles; no edge/admin selectors. */
+.operator-navigation {
+  --page-gap: 20px;
+  --panel-padding: 20px;
+  --radius: 10px;
+  line-height: 1.5;
+}
+
+.operator-navigation .navigation-content > main,
+.operator-navigation .navigation-breadcrumb {
+  width: 100%;
+  max-width: 1800px;
+  margin-inline: auto;
+}
+
+.operator-navigation .navigation-content > main {
+  padding: 8px 24px 32px;
+}
+
+.operator-navigation .navigation-breadcrumb {
+  padding: 18px 24px 0;
+  overflow-wrap: anywhere;
+}
+
+.operator-navigation main > *,
+.operator-navigation section > *,
+.operator-navigation article > *,
+.operator-navigation .dashboard-columns > *,
+.operator-navigation .device-cards > *,
+.operator-navigation .activity-row > *,
+.operator-navigation .metrics > *,
+.operator-navigation .inv-product-row > * {
+  min-width: 0;
+}
+
+.operator-navigation section {
+  padding: var(--panel-padding);
+  margin-bottom: var(--page-gap);
+}
+
+.operator-navigation h1,
+.operator-navigation h2,
+.operator-navigation h3,
+.operator-navigation p,
+.operator-navigation dd,
+.operator-navigation dt,
+.operator-navigation summary,
+.operator-navigation legend {
+  overflow-wrap: anywhere;
+}
+
+.operator-navigation h1 {
+  font-size: clamp(22px, 2vw, 28px);
+  line-height: 1.3;
+}
+.operator-navigation h2 {
+  font-size: 18px;
+  line-height: 1.4;
+}
+.operator-navigation h3 {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.operator-navigation label {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.operator-navigation .muted {
+  line-height: 1.6;
+}
+
+.operator-navigation .page-header {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  margin-bottom: 16px;
+  padding-bottom: 18px;
+}
+.operator-navigation .page-header > div {
+  flex: 1 1 300px;
+}
+.operator-navigation .page-header h1 {
+  margin: 0 0 6px;
+}
+.operator-navigation .page-header p {
+  margin: 0;
+  max-width: 80ch;
+}
+.operator-navigation .source-filter {
+  display: grid;
+  gap: 6px;
+  flex: 0 1 200px;
+  align-self: flex-start;
+}
+.operator-navigation .environment-heading {
+  display: block;
+}
+.operator-navigation .source-filter select {
+  width: 100%;
+}
+
+.operator-navigation .toolbar,
+.operator-navigation .section-heading,
+.operator-navigation .role-toolbar,
+.operator-navigation .account-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.operator-navigation .toolbar > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.operator-navigation .account-toolbar h2,
+.operator-navigation .role-toolbar h2 {
+  margin: 0;
+}
+.operator-navigation button {
+  min-height: 38px;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.operator-navigation button.link {
+  min-height: 32px;
+  text-align: start;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.operator-navigation :is(input, select, textarea) {
+  font-size: 14px;
+  min-width: 0;
+}
+.operator-navigation
+  :is(input:not([type="checkbox"]):not([type="radio"]), select) {
+  min-height: 40px;
+}
+.operator-navigation :is(input, select, textarea):disabled {
+  opacity: 1;
+}
+.operator-navigation input[readonly],
+.operator-navigation textarea[readonly] {
+  background: var(--color-header);
+}
+.operator-navigation button:disabled {
+  cursor: not-allowed;
+}
+.operator-navigation .account-status.active {
+  color: #236b3b;
+  background: #ecf8ee;
+  border-color: #c6e7ce;
+}
+.operator-navigation .account-status.inactive {
+  color: #61717d;
+  background: #f0f3f5;
+  border-color: #dce3e8;
+}
+
+/* Forms keep their existing DOM order, validation and submit handlers. */
+.operator-navigation .server-form > fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  align-items: end;
+}
+.operator-navigation .server-form > fieldset > label {
+  min-width: 0;
+  width: auto;
+}
+.operator-navigation
+  .server-form
+  > fieldset
+  > label
+  > :is(input, select, textarea) {
+  width: 100%;
+}
+.operator-navigation .server-form > fieldset > button {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+.operator-navigation .environment-panel .server-form > fieldset {
+  grid-template-columns:
+    minmax(100px, 1fr) repeat(2, minmax(80px, .7fr))
+    repeat(2, minmax(210px, 1.4fr)) max-content;
+  gap: 16px;
+  margin: 0;
+  align-items: end;
+}
+.operator-navigation .environment-panel .server-form > fieldset > label > :is(input, select) {
+  height: 40px;
+  min-height: 40px;
+}
+.operator-navigation .environment-panel .server-form > fieldset > button {
+  grid-column: -2 / -1;
+  height: 40px;
+  min-height: 40px;
+  box-sizing: border-box;
+  margin: 0;
+  white-space: nowrap;
+  justify-self: end;
+  align-self: end;
+}
+.operator-navigation .category-manager form fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  min-width: 0;
+}
+.operator-navigation .category-manager form fieldset > :is(h3, .actions),
+.operator-navigation .category-manager form fieldset > label:has(textarea) {
+  grid-column: 1 / -1;
+}
+.operator-navigation .category-manager form fieldset label {
+  min-width: 0;
+}
+.operator-navigation
+  .category-manager
+  form
+  fieldset
+  :is(input, select, textarea) {
+  width: 100%;
+}
+.operator-navigation :is(.category-manager, .catalog-editor) form .actions {
+  justify-content: flex-end;
+}
+.operator-navigation
+  .catalog-editor
+  form
+  fieldset
+  > label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+}
+.operator-navigation
+  .catalog-editor
+  form
+  fieldset
+  > label:has(input[type="checkbox"])
+  input {
+  flex: 0 0 auto;
+}
+
+/* The form itself owns its border and grows with all fields and validation messages. */
+.operator-navigation .catalog-editor {
+  width: 100%;
+  max-width: 720px;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  background: transparent;
+  box-sizing: border-box;
+}
+.operator-navigation form.editor-form {
+  position: static;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  margin: 16px 0;
+  padding: 24px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-primary);
+  border-radius: 12px;
+  background: var(--color-header);
+}
+.operator-navigation form.editor-form > fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 20px 16px;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-sizing: border-box;
+}
+.operator-navigation form.editor-form > fieldset > :is(h3, h4, p, .actions),
+.operator-navigation form.editor-form > fieldset > label:has(textarea) {
+  grid-column: 1 / -1;
+}
+.operator-navigation form.editor-form > fieldset > :is(h3, h4) {
+  margin: 0;
+}
+.operator-navigation form.editor-form > fieldset > label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.operator-navigation form.editor-form :is(input, select, textarea) {
+  width: 100%;
+  box-sizing: border-box;
+}
+.operator-navigation form.editor-form input[type="checkbox"] {
+  width: auto;
+}
+.operator-navigation form.editor-form :is(input:not([type="checkbox"]), select) {
+  height: 40px;
+  min-height: 40px;
+}
+.operator-navigation form.editor-form .actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 16px;
+  margin: 4px 0 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--color-border);
+}
+.operator-navigation .role-modal {
+  box-sizing: border-box;
+  padding: 24px;
+}
+.operator-navigation .role-modal form {
+  min-width: 0;
+  margin-bottom: 0;
+}
+.operator-navigation .account-modal label:not(:has(input[type="checkbox"])) {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 20px;
+}
+.operator-navigation .role-modal :is(input:not([type="checkbox"]), select:not([multiple])) {
+  height: 40px;
+  min-height: 40px;
+}
+.operator-navigation .role-modal :is(.account-actions, footer.actions) {
+  position: static;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--color-border);
+  flex-wrap: wrap;
+}
+@media (max-width: 600px) {
+  .operator-navigation form.editor-form, .operator-navigation .role-modal {
+    padding: 20px;
+  }
+  .operator-navigation form.editor-form > fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* List controls above the table, pagination below; only the table scrolls sideways. */
+.operator-navigation
+  :is(.data-table, .table-scroll, .table-wrap, .account-table) {
+  min-width: 0;
+  max-width: 100%;
+}
+.operator-navigation :is(.table-scroll, .table-wrap, .account-table) {
+  overflow-x: auto;
+}
+.operator-navigation .data-table > .filter-bar {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 12px 16px;
+  margin: 0 0 14px;
+}
+.operator-navigation .data-table > .filter-bar > input {
+  flex: 1 1 220px;
+  width: auto;
+}
+.operator-navigation .data-table .table-page-size {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  white-space: normal;
+}
+.operator-navigation .data-table .table-page-size select {
+  width: 76px;
+}
+.operator-navigation .data-table > .filter-bar > .muted {
+  margin-left: auto;
+}
+.operator-navigation :is(.pagination, .account-pagination) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  margin: 14px 0 0;
+  padding-top: 12px;
+}
+.operator-navigation .pagination > span {
+  margin-right: auto;
+}
+.operator-navigation .pagination > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.operator-navigation table {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.operator-navigation th {
+  font-size: 12px;
+  text-transform: none;
+}
+.operator-navigation td {
+  font-size: 13px;
+  vertical-align: middle;
+}
+.operator-navigation :is(th, td) {
+  padding: 12px;
+}
+.operator-navigation td button.link {
+  overflow-wrap: anywhere;
+}
+.operator-navigation .sort-button {
+  font-size: 12px;
+  min-height: 32px;
+}
+.operator-navigation .record-filters {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  margin-bottom: 18px;
+}
+.operator-navigation .record-filters label {
+  flex-basis: 180px;
+}
+/* Transactions: five selects on the first row, the From/To range together on the second. */
+.operator-navigation .transaction-record-filters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px 16px;
+  align-items: end;
+}
+.operator-navigation .transaction-record-filters > label {
+  min-width: 0;
+}
+.operator-navigation .transaction-record-filters > .date-from {
+  grid-column: 1 / span 2;
+}
+.operator-navigation .transaction-record-filters > .date-to {
+  grid-column: span 2;
+}
+.operator-navigation .transaction-record-filters > label > :is(input, select),
+.operator-navigation .transaction-record-filters > button.secondary {
+  height: 40px;
+  min-height: 40px;
+  box-sizing: border-box;
+}
+.operator-navigation .transaction-record-filters > button {
+  justify-self: end;
+  margin: 0;
+  white-space: nowrap;
+}
+@media (max-width: 800px) {
+  .operator-navigation .transaction-record-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .operator-navigation .transaction-record-filters > .date-from {
+    grid-column: 1;
+  }
+  .operator-navigation .transaction-record-filters > .date-to {
+    grid-column: 2;
+  }
+  .operator-navigation .transaction-record-filters > button {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+}
+.operator-navigation .audit-record-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(70px, 1fr)) repeat(2, minmax(210px, 1.5fr)) max-content;
+  gap: 16px;
+  align-items: end;
+  padding: 16px;
+}
+.operator-navigation .audit-record-filters > label {
+  min-width: 0;
+}
+.operator-navigation .audit-record-filters > label > :is(input, select),
+.operator-navigation .audit-record-filters > button.secondary {
+  height: 40px;
+  min-height: 40px;
+  box-sizing: border-box;
+}
+.operator-navigation .audit-record-filters > button {
+  grid-column: -2 / -1;
+  justify-self: end;
+  align-self: end;
+  margin: 0;
+  white-space: nowrap;
+}
+.operator-navigation .alert-filters {
+  justify-content: flex-start;
+  align-items: end;
+  padding: 14px;
+  margin-bottom: 18px;
+  background: var(--color-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.operator-navigation .alert-filters label {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.operator-navigation .alert-filters select {
+  width: 100%;
+}
+.operator-navigation .operation-panel {
+  margin-bottom: 20px;
+}
+
+/* Dashboards and product lists must shrink at their actual content width. */
+.operator-navigation .metrics article {
+  min-width: 0;
+}
+.operator-navigation .metrics strong {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.operator-navigation .metrics span {
+  font-size: 12px;
+}
+.operator-navigation .system-health {
+  flex-wrap: wrap;
+}
+.operator-navigation .system-health > div {
+  min-width: 0;
+}
+.operator-navigation .attention-item > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.operator-navigation .device-card {
+  overflow-wrap: anywhere;
+}
+.operator-navigation .inv-product-head,
+.operator-navigation .inv-product-row {
+  grid-template-columns:
+    minmax(0, 2fr) repeat(2, minmax(0, 1fr)) minmax(0, 1.2fr)
+    minmax(0, 1.3fr);
+  gap: 16px;
+  min-width: 0;
+  width: 100%;
+}
+.operator-navigation .inventory-workspace > section:not(.inv-filter) {
+  overflow-x: visible;
+}
+.operator-navigation .inv-product-row {
+  padding: 16px 12px;
+}
+.operator-navigation .inv-product-row :is(strong, small, button) {
+  overflow-wrap: anywhere;
+}
+.operator-navigation .inventory-workspace > .inv-filter {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.operator-navigation .inv-filter :is(input, select) {
+  width: 100%;
+}
+.operator-navigation .inv-tree details {
+  min-width: 0;
+}
+.operator-navigation .device-node-status {
+  white-space: normal;
+}
+.operator-navigation .device-rack-row {
+  flex-wrap: wrap;
+}
+.operator-navigation .device-rack-row > span:first-child {
+  flex-basis: 140px;
+}
+.operator-navigation .device-children {
+  min-width: 0;
+}
+.operator-navigation .positions {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+}
+
+/* Drawers remain non-modal; layering changes only their visible layout. */
+.operator-navigation :is(.detail-drawer, .inv-drawer) {
+  z-index: 130;
+  top: 60px;
+  height: calc(100dvh - 60px);
+  max-height: calc(100dvh - 60px);
+  width: min(680px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  padding: 20px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.operator-navigation .drawer-heading,
+.operator-navigation .inv-drawer > .toolbar {
+  top: -20px;
+  padding: 14px 0;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+}
+.operator-navigation .drawer-heading h2,
+.operator-navigation .inv-drawer > .toolbar strong {
+  min-width: 0;
+  flex: 1;
+}
+.operator-navigation .drawer-heading > button {
+  flex-shrink: 0;
+}
+.operator-navigation :is(.detail-drawer, .inv-drawer, .wizard-body) dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+}
+.operator-navigation :is(.detail-drawer, .inv-drawer, .wizard-body) dl > div {
+  min-width: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.operator-navigation dd {
+  margin: 4px 0 0;
+}
+.operator-navigation dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.operator-navigation :is(.role-modal, .account-dialog, .confirm-dialog) {
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  border-radius: 12px;
+}
+.operator-navigation .role-modal-heading {
+  position: static;
+  background: white;
+  padding: 12px 0;
+  z-index: 2;
+}
+.operator-navigation .role-modal-heading h2 {
+  min-width: 0;
+}
+.operator-navigation .role-modal-heading button {
+  flex-shrink: 0;
+}
+.operator-navigation
+  :is(.role-modal, .account-dialog, .confirm-dialog)
+  :is(.actions, .account-actions) {
+  justify-content: flex-end;
+  gap: 10px;
+}
+.operator-navigation .role-modal footer.actions {
+  position: sticky;
+  bottom: -20px;
+  background: white;
+  padding: 12px 0;
+}
+.operator-navigation .account-modal fieldset {
+  display: block;
+}
+.operator-navigation .account-modal label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.operator-navigation .account-modal input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+}
+.operator-navigation .role-checkbox {
+  min-width: 0;
+  flex-basis: 220px;
+}
+.operator-navigation .role-scope {
+  min-width: 0;
+}
+.operator-navigation .role-scope select {
+  min-width: 0;
+  max-width: 100%;
+}
+.operator-navigation .wizard-actions {
+  flex-wrap: wrap;
+}
+.operator-navigation .wizard-body {
+  max-width: 800px;
+}
+.operator-navigation .wizard-body :is(input:not([type="checkbox"]), select) {
+  width: 100%;
+}
+.operator-navigation .wizard-steps li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.operator-navigation .settings-fields label {
+  min-width: 0;
+}
+.operator-navigation .settings-fields :is(input, select) {
+  width: 100%;
+}
+.operator-navigation .technical-details > div {
+  min-width: 0;
+}
+
+@media (max-width: 1200px) {
+  .operator-navigation .audit-record-filters {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .operator-navigation .dashboard-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .operator-navigation .inventory-workspace > .inv-filter {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .operator-navigation .environment-panel .server-form > fieldset {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .operator-navigation .inv-product-head {
+    display: none;
+  }
+  .operator-navigation .inv-product-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 800px) {
+  .operator-navigation .audit-record-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .operator-navigation .audit-record-filters > label:has(input[type="datetime-local"]),
+  .operator-navigation .audit-record-filters > button {
+    grid-column: 1 / -1;
+  }
+  .operator-navigation {
+    --panel-padding: 16px;
+    --page-gap: 16px;
+  }
+  .operator-navigation .navigation-content > main {
+    padding: 8px 16px 24px;
+  }
+  .operator-navigation .navigation-breadcrumb {
+    padding: 14px 16px 0;
+  }
+  .operator-navigation .inventory-workspace > .inv-filter {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .operator-navigation .environment-panel .server-form > fieldset {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .operator-navigation .page-header > div {
+    flex-basis: 100%;
+  }
+  .operator-navigation .source-filter {
+    flex-basis: auto;
+    width: 100%;
+  }
+}
+@media (max-width: 600px) {
+  .operator-navigation .audit-record-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .operator-navigation .audit-record-filters > label:has(input[type="datetime-local"]) {
+    grid-column: auto;
+  }
+  .operator-navigation .audit-record-filters > label > :is(input, select),
+  .operator-navigation .audit-record-filters > button.secondary {
+    height: 42px;
+    min-height: 42px;
+  }
+  .operator-navigation .audit-record-filters > button {
+    width: 100%;
+  }
+  .operator-navigation .page-header {
+    flex-direction: column;
+  }
+  .operator-navigation .page-header > div {
+    flex-basis: auto;
+  }
+  .operator-navigation .inventory-workspace > .inv-filter,
+  .operator-navigation .server-form > fieldset,
+  .operator-navigation .environment-panel .server-form > fieldset,
+  .operator-navigation .category-manager form fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .operator-navigation .server-form > fieldset > button {
+    width: 100%;
+  }
+  .operator-navigation .environment-panel .server-form > fieldset > label > :is(input, select),
+  .operator-navigation .environment-panel .server-form > fieldset > button {
+    height: 42px;
+    min-height: 42px;
+  }
+  .operator-navigation .inv-product-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .operator-navigation .inv-product-row > :first-child {
+    grid-column: 1 / -1;
+  }
+  .operator-navigation .inv-product-row > :last-child {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .operator-navigation .inv-product-row > :last-child > small {
+    flex-basis: 100%;
+  }
+  .operator-navigation .device-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .operator-navigation .section-heading {
+    align-items: flex-start;
+  }
+  .operator-navigation .data-table > .filter-bar > input {
+    flex-basis: 100%;
+  }
+  .operator-navigation :is(.detail-drawer, .inv-drawer, .wizard-body) dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .operator-navigation :is(.detail-drawer, .inv-drawer) {
+    width: 100vw;
+    max-width: 100vw;
+    padding: 16px;
+  }
+  .operator-navigation .drawer-heading,
+  .operator-navigation .inv-drawer > .toolbar {
+    top: -16px;
+  }
+  .operator-navigation .role-scope {
+    flex-wrap: wrap;
+  }
+  .operator-navigation
+    button:not(.link):not(.sort-button):not(.role-chip-remove) {
+    min-height: 42px;
+  }
+}
+
+/* The login screen is outside the authenticated navigation shell. */
+@media (max-width: 360px) {
+  .operator-navigation .system-name {
+    min-width: 0;
+    white-space: normal;
+  }
+  .operator-navigation .operator-topbar {
+    gap: 4px;
+  }
+  .operator-navigation .topbar-actions {
+    flex-shrink: 0;
+    gap: 0;
+  }
+  .operator-navigation .operator-topbar button {
+    padding-inline: 5px;
+  }
+}
+.login {
+  position: relative;
+  width: min(440px, calc(100% - 32px));
+  max-width: calc(100% - 32px);
+  box-sizing: border-box;
+}
+.login > .language-selector {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+}
+.login .server-form fieldset {
+  min-width: 0;
+}
+.login .server-form :is(label, input, button) {
+  max-width: 100%;
+}
+.operator-navigation .environment-settings-actions {
+  justify-content: flex-end;
+}

@@ -1,10 +1,10 @@
 import { useSyncExternalStore, useState, useRef, useEffect, useId } from 'react';
 import { getLanguage, subscribe, setLanguage, t } from '../../../Server/frontend/src/locales/core.js';
-export { t, errorText, statusText, getLanguage, fieldText, recordError } from '../../../Server/frontend/src/locales/core.js';
+export { t, errorText, statusText, getLanguage, fieldText, recordError, getLocale, formatNumber, systemText } from '../../../Server/frontend/src/locales/core.js';
 export const useLanguage = () => useSyncExternalStore(subscribe, getLanguage, () => 'vi');
 const updateTitle = () => {
   if (!globalThis.document) return;
-  document.title = 'Smart Inventory Edge';
+  document.title = t('Smart Inventory Edge');
   document.querySelector('meta[name="application-name"]')?.setAttribute('content', 'Smart Inventory Edge');
 };
 updateTitle();

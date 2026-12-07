@@ -3,12 +3,15 @@
 from django.db import transaction
 from django.db.models import Sum
 from .models import Device, Bin, Stock, Item, InventoryTransaction, AuditLog, Operation
-from .permissions import require, source
+from .permissions import require, source, allowed
+from django.core.exceptions import PermissionDenied
 from .services import refresh
 
 
 @transaction.atomic
 def transact(user, data):
+    if not any(allowed(user, 'inventory.move', scope) for scope in ('REAL', 'SIMULATION')):
+        raise PermissionDenied('Inventory movement permission required')
     devices = list(Device.objects.select_for_update().order_by("pk"))
     kind, qty = data["kind"], data["quantity"]
     if (

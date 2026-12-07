@@ -2,18 +2,18 @@
 import json
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from django.contrib.auth.models import Group, Permission
 from Server.inventory.models import Device, Cabinet, Rack, Shelf, Bin, Category, Item, AuditLog
 from Server.inventory.services import refresh
 
 
 class Command(BaseCommand):
-    help = 'Bootstrap IPC01 (1 group x 6 racks) and IPCSIM01 (22 groups x 6 racks)'
+    help = 'Bootstrap IPC01 (1 group x 6 racks) and IPCSIM01/IPCSIM02 (groups 1-11 / 12-22 x 6 racks)'
 
     def add_arguments(self, parser):
         parser.add_argument('--ipc-device-id', default='IPC01')
-        parser.add_argument('--sim-device-id', default='IPCSIM01')
-        parser.add_argument('--sim-only', action='store_true', help='Bootstrap only the existing IPCSIM device and its 22 groups')
+        parser.add_argument('--sim-device-id', default=None,
+                            help='Legacy single IPCSIM owning all 22 groups instead of the SIMULATION_OWNERS split')
+        parser.add_argument('--sim-only', action='store_true', help='Bootstrap only the IPCSIM devices and their 22 groups')
         parser.add_argument('--demo-catalog', action='store_true')
         parser.add_argument('--demo-locations', action='store_true')
         parser.add_argument('--dry-run', action='store_true')
@@ -21,23 +21,27 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         from ipc_core.protocol import valid_id
         from Simulation.topology import GROUP_COUNT, RACKS_PER_GROUP as MAX_RACK_NUMBER
-        ids = [options['ipc_device_id'], options['sim_device_id']]
-        if len(set(ids)) != 2 or not all(valid_id(v) and v != 'inventory-server' for v in ids):
+        from Server.inventory.simulation_slots import SIMULATION_OWNERS
+        sims = [(options['sim_device_id'], range(1, 23))] if options['sim_device_id'] else list(SIMULATION_OWNERS)
+        ids = [options['ipc_device_id'], *(identity for identity, _ in sims)]
+        if len(set(ids)) != len(ids) or not all(valid_id(v) and v != 'inventory-server' for v in ids):
             raise CommandError('Device IDs must be unique and valid')
-        topologies = ((ids[1], 'IPCSIM', 22),) if options['sim_only'] else ((ids[0], 'IPC', 1), (ids[1], 'IPCSIM', 22))
+        topologies = [(identity, 'IPCSIM', indices) for identity, indices in sims]
+        if not options['sim_only']:
+            topologies.insert(0, (ids[0], 'IPC', range(1, 2)))
         counts = {}
         with transaction.atomic():
             # Same ordering as master-data services; lock current registry before changing scopes.
             list(Device.objects.select_for_update().order_by('pk'))
-            for identity, kind, total in topologies:
+            for identity, kind, indices in topologies:
                 device, created = Device.objects.get_or_create(device_id=identity, defaults={
                     'device_type': kind, 'name': identity})
                 if device.device_type != kind:
                     raise CommandError(f'{identity} already belongs to another domain')
-                counts[kind] = {'cabinets_added': 0, 'racks_added': 0}
+                counts.setdefault(kind, {'cabinets_added': 0, 'racks_added': 0})
                 if kind == 'IPC' and Cabinet.objects.filter(device=device).exclude(cabinet_index=1).exists():
                     raise CommandError('Existing IPC topology has multiple groups; reconcile existing locations before bootstrapping the one-group topology')
-                for number in range(1, total + 1):
+                for number in indices:
                     code = f'REAL-C{number:02d}' if kind == 'IPC' else f'SIM-C{number:02d}'
                     existing = Cabinet.objects.filter(device=device, cabinet_index=number).first()
                     existing = existing or Cabinet.objects.filter(domain=kind, code__in=[code, str(number)]).first()
@@ -76,21 +80,8 @@ class Command(BaseCommand):
                 shelf, _ = Shelf.objects.get_or_create(rack=rack, code='A-R01-S01', defaults={'level': 1})
                 for number in range(1, 4):
                     Bin.objects.get_or_create(shelf=shelf, code=f'A-R01-S01-B{number:02d}', defaults={'capacity': 100})
-            from Server.inventory.models import RolePermission
-            from Server.inventory.permissions import PERMISSIONS
-            for name in ('Viewer', 'Operator', 'Admin'):
-                group, _ = Group.objects.get_or_create(name=name)
-                permissions = Permission.objects.filter(content_type__app_label='inventory')
-                if name != 'Admin':
-                    from django.db.models import Q
-                    wanted = Q(codename__startswith='view_')
-                    if name == 'Operator':
-                        wanted |= Q(codename__in=['add_operation', 'change_operation'])
-                    permissions = permissions.filter(wanted)
-                group.permissions.add(*permissions)
-                for permission in PERMISSIONS:
-                    if name == 'Admin' or permission.endswith('.view') or (name == 'Operator' and permission in ['cabinet.control','inventory.move','alarm.acknowledge']):
-                        RolePermission.objects.get_or_create(role=group, permission=permission, scope='ALL')
+            from Server.inventory.permissions import initialize_roles
+            initialize_roles()
             for device in Device.objects.select_for_update().order_by('pk'):
                 refresh(device)
             if any(any(row.values()) for row in counts.values()):

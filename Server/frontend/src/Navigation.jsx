@@ -1,8 +1,28 @@
+import { formatNumber as displayNumber } from "./i18n";
 import React, { useEffect, useRef, useState } from "react";
-import { LanguageSelector, useLanguage } from "./i18n";
+import { LanguageSelector, useLanguage, systemText } from "./i18n";
 import { Icon } from "./ui.jsx";
 
 const entry = (route, vi, en, mode = "") => ({ route, vi, en, mode });
+const submenuIcons = {
+  Inventory: "product",
+  Categories: "categories",
+  "Stock Operations": "stock-transfer",
+  Transactions: "receipt",
+  "IPC Devices": "hierarchy",
+  Cabinets: "hierarchy",
+  "Alarms:maintenance": "wrench",
+  "Environment:overview": "climate",
+  "Environment:sensors": "sensor",
+  "Alarms:environment": "environment-alert",
+  "Environment:history": "chart-history",
+  Alarms: "alert",
+  Sync: "sync",
+  "Audit Logs": "clipboard",
+  Users: "user",
+  "Roles & Permissions": "shield",
+  Settings: "settings",
+};
 const groups = [
   [
     "Inventory",
@@ -230,7 +250,7 @@ export default function Navigation({
                   <path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5z M10 20h4" />
                 </svg>
                 {!alertError && alerts.length > 0 && (
-                  <span className="notification-count">{alerts.length}</span>
+                  <span className="notification-count">{displayNumber(alerts.length)}</span>
                 )}
               </button>
               {menu === "alerts" && (
@@ -265,7 +285,7 @@ export default function Navigation({
                             })
                           }
                         >
-                          <span>{row.code || row.message}</span>
+                          <span>{systemText(row.code, 'alarm')}</span>
                           <small>
                             {row.device_id}
                             {row.rack_id ? ` · Rack ${row.rack_id}` : ""}
@@ -329,7 +349,9 @@ export default function Navigation({
                 ? { ...item, route: "Cabinets" }
                 : item,
             );
-            const visible = candidates.filter((item) => permitted(item.route));
+            const visible = candidates.filter((item) => permitted(item.route) && (
+              item.route !== 'Alarms' || item.mode === 'environment' || can('ipc.view', 'ALL')
+            ));
             if (!visible.length) return null;
             const open = expanded === name;
             return (
@@ -354,7 +376,7 @@ export default function Navigation({
                 {open && (
                   <div id={`nav-${name}`} className="nav-submenu">
                     {visible.map((p) =>
-                      item(p, p.route === "Settings" ? "settings" : icon),
+                      item(p, submenuIcons[p.mode ? `${p.route}:${p.mode}` : p.route]),
                     )}
                   </div>
                 )}

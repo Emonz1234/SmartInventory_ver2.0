@@ -14,6 +14,10 @@ from serial.tools import list_ports
 from functools import partial
 import sys
 import math
+try:
+    from .i18n import tr, events, language, set_language
+except ImportError:
+    from i18n import tr, events, language, set_language
 
 # =======================================================
 # LỚP CHÍNH
@@ -61,6 +65,15 @@ class MainWindow(QMainWindow):
             self.uic.rackGroupList[i].homeButton.clicked.connect(partial(self.send_local_command, i, 4))
             for rack_button in self.uic.rackGroupList[i].rackButtons:
                 rack_button.clicked.connect(partial(self.select_rack, i, rack_button))
+        events.changed.connect(self.retranslate_views)
+        set_language(language())
+
+    def retranslate_views(self):
+        for index in range(GROUP_COUNT):
+            self.display_selected_rack(index)
+            group = self.uic.rackGroupList[index]
+            if group.rackGroupImage.gap_state:
+                self.render_gap_labels(group, group.rackGroupImage.gap_state)
 
     # Khởi động một luồng điều khiển mới cho mỗi GROUP
     # [index] tương ứng [rack_group_id] trong file 'virtual_master_controller.py'
@@ -266,7 +279,7 @@ class MainWindow(QMainWindow):
         if any(self.breakdown_data[rack_group_id].get(rack_id, ())):
             state = 'Fault - movement paused'
         light = 'LIGHT ON' if self.light_data[rack_group_id].get(rack_id, False) else 'LIGHT OFF'
-        group.rackGroupStateLineEdit.setText(f'Rack {rack_id:02d} / {state} / {light}' + ('' if running else ' / Stopped'))
+        group.rackGroupStateLineEdit.setText(f"{tr('Rack {0}', f'{rack_id:02d}')} / {tr(state)} / {tr(light)}" + ('' if running else ' / ' + tr('Stopped')))
 
     def update_operation_controls(self, index):
         group = self.uic.rackGroupList[index]
@@ -285,11 +298,11 @@ class MainWindow(QMainWindow):
         rack_status = physical.get('access_state', 'CLOSED').replace('_', ' ').title()
         if any(self.breakdown_data[index].get(rack_id, ())):
             rack_status = 'Fault'
-        group.selectedRackLabel.setText(f'Rack {rack_id} · {rack_status}')
-        group.localButtons[0].setText(f'Open {rack_id}')
+        group.selectedRackLabel.setText(f"{tr('Rack {0}', rack_id)} · {tr(rack_status)}")
+        group.localButtons[0].setText(tr('Open Rack {0}', rack_id))
         group.localButtons[0].setEnabled(available and not active)
         group.localButtons[1].setEnabled(available and (active or ventilated))
-        group.localButtons[1].setText('Close group' if ventilated else f'Close {rack_id}')
+        group.localButtons[1].setText('Close group' if ventilated else tr('Close Rack {0}', rack_id))
         group.localButtons[2].setEnabled(available and not ventilated)
         group.localButtons[2].setText('Ventilating…' if state.get('system_state') == 'VENTILATING' else 'Ventilate group')
         light_on = self.light_data[index].get(group.selected_rack_id, False)
@@ -307,14 +320,14 @@ class MainWindow(QMainWindow):
             'This rack is already open.' if active else f'Open the access aisle for rack {rack_id}.',
             'Close the ventilated group.' if ventilated else f'Close the access aisle for rack {rack_id}.' if active else 'Select the open rack to close it.',
             'This group is already ventilated.' if ventilated else 'Space all six racks evenly for ventilation.',
-            f'Turn the light {"off" if light_on else "on"} in rack {rack_id}.',
+            tr('Turn the light {0} in rack {1}.', tr('OFF' if light_on else 'ON'), rack_id),
         )):
             button.setToolTip(reason or tip)
         for button in group.rackButtons:
             number = int(button.text())
             info = state.get('racks', {}).get(number, {})
             status = info.get('access_state', 'CLOSED').title()
-            button.setToolTip(f'Rack {number} · {status} · Light {"on" if self.light_data[index].get(number) else "off"}')
+            button.setToolTip(f"{tr('Rack {0}', number)} · {tr(status)} · {tr('LIGHT ON' if self.light_data[index].get(number) else 'LIGHT OFF')}")
         group.homeButton.setEnabled(available and (state.get('current_gap') != 6 or state.get('active_rack') is not None))
 
     def display_gap_state(self, state):
@@ -330,22 +343,28 @@ class MainWindow(QMainWindow):
                 group.speedGraph.add_sample(rack_id, state['captured_at'],
                                             rack['speed_mm_s'], rack['displacement_mm'])
         group.rackGroupImage.set_gap_state(state)
+        self.render_gap_labels(group, state)
+        group.light.display(self.light_data[worker.index].get(group.selected_rack_id, False))
+        self.display_physical_motion(worker.index)
+        self.update_operation_controls(worker.index)
+
+    def render_gap_labels(self, group, state):
         gap = state['current_gap']
         if gap is None:
             group.gapStateLineEdit.setText('5 gaps × 20 mm' if state['system_state'] == 'VENTILATED' else 'Distributing gaps')
         else:
-            location = 'HOME / Right of R6' if gap == 6 else f'R{gap} ↔ R{gap + 1}'
-            group.gapStateLineEdit.setText(f"Gap {gap} = {location}")
+            location = tr('HOME / Right of R6') if gap == 6 else f'R{gap} ↔ R{gap + 1}'
+            group.gapStateLineEdit.setText(tr('Gap {0} = {1}', gap, location))
         moving = state.get('moving')
         command = state.get('current_command')
         if moving:
-            text = f"MOVING RACK {moving['rack_id']} {moving['direction']}"
+            text = tr('MOVING RACK {0} {1}', moving['rack_id'], tr(moving['direction']))
             if command:
-                text += f"  /  {command['action']} RACK {command['rack_id']}"
+                text += '  /  ' + tr('{0} RACK {1}', tr(command['action']), command['rack_id'])
         elif state.get('system_state') == 'ERROR':
-            text = f"ERROR  /  {state.get('last_error') or 'Movement stopped'}"
+            text = tr('ERROR') + '  /  ' + tr(state.get('last_error') or 'Movement stopped')
         elif command:
-            text = f"{command['action']} RACK {command['rack_id']}"
+            text = tr('{0} RACK {1}', tr(command['action']), command['rack_id'])
         elif state.get('active_rack') is not None:
             text = f"RACK {state['active_rack']} OPEN"
         elif state.get('system_state') == 'VENTILATED':
@@ -353,9 +372,6 @@ class MainWindow(QMainWindow):
         else:
             text = 'HOME  /  READY' if state['current_gap'] == 6 else 'IDLE'
         group.rackGroupStateLineEdit.setText(text)
-        group.light.display(self.light_data[worker.index].get(group.selected_rack_id, False))
-        self.display_physical_motion(worker.index)
-        self.update_operation_controls(worker.index)
 
     def display_physical_motion(self, index):
         group = self.uic.rackGroupList[index]
@@ -365,11 +381,12 @@ class MainWindow(QMainWindow):
             return
         group.movementSpeed.display(rack['speed_mm_s'])
         group.displacement.display(rack['displacement_mm'])
-        group.motionDetails.setText(
-            f"Rack {rack['rack_id']} · State: {rack['movement_state'].replace('_', ' ')} · {rack.get('access_state', 'CLOSED')}\n"
-            f"Position: {rack['start_position_mm']:.0f} → {rack['target_position_mm']:.0f} mm"
-            f" · Now: {rack['position_mm']:.1f} mm · Slot: {rack['slot']}\n"
-            f"Duration: {rack['duration_s']:.1f} s · Progress: {rack['progress_percent']:.0f}%")
+        number = lambda value, decimals: QtCore.QLocale().toString(float(value), 'f', decimals)
+        group.motionDetails.setText(tr(
+            'Rack {0} · State: {1} · {2}\nPosition: {3} → {4} mm · Now: {5} mm · Slot: {6}\nDuration: {7} s · Progress: {8}%',
+            rack['rack_id'], tr(rack['movement_state']), tr(rack.get('access_state', 'CLOSED')),
+            number(rack['start_position_mm'], 0), number(rack['target_position_mm'], 0),
+            number(rack['position_mm'], 1), rack['slot'], number(rack['duration_s'], 1), number(rack['progress_percent'], 0)))
 
     def display_environment_status(self, message: str):
         index = self.sender().index 
@@ -442,7 +459,7 @@ class MainWindow(QMainWindow):
         rack_id = group.selected_rack_id
         flags = self.breakdown_data[index].get(rack_id, (0, 0, 0))
         labels = [label for label, flag in zip(('Obstructed', 'Skewed', 'Overload Motor'), flags) if flag]
-        group.rackGroupErrorLineEdit.setText(f'Rack {rack_id}: ' + ' | '.join(labels) if labels else '')
+        group.rackGroupErrorLineEdit.setText(tr('Rack {0}', rack_id) + ': ' + ' | '.join(tr(value) for value in labels) if labels else '')
 
     def display_breakdown_status(self, message):
         worker = self.sender()

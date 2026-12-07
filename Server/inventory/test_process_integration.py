@@ -8,6 +8,7 @@ import sys
 import tempfile
 import time
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError
 from unittest import skipUnless
 from django.test import TransactionTestCase
 from django.db import connection
@@ -90,14 +91,29 @@ class ProcessIntegration(TransactionTestCase):
                 physical_env = edge_env | dict(DEVICE_ID=physical.pk, DEVICE_TYPE='IPC',
                     DB_PATH=str(temp/'physical.sqlite3'), SERIAL_PORT='', SERIAL_GROUP_PORTS='{}', HARDWARE_ENABLED='false')
                 launch('physical', [sys.executable, '-m', 'uvicorn', 'ipc_core.api:app', '--host', '127.0.0.1', '--port', str(physical_port)], physical_env)
+                http_operator_sessions = {}
+                def operator_snapshot(port):
+                    origin = f'http://127.0.0.1:{port}'
+                    if port not in http_operator_sessions:
+                        request = Request(origin + '/api/operator/login',
+                            data=json.dumps({'username': 'process-operator', 'password': 'test-only-password'}).encode(),
+                            headers={'Authorization': 'Bearer local-test-token', 'Content-Type': 'application/json'})
+                        with urlopen(request, timeout=10) as response:
+                            http_operator_sessions[port] = json.load(response)['session']
+                    try:
+                        return read_edge(origin, 'local-test-token', http_operator_sessions[port])
+                    except HTTPError as exc:
+                        if exc.code == 403:
+                            http_operator_sessions.pop(port, None)
+                        raise
                 def physical_snapshot():
                     try:
-                        return read_edge(f'http://127.0.0.1:{physical_port}', 'local-test-token')
+                        return operator_snapshot(physical_port)
                     except Exception:
                         return {}
                 def snapshot():
                     try:
-                        return read_edge(f'http://127.0.0.1:{api_port}', 'local-test-token')
+                        return operator_snapshot(api_port)
                     except Exception:
                         return {}
                 eventually(lambda: snapshot().get('health', {}).get('server_synced'), seconds=60)

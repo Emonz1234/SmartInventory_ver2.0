@@ -1,3 +1,9 @@
+try:
+    from .i18n import Label, Button, CheckBox, ComboBox, tr, events, language, set_language
+except ImportError:
+    from i18n import Label, Button, CheckBox, ComboBox, tr, events, language, set_language
+import weakref
+
 """Responsive PyQt dashboard composition (maintained source, not generated UI)."""
 from PyQt6 import QtCore, QtGui, QtWidgets
 try:
@@ -43,7 +49,7 @@ QScrollBar::handle:vertical { background: #a8b8cc; border-radius: 4px; min-heigh
 
 
 def label(text, name=None):
-    item = QtWidgets.QLabel(text)
+    item = Label(text)
     item.setSizePolicy(QtWidgets.QSizePolicy.Policy.Preferred, QtWidgets.QSizePolicy.Policy.Fixed)
     if name:
         item.setObjectName(name)
@@ -94,7 +100,7 @@ class MyGroupBox:
         controls, layout = panel('02   CONNECTION & CONTROL')
         connection = QtWidgets.QHBoxLayout()
         connection.addWidget(label('Serial port', 'muted'))
-        self.serialPort = QtWidgets.QComboBox()
+        self.serialPort = ComboBox()
         self.serialPort.setEditable(True)
         self.serialPort.setMinimumWidth(215)
         self.serialPort.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Fixed)
@@ -103,11 +109,11 @@ class MyGroupBox:
         self.connectionStatus.setWordWrap(True)
         self.connectionStatus.setMinimumWidth(130)
         connection.addWidget(self.connectionStatus, 2)
-        self.runButton = QtWidgets.QPushButton('Start Simulating')
+        self.runButton = Button('Start Simulating')
         self.runButton.setObjectName('primary')
-        self.stopButton = QtWidgets.QPushButton('Stop')
+        self.stopButton = Button('Stop')
         self.stopButton.setObjectName('stop')
-        self.homeButton = QtWidgets.QPushButton('Return Home')
+        self.homeButton = Button('Return Home')
         self.homeButton.setToolTip('Move the access gap back to the right of Rack 6')
         self.homeButton.setEnabled(False)
         connection.addWidget(self.runButton)
@@ -118,7 +124,7 @@ class MyGroupBox:
         commands.addWidget(label('Rack', 'muted'))
         self.rackButtons = []
         for rack_id in range(self.selected_rack_id, self.selected_rack_id + 6):
-            button = QtWidgets.QPushButton(str(rack_id))
+            button = Button(str(rack_id))
             button.setCheckable(True)
             button.setMinimumWidth(33)
             button.setChecked(rack_id == self.selected_rack_id)
@@ -127,7 +133,7 @@ class MyGroupBox:
         commands.addSpacing(12)
         self.localButtons = []
         for text in ('Open', 'Close', 'Ventilate group', 'Light on'):
-            button = QtWidgets.QPushButton(text)
+            button = Button(text)
             commands.addWidget(button, 1)
             self.localButtons.append(button)
         self.localButtons[0].setObjectName('openRack')
@@ -183,17 +189,17 @@ class MyGroupBox:
 
         faults, fault_layout = panel('05   FAULT SIMULATION')
         options = QtWidgets.QHBoxLayout()
-        self.ObstructCheckBox = QtWidgets.QCheckBox('Obstruction')
-        self.SkewCheckBox = QtWidgets.QCheckBox('Skew')
-        self.OverloadMotorCheckBox = QtWidgets.QCheckBox('Motor overload')
+        self.ObstructCheckBox = CheckBox('Obstruction')
+        self.SkewCheckBox = CheckBox('Skew')
+        self.OverloadMotorCheckBox = CheckBox('Motor overload')
         for checkbox in (self.ObstructCheckBox, self.SkewCheckBox, self.OverloadMotorCheckBox):
             options.addWidget(checkbox)
         options.addStretch()
-        self.simulatorErrorButton = QtWidgets.QPushButton('Apply / clear faults')
+        self.simulatorErrorButton = Button('Apply / clear faults')
         options.addWidget(self.simulatorErrorButton)
         fault_layout.addLayout(options)
         advanced = QtWidgets.QHBoxLayout()
-        self.faultKind = QtWidgets.QComboBox()
+        self.faultKind = ComboBox()
         for title, value in (
             ('Physical checkboxes', None), ('Temporary stop', ('TEMPORARY_STOP', 'RECOVERABLE', True)),
             ('Limit sensor inconsistent', ('LIMIT_SENSOR_ERROR', 'REQUIRES_CONFIRMATION', True)),
@@ -203,9 +209,9 @@ class MyGroupBox:
         ):
             self.faultKind.addItem(title, value)
         advanced.addWidget(self.faultKind)
-        self.injectFaultButton = QtWidgets.QPushButton('Inject fault')
-        self.clearFaultButton = QtWidgets.QPushButton('Fault fixed')
-        self.resumeFaultButton = QtWidgets.QPushButton('Resume (standalone)')
+        self.injectFaultButton = Button('Inject fault')
+        self.clearFaultButton = Button('Fault fixed')
+        self.resumeFaultButton = Button('Resume (standalone)')
         advanced.addWidget(self.injectFaultButton)
         advanced.addWidget(self.clearFaultButton)
         advanced.addWidget(self.resumeFaultButton)
@@ -226,7 +232,8 @@ class Ui_MainWindow:
         self.rackGroupList = []
 
     def setupUi(self, window):
-        window.setWindowTitle('Smart Inventory | Simulation Monitor')
+        window.setWindowTitle('Smart Inventory | ' + tr('Simulation Monitor'))
+        self._window = weakref.ref(window)
         window.resize(1440, 900)
         window.setStyleSheet(STYLE)
         self.centralwidget = QtWidgets.QWidget()
@@ -248,14 +255,40 @@ class Ui_MainWindow:
         self.scrollArea = QtWidgets.QScrollArea()
         self.scrollArea.setWidgetResizable(True)
         self.scrollArea.setWidget(self.groupStack)
-        layout.addWidget(self.groupSelector)
+        sidebar = QtWidgets.QVBoxLayout()
+        self.languageSelector = QtWidgets.QComboBox()
+        self.languageSelector.addItem('Tiếng Việt', 'vi')
+        self.languageSelector.addItem('English', 'en')
+        self.languageSelector.setAccessibleName(tr('Language'))
+        self.languageSelector.setCurrentIndex(1 if language() == 'en' else 0)
+        self.languageSelector.currentIndexChanged.connect(lambda _: set_language(self.languageSelector.currentData()))
+        sidebar.addWidget(self.languageSelector)
+        sidebar.addWidget(self.groupSelector, 1)
+        events.changed.connect(self.retranslate)
+        self.retranslate()
+        layout.addLayout(sidebar)
         layout.addWidget(self.scrollArea, 1)
         window.setCentralWidget(self.centralwidget)
+
+    def retranslate(self):
+        window = self._window()
+        if window is not None:
+            window.setWindowTitle('Smart Inventory | ' + tr('Simulation Monitor'))
+        self.languageSelector.setAccessibleName(tr('Language'))
+        for index in range(GROUP_COUNT):
+            item = self.groupSelector.item(index)
+            item.setText(tr('●   GROUP {0}', f'{index + 1:02d}'))
+            source = item.data(QtCore.Qt.ItemDataRole.UserRole)
+            if source:
+                item.setToolTip(tr(source))
+            self.rackGroupList[index].rackGroupImage.update()
+            self.rackGroupList[index].speedGraph.update()
 
     def set_group_status(self, index, tone, text):
         item = self.groupSelector.item(index)
         item.setForeground(QtGui.QColor(COLORS[tone]))
-        item.setToolTip(text)
+        item.setData(QtCore.Qt.ItemDataRole.UserRole, text)
+        item.setToolTip(tr(text))
         group = self.rackGroupList[index]
         group.sessionBadge.setText(text)
         group.sessionBadge.setStyleSheet(f'color: {COLORS[tone]}; background: #eef3f9;')

@@ -1,8 +1,18 @@
-import messages from './messages.json' with { type: 'json' };
+import baseMessages from './messages.json' with { type: 'json' };
+import systemMessages from './system.json' with { type: 'json' };
+const messages = { ...baseMessages, ...systemMessages };
 
 export const LANGUAGE_KEY = 'smartInventory.language';
 let language = 'vi';
 try { if (globalThis.localStorage?.getItem(LANGUAGE_KEY) === 'en') language = 'en'; } catch {}
+function cookieLanguage() {
+  try {
+    const value = globalThis.document?.cookie?.split('; ').find(part => part.startsWith('django_language='))?.split('=')[1];
+    return ['vi', 'en'].includes(value) ? value : null;
+  } catch { return null; }
+}
+language = cookieLanguage() || language;
+try { globalThis.localStorage?.setItem(LANGUAGE_KEY, language); } catch {}
 const listeners = new Set();
 const failures = [];
 /** Inspect this bounded list from the debugger; original payloads are retained by reference. */
@@ -13,28 +23,54 @@ export function recordError(error) {
   return error;
 }
 export const getLanguage = () => language;
+export const getLocale = () => language === 'en' ? 'en-GB' : 'vi-VN';
+export const BUSINESS_TIME_ZONE = 'Asia/Ho_Chi_Minh';
+export function formatNumber(value, options = {}) {
+  if (value === null || value === undefined || value === '') return '—';
+  const number = Number(value);
+  return Number.isFinite(number) ? new Intl.NumberFormat(getLocale(), options).format(number) : String(value);
+}
+export function formatDateTime(value, options = {}) {
+  if (value === null || value === undefined || value === '') return '—';
+  const input = typeof value === 'number' ? (Math.abs(value) < 1e12 ? value * 1000 : value) : value;
+  const normalized = typeof input === 'string' && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(input)
+    ? input.replace(' ', 'T') + '+07:00' : input;
+  const date = new Date(normalized);
+  return Number.isNaN(date.getTime()) ? '—' : new Intl.DateTimeFormat(getLocale(), {
+    timeZone: BUSINESS_TIME_ZONE, year:'numeric', month:'2-digit', day:'2-digit',
+    hour:'2-digit', minute:'2-digit', second:'2-digit', ...options,
+  }).format(date);
+}
 export const subscribe = (listener) => { listeners.add(listener); return () => listeners.delete(listener); };
 export function setLanguage(next) {
   if (!['vi', 'en'].includes(next)) return;
   language = next;
   try { globalThis.localStorage?.setItem(LANGUAGE_KEY, next); } catch {}
-  if (globalThis.document) document.documentElement.lang = next;
+  if (globalThis.document) {
+    document.documentElement.lang = next;
+    try { document.cookie = `django_language=${next}; Path=/; Max-Age=31536000; SameSite=Lax${globalThis.location?.protocol === 'https:' ? '; Secure' : ''}`; } catch {}
+  }
   listeners.forEach(listener => listener());
 }
 if (globalThis.document) document.documentElement.lang = language;
 if (globalThis.addEventListener) globalThis.addEventListener('storage', event => {
   if (event.key === LANGUAGE_KEY) setLanguage(event.newValue === 'en' ? 'en' : 'vi');
 });
+if (globalThis.addEventListener) globalThis.addEventListener('focus', () => {
+  const selected = cookieLanguage();
+  if (selected && selected !== language) setLanguage(selected);
+});
 
 const entries = Object.entries(messages);
 const exact = new Map();
 for (const [key, pair] of entries) for (const text of [key, ...pair]) exact.set(text, pair);
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const patterns = entries.filter(([key]) => /\{\d+\}/.test(key)).map(([key, pair]) => {
-  const indices = [...key.matchAll(/\{(\d+)\}/g)].map(match => Number(match[1]));
-  const regex = new RegExp('^' + key.split(/\{\d+\}/).map(escape).join('(.+?)') + '$');
-  return {regex, indices, pair, key};
-});
+const patterns = entries.filter(([key]) => /\{\d+\}/.test(key)).flatMap(([key, pair]) =>
+  [...new Set([key, ...pair])].map(template => {
+    const indices = [...template.matchAll(/\{(\d+)\}/g)].map(match => Number(match[1]));
+    const regex = new RegExp('^' + template.split(/\{\d+\}/).map(escape).join('(.*?)') + '$');
+    return {regex, indices, pair, key, specificity: template.replace(/\{\d+\}/g, '').length};
+  })).sort((a, b) => b.specificity - a.specificity);
 const interpolate = (text, args) => text.replace(/\{(\d+)\}/g, (_, i) => String(args[i] ?? ''));
 /** Translate UI copy only. Never pass user names, notes or business data here. */
 export function t(value, ...args) {
@@ -74,7 +110,7 @@ export function errorText(error) {
   if (Array.isArray(detail)) {
     const result = detail.map(item => {
       const field = item.loc?.filter(part => part !== 'body').join('.') || '';
-      return (field ? field + ': ' : '') + errorText(item);
+      return (field ? field.split('.').map(fieldText).join('.') + ': ' : '') + errorText(item);
     }).join('; ');
     return result + (code !== undefined && code !== null ? ` (${String(code)})` : '');
   }
@@ -94,8 +130,21 @@ export function errorText(error) {
 }
 export function statusText(value) {
   if (!value) return value;
-  const result = t(String(value));
-  return result === String(value) && !exact.has(String(value)) ? `${t('Unknown status')} (${value})` : result;
+  return systemText(value);
+}
+/** Only for stable system fields, never for names, notes or arbitrary data. */
+export function systemText(value, category = 'status') {
+  if (value === null || value === undefined || value === '') return '—';
+  const key = `enum.${category}.${value}`;
+  if (messages[key]) return t(key);
+  const normalizedKey = `enum.${category}.${String(value).toUpperCase()}`;
+  if (messages[normalizedKey]) return t(normalizedKey);
+  if (!exact.has(String(value))) {
+    const candidates = [String(value).toUpperCase(), String(value).charAt(0).toUpperCase() + String(value).slice(1).toLowerCase()];
+    const candidate = candidates.find(item => exact.has(item));
+    if (candidate) return t(candidate);
+  }
+  return exact.has(String(value)) ? t(String(value)) : `${t('Unknown status')} (${value})`;
 }
 export function fieldText(field) {
   const key = 'field.' + field;

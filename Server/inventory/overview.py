@@ -8,7 +8,7 @@ from django.contrib.auth import get_user_model
 from .models import Bin, Stock, Item, Device, Operation, InventoryTransaction, PhysicalTransaction
 from .location import location_fields
 from .permissions import sources, source, SOURCE_DOMAIN
-from .services import online
+from .services import online, simulation_ready
 from .views import api
 
 
@@ -37,6 +37,28 @@ def projection(scopes):
     for stock in Stock.objects.select_related('item').filter(bin__shelf__rack__cabinet__domain__in=domains):
         stocks[stock.bin_id].append(stock)
     busy = set(Operation.objects.exclude(state__in=['confirmed', 'failed', 'cancelled']).values_list('rack_id', flat=True))
+    # Mirrors create_operation preconditions so the wizard only offers
+    # locations whose device can accept an inventory command right now.
+    pending_devices = set(Operation.objects.exclude(state__in=['confirmed', 'failed', 'cancelled']).values_list('device_id', flat=True))
+    from django.conf import settings
+    def blocker(device, cabinet, rack):
+        if not device:
+            return 'unassigned'
+        if not online(device):
+            return 'offline'
+        if device.revision == 0 or device.acknowledged_revision != device.revision:
+            return 'not_synchronized'
+        if not device.serial_connected:
+            return 'serial_disconnected'
+        if device.device_type == 'IPC' and not settings.HARDWARE_ENABLED:
+            return 'hardware_disabled'
+        if cabinet.configuration_status == 'pending_simulator':
+            return 'pending_simulator'
+        if not simulation_ready(device, rack.address):
+            return 'simulation_offline'
+        if device.pk in pending_devices:
+            return 'pending_operation'
+        return None
     locations = []
     conflicts = {str(p.payload.get('location_id')) for p in PhysicalTransaction.objects.filter(device__device_type__in=domains, status='CONFLICT')}
     for b in Bin.objects.filter(shelf__rack__cabinet__domain__in=domains).select_related('shelf__rack__cabinet__device', 'shelf__rack__rackstatus'):
@@ -50,6 +72,7 @@ def projection(scopes):
             rack=r.name or str(r.address), location_code=b.code, shelf=b.shelf.code,
             path=f'{c.device_id or "Unassigned"} / Cabinet {c.cabinet_index:02d} / Rack {r.rack_index:02d}',
             source_type=source(c.domain), capacity=b.capacity, quantity=quantity, status=status,
+            command_blocker=blocker(c.device, c, r),
             sync_status='Failed' if str(b.pk) in conflicts else sync_status(c.device), last_updated=max((s.updated_at for s in stocks[b.pk]), default=telemetry.updated_at if telemetry else None),
             goods=[dict(item_id=s.item_id, name=s.item.name, quantity=s.quantity,
                         available_quantity=0 if status in ['FAULT', 'BUSY'] else s.quantity) for s in stocks[b.pk]]))

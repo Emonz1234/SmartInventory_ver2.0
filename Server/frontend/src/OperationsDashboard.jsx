@@ -1,6 +1,10 @@
+import { formatNumber as displayNumber } from "./i18n";
+import { t as localeTemplate } from "./i18n";
+import { formatDateTime } from "./i18n";
+import { systemText } from './i18n';
 import React, { useEffect, useState } from "react";
 import { useLanguage, errorText } from "./i18n";
-import { StatusBadge, KpiCard, LoadingState, ErrorState } from "./ui.jsx";
+import { StatusBadge, Icon, LoadingState, ErrorState, TableDateTime } from "./ui.jsx";
 import { deviceStatus } from "./DeviceViews.jsx";
 
 export default function OperationsDashboard({
@@ -9,6 +13,7 @@ export default function OperationsDashboard({
   can,
   navigate,
   version,
+  grants,
 }) {
   const lang = useLanguage(),
     text = (vi, en) => (lang === "en" ? en : vi);
@@ -23,7 +28,7 @@ export default function OperationsDashboard({
       if (can("inventory.view")) endpoints.inventory = "inventory-overview";
       if (can("ipc.view")) endpoints.devices = "ipcs";
       if (can("cabinet.view")) endpoints.racks = "rack-status";
-      if (can("cabinet.view")) endpoints.operations = "operations?pending=true";
+      if (can("cabinet.view") || can("inventory.view")) endpoints.operations = "operations?pending=true";
       if (can("alarm.view")) endpoints.alarms = "alarms?active=true";
       const results = await Promise.allSettled(
         Object.values(endpoints).map((path) =>
@@ -47,7 +52,7 @@ export default function OperationsDashboard({
       live = false;
       clearInterval(timer);
     };
-  }, [api, source, version, reload]);
+  }, [api, source, version, reload, grants]);
   if (!data) return <LoadingState />;
   const devices = data.devices || data.inventory?.devices || [],
     racks = data.racks || [];
@@ -89,12 +94,49 @@ export default function OperationsDashboard({
     blockers.length > 0;
   const unknown = Object.keys(errors).length > 0;
   const go = (page, filters = {}) => navigate(page, filters);
+  const activityUnit = (row) => row.unit ?? data.inventory?.products?.find(
+    (product) => product.id === row.item_id && product.source_type === row.source_type,
+  )?.unit;
+  const overviewMetrics = [
+          [
+            text("IPC trực tuyến / tổng", "IPC online / total"),
+            data.summary
+              ? `${data.summary.online} / ${data.summary.ipcs}`
+              : "—",
+          ],
+          [
+            text("Tủ khả dụng", "Available cabinets"),
+            data.racks
+              ? `${cabinets.filter((group) => group.every((r) => deviceStatus(r) === "Ready")).length} / ${cabinets.length}`
+              : "—",
+          ],
+          [
+            text("Rack khả dụng", "Available racks"),
+            data.racks
+              ? `${racks.filter((r) => deviceStatus(r) === "Ready").length} / ${racks.length}`
+              : "—",
+          ],
+          [text("Lỗi đang hoạt động", "Active errors"), faultCount ?? "—"],
+          [
+            text("Cảnh báo môi trường", "Environmental alerts"),
+            environmentCount ?? "—",
+          ],
+          [
+            text("Bản ghi chờ đồng bộ", "Records pending sync"),
+            data.inventory?.pending_sync ?? "—",
+          ],
+          [
+            text("Cảnh báo tồn kho", "Stock warnings"),
+            data.inventory ? low.length : "—",
+          ],
+        ];
   return (
     <div className="operations-dashboard">
       <section
         className={`system-health ${Number(faultCount) > 0 ? "danger" : unknown || abnormal ? "warning" : "healthy"}`}
         aria-label={text("Sức khỏe hệ thống", "System health")}
       >
+        <div className="overview-health-heading">
         <div>
           <span className="eyebrow">
             {text("SỨC KHỎE HỆ THỐNG", "SYSTEM HEALTH")}
@@ -130,6 +172,12 @@ export default function OperationsDashboard({
                   : "Ready"
           }
         />
+        </div>
+        <div className="overview-health-metrics">
+          {overviewMetrics.slice(4).map(([label, value]) => (
+            <article key={label} className={`health-metric ${typeof value !== "number" ? "unconfirmed" : value > 0 ? "warning" : "ready"}`}><span>{label}</span><strong>{value}</strong></article>
+          ))}
+        </div>
       </section>
       {Object.entries(errors).map(([key, error]) => (
         <ErrorState key={key} retry={() => setReload((v) => v + 1)}>
@@ -140,43 +188,14 @@ export default function OperationsDashboard({
         </ErrorState>
       ))}
       <div className="metrics operational-metrics">
-        {[
-          [
-            text("IPC online / tổng", "IPC online / total"),
-            data.summary
-              ? `${data.summary.online} / ${data.summary.ipcs}`
-              : "—",
-          ],
-          [
-            text("Cabinet khả dụng", "Available cabinets"),
-            data.racks
-              ? `${cabinets.filter((group) => group.every((r) => deviceStatus(r) === "Ready")).length} / ${cabinets.length}`
-              : "—",
-          ],
-          [
-            text("Rack khả dụng", "Available racks"),
-            data.racks
-              ? `${racks.filter((r) => deviceStatus(r) === "Ready").length} / ${racks.length}`
-              : "—",
-          ],
-          [text("Lỗi đang hoạt động", "Active errors"), faultCount ?? "—"],
-          [
-            text("Cảnh báo môi trường", "Environmental alerts"),
-            environmentCount ?? "—",
-          ],
-          [
-            text("Bản ghi chờ đồng bộ", "Records pending sync"),
-            data.inventory?.pending_sync ?? "—",
-          ],
-          [
-            text("Cảnh báo tồn kho", "Stock warnings"),
-            data.inventory ? low.length : "—",
-          ],
-        ].map(([label, value]) => (
-          <KpiCard key={label} label={label} value={value} />
+        {overviewMetrics.slice(0, 4).map(([label, value], index) => (
+          <article key={label}>
+            <div className="overview-kpi-copy"><span>{label}</span><strong>{value}</strong></div>
+            <span className="overview-kpi-icon" aria-hidden="true"><Icon name={["device", "box", "grid", "activity"][index]} /></span>
+          </article>
         ))}
       </div>
-      <section>
+      <section className="dashboard-quick-actions">
         <h2>{text("Thao tác nhanh", "Quick actions")}</h2>
         <div className="quick-actions">
           {[
@@ -208,13 +227,12 @@ export default function OperationsDashboard({
                 onClick={() => go(page, kind ? { kind } : {})}
               >
                 {label}
-                <span aria-hidden="true"> →</span>
               </button>
             ))}
         </div>
       </section>
       <div className="dashboard-columns">
-        <section>
+        <section className="dashboard-attention">
           <h2>{text("Cần chú ý", "Needs attention")}</h2>
           <div className="attention-list">
             {blockers.slice(0, 2).map((op) => (
@@ -232,7 +250,7 @@ export default function OperationsDashboard({
                   </p>
                   <small>
                     {op.rack__cabinet__name || ""} /{" "}
-                    {op.rack__name || `Rack ${op.rack_id}`}{" "}
+                    {op.rack__name || localeTemplate("Rack {0}", op.rack_id)}{" "}
                     {op.item__name
                       ? ` · ${op.item__name} × ${op.quantity}`
                       : ""}
@@ -244,14 +262,14 @@ export default function OperationsDashboard({
                   </p>
                   {op.error && <p className="error">{errorText(op.error)}</p>}
                   <small>
-                    {new Date(op.created_at).toLocaleString()} ·{" "}
+                    {formatDateTime(op.created_at)} ·{" "}
                     {op.requested_by__username || ""}
                   </small>
                 </div>
                 <button
                   className="secondary"
                   onClick={() =>
-                    go("Racks", {
+                    go(can('cabinet.view', op.source_type) ? "Racks" : "Stock Operations", {
                       operation_id: op.id,
                       source_type: op.source_type,
                     })
@@ -266,7 +284,7 @@ export default function OperationsDashboard({
               <article key={a.id} className="attention-item danger">
                 <div>
                   <strong>
-                    {a.device_id || text("Thiết bị", "Device")} · {a.code}
+                    {a.device_id || text("Thiết bị", "Device")} · {systemText(a.code, 'alarm')}
                   </strong>
                   <p>
                     {text(
@@ -276,8 +294,8 @@ export default function OperationsDashboard({
                   </p>
                   <small>
                     {a.location ||
-                      (a.rack_index ? `Rack ${a.rack_index} · ` : "")}
-                    {new Date(a.created_at).toLocaleString()}
+                      (a.rack_index ? localeTemplate("Rack {0} · ", a.rack_index) : "")}
+                    {formatDateTime(a.created_at)}
                   </small>
                 </div>
                 <button
@@ -333,7 +351,7 @@ export default function OperationsDashboard({
                   </strong>
                   <p>
                     {text("Tồn kho thấp / hết hàng", "Low / out of stock")} ·{" "}
-                    {p.quantity} {p.unit}
+                    {displayNumber(p.quantity)} {p.unit}
                   </p>
                 </div>
                 <button
@@ -396,7 +414,7 @@ export default function OperationsDashboard({
             )}
           </div>
         </section>
-        <section>
+        <section className="dashboard-devices">
           <h2>{text("Trạng thái thiết bị", "Device status")}</h2>
           <div className="device-cards">
             {devices.slice(0, 4).map((d) => (
@@ -442,41 +460,42 @@ export default function OperationsDashboard({
         </section>
       </div>
       {data.inventory && (
-        <section>
+        <section className="dashboard-recent-activity">
           <div className="section-heading">
             <h2>{text("Hoạt động gần đây", "Recent activity")}</h2>
             <button className="link" onClick={() => go("Transactions")}>
               {text("Xem lịch sử →", "View history →")}
             </button>
           </div>
-          <div className="activity-list">
-            {data.inventory.transactions.slice(0, 5).map((row, index) => (
-              <button
-                key={`${row.id}-${index}`}
-                className="activity-row secondary"
-                onClick={() =>
-                  go("Transactions", {
-                    transaction_id: row.id,
-                    source_type: row.source_type,
-                  })
-                }
-              >
-                <span>
-                  <strong>{row.product}</strong>
-                  <small>
-                    {row.ipc_id} / {row.cabinet} / {row.rack}
-                  </small>
-                </span>
-                <span>
-                  <StatusBadge value={row.source_type} />{" "}
-                  <StatusBadge value={row.kind} /> {row.quantity}
-                </span>
-                <span>
-                  <StatusBadge value={row.operation_status} />
-                  <small>{new Date(row.created_at).toLocaleString()}</small>
-                </span>
-              </button>
-            ))}
+          <div className="recent-activity-scroll" tabIndex={0} role="region" aria-label={text("Hoạt động gần đây", "Recent activity")}>
+            <table className="recent-activity-table">
+              <colgroup>
+                {["index", "product", "kind", "quantity", "location", "status", "time"].map(column => <col key={column} className={`recent-${column}`} />)}
+              </colgroup>
+              <thead><tr>
+                {["index", "product", "kind", "quantity", "location", "status", "time"].map(column => <th key={column} scope="col" className={column === "quantity" ? "numeric-cell" : undefined}>{localeTemplate(`dashboardActivity.${column}`)}</th>)}
+              </tr></thead>
+              <tbody>
+                {data.inventory.transactions.slice(0, 5).map((row, index) => (
+                  <tr key={`${row.id}-${index}`} onClick={() => go("Transactions", {transaction_id: row.id, source_type: row.source_type})}>
+                    <td className="recent-index" data-label={localeTemplate("dashboardActivity.index")}>{index + 1}</td>
+                    <td data-label={localeTemplate("dashboardActivity.product")}><button className="link recent-product">{row.product || "—"}</button></td>
+                    <td data-label={localeTemplate("dashboardActivity.kind")}>{row.kind === "PUT" ? localeTemplate("Receive stock") : row.kind === "PICK" ? localeTemplate("Issue stock") : row.kind ? systemText(row.kind) : "—"}</td>
+                    <td className="numeric-cell" data-label={localeTemplate("dashboardActivity.quantity")}>{displayNumber(row.quantity)}{row.quantity != null && row.quantity !== "" && activityUnit(row) ? ` ${activityUnit(row)}` : ""}</td>
+                    <td data-label={localeTemplate("dashboardActivity.location")}>
+                      <div className="recent-location" title={[row.ipc_id, row.cabinet, row.rack].filter(Boolean).join(" / ") || "—"}>
+                        <span>{[row.ipc_id, row.cabinet].filter(Boolean).join(" / ") || "—"}</span>
+                        {row.rack && <span>{row.rack}</span>}
+                        <small className="muted">{row.source_type ? systemText(row.source_type) : "—"}</small>
+                      </div>
+                    </td>
+                    <td data-label={localeTemplate("dashboardActivity.status")}><StatusBadge value={row.operation_status} /></td>
+                    <td data-label={localeTemplate("dashboardActivity.time")}><TableDateTime value={row.created_at} /></td>
+                  </tr>
+                ))}
+                {!data.inventory.transactions.length && <tr><td colSpan={7} className="empty">{localeTemplate("dashboardActivity.empty")}</td></tr>}
+              </tbody>
+            </table>
           </div>
         </section>
       )}

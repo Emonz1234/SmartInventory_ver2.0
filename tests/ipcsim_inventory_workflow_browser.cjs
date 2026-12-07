@@ -29,10 +29,11 @@ const readline = require('node:readline');
     page.on('pageerror',error=>errors.push(String(error)));
     await page.addInitScript(()=>{localStorage.setItem('smartInventory.language','en');localStorage.setItem('token','test');localStorage.setItem('edgeOperatorSession','test');});
     let connectionDown=false, partialDisconnect=true;
+    const stockOnly=process.env.IPC_STOCK_ONLY==='1';
     const health=()=>({device_type:'IPCSIM',serial_connected:!connectionDown,simulation_online:!connectionDown,simulation_states:data.states.map(state=>connectionDown?{...state,online:false,system_state:'COMMUNICATION_LOST'}:partialDisconnect&&state.cabinet_index===2?{...state,online:false,system_state:'COMMUNICATION_LOST',fault_context:{error_code:'COMMUNICATION_LOST'}}:state),local_operation_available:!connectionDown});
     await page.route('**/api/**',async route=>{
       const request=route.request(),pathname=new URL(request.url()).pathname;let json={};
-      if(pathname.endsWith('/operator/session'))json={username:'Operator',permissions:['inventory.move','cabinet.control']};
+      if(pathname.endsWith('/operator/session'))json={id:1,username:'Fixture operator',authenticated:true,roles:[stockOnly?'Storekeeper':'Admin'],permissions:stockOnly?['inventory.view','inventory.move','environment.view']:['inventory.view','inventory.move','cabinet.view','cabinet.control','ipc.view','environment.view']};
       else if(pathname.endsWith('/system/health'))json=health();
       else if(pathname.endsWith('/device/snapshot'))json={records:data.records,health:health()};
       else if(pathname.endsWith('/cabinets'))json=data.records.filter(r=>r.kind==='cabinet').map(r=>({...r.data,status:connectionDown||partialDisconnect&&r.data.cabinet_index===2?'INACTIVE':'ACTIVE',mechanical:health().simulation_states.find(state=>state.cabinet_index===r.data.cabinet_index)}));
@@ -47,12 +48,28 @@ const readline = require('node:readline');
       } else if(pathname.endsWith('/simulation-recovery')) {
         writes.push({action:'recovery'});data=await call({operation:'RECOVER',body:request.postDataJSON()});json={request_id:'test-recovery'};
       }
+      if(stockOnly) {
+        const scopedHealth=()=>({device_type:'IPCSIM',serial_connected:!connectionDown,local_operation_available:!connectionDown,inventory_blocked:false});
+        if(pathname.endsWith('/system/health'))json=scopedHealth();
+        if(pathname.endsWith('/device/snapshot'))json={records:data.records,health:scopedHealth()};
+        if(pathname.endsWith('/cabinets'))json=json.map(cabinet=>{
+          const state=cabinet.mechanical;
+          const status=!state.online?'OFFLINE':state.fault_context?'FAULT':state.active_command_id||state.command_pending?'MOVING':['IDLE','OPEN','VENTILATED'].includes(state.system_state)?'READY':state.system_state;
+          const {mechanical,...location}=cabinet;
+          return {...location,availability_status:status,inventory_ready:location.status==='ACTIVE'&&status==='READY'};
+        });
+        assert(!pathname.includes('/telemetry/operation')&&!pathname.includes('/faults/'),'Stock-only UI must not request technical history');
+      }
       await route.fulfill({json});
     });
     const url=`http://127.0.0.1:${server.address().port}/ui/inventory`;
     let popupChecked=false;
     const modal=page.locator('.inventory-operation-dialog [role="dialog"]');
     const fault=page.getByRole('dialog',{name:/Operation interrupted|Fault resolved/});
+    // Recovery's existing read-only endpoint notice can cover the inventory
+    // dialog. Acknowledge that notice; it never emits a hardware command.
+    await page.addLocatorHandler(page.getByRole('dialog').filter({has:page.getByText('Operation complete',{exact:true})}),
+      async dialog=>{await dialog.getByRole('button',{name:'Done',exact:true}).click();});
     const stock=address=>data.records.find(r=>r.kind==='stock'&&r.data.bin_id===address).data.quantity;
     const row=()=>data.operations.find(r=>r.id===lastTid);
     const wait=async fn=>{for(let i=0;i<100;i++){if(fn())return;await page.waitForTimeout(50);}throw new Error('Expected request/state missing');};
@@ -106,6 +123,14 @@ const readline = require('node:readline');
     fs.mkdirSync('test-results/ipcsim-inventory',{recursive:true});
     await page.screenshot({path:'test-results/ipcsim-inventory/confirmed.png',fullPage:true});
     await finish(true);
+    if(stockOnly) {
+      await start('PUT');await confirm();assert.equal(stock(3),10);await finish(false);
+      assert.equal(await page.locator('nav a[href$="/cabinets"]').count(),0);
+      assert.equal(await page.locator('nav a[href$="/operation"]').count(),0);
+      assert.deepEqual(errors,[]);
+      console.log('PASS: stock-only grants use projected availability for Pick/Put without technical telemetry/history');
+      return;
+    }
     const count=data.commands.filter(c=>c.operation==='EXECUTE').length;
     await start('PUT');await confirm();assert.equal(stock(3),10);
     assert.equal(data.commands.filter(c=>c.operation==='EXECUTE').length,count,'Same rack skips OPEN');
@@ -170,6 +195,16 @@ const readline = require('node:readline');
 
     assert.deepEqual(errors,[]);
     console.log('PASS: real Pick/Put, confirmation/double-click, Keep Open, cabinet switch, refresh, close recovery and exactly-once inventory');
+  } catch(error) {
+    if(browser) {
+      const page=browser.contexts()[0]?.pages()[0];
+      if(page) {
+        fs.mkdirSync('test-results/ipcsim-inventory',{recursive:true});
+        await page.screenshot({path:'test-results/ipcsim-inventory/failure.png',fullPage:true});
+        fs.writeFileSync('test-results/ipcsim-inventory/failure.txt',await page.locator('body').innerText());
+      }
+    }
+    throw error;
   } finally {
     if(browser)await browser.close();python.stdin.end();await new Promise(resolve=>server.close(resolve));
   }

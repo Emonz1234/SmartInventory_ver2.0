@@ -1,0 +1,11 @@
+{% load i18n %}
+{% get_current_language as selected_language %}
+<form action="{% url 'ui-language' %}" method="post" style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px">
+  {% csrf_token %}<input name="next" type="hidden" value="{{ request.get_full_path }}">
+  <label for="admin-language">{% if selected_language == 'vi' %}Ngôn ngữ{% else %}Language{% endif %}</label>
+  <select id="admin-language" name="language">
+    <option value="vi"{% if selected_language == 'vi' %} selected{% endif %}>Tiếng Việt</option>
+    <option value="en"{% if selected_language == 'en' %} selected{% endif %}>English</option>
+  </select>
+  <button type="submit">{% if selected_language == 'vi' %}Áp dụng{% else %}Apply{% endif %}</button>
+</form>

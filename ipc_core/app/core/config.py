@@ -40,7 +40,7 @@ class Settings(BaseSettings):
             from Simulation.topology import GROUP_COUNT
             ports = self.SERIAL_GROUP_PORTS
             if self.DEVICE_TYPE != 'IPCSIM' or self.SERIAL_PORT or any(k < 1 or k > GROUP_COUNT or not v for k, v in ports.items()) or len(set(ports.values())) != len(ports):
-                raise ValueError('SERIAL_GROUP_PORTS requires IPCSIM, unique ports, groups 1..21 and empty SERIAL_PORT')
+                raise ValueError(f'SERIAL_GROUP_PORTS requires IPCSIM, unique ports, groups 1..{GROUP_COUNT} and empty SERIAL_PORT')
         if not self.EDGE_API_TOKEN:
             raise ValueError("EDGE_API_TOKEN is required")
         if self.SERVER_URL:

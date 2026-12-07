@@ -13,18 +13,19 @@ class BootstrapTests(TestCase):
 
     def test_scope_mapping_no_stock_and_repeat_preserves_admin_changes(self):
         self.bootstrap()
-        ipc, sim = Device.objects.get(pk='IPC01'), Device.objects.get(pk='IPCSIM01')
+        ipc, sim, sim2 = (Device.objects.get(pk=pk) for pk in ('IPC01', 'IPCSIM01', 'IPCSIM02'))
         self.assertEqual(Cabinet.objects.filter(device=ipc).count(), 1)
-        self.assertEqual(Cabinet.objects.filter(device=sim).count(), 22)
         self.assertEqual(Rack.objects.filter(cabinet__device=ipc).count(), 6)
-        self.assertEqual(Rack.objects.filter(cabinet__device=sim).count(), 132)
-        for rack in Rack.objects.filter(cabinet__device=sim).select_related('cabinet'):
+        for device, indices in ((sim, range(1, 12)), (sim2, range(12, 23))):
+            self.assertEqual(sorted(Cabinet.objects.filter(device=device).values_list('cabinet_index', flat=True)), list(indices))
+            self.assertEqual(Rack.objects.filter(cabinet__device=device).count(), 66)
+        for rack in Rack.objects.filter(cabinet__domain='IPCSIM').select_related('cabinet'):
             self.assertEqual((rack.address - 1)//6 + 1, rack.cabinet.cabinet_index)
         self.assertEqual(Bin.objects.count(), 3)
         self.assertEqual(Item.objects.filter(is_demo=True).count(), 5)
         self.assertEqual(Category.objects.count(), 2)
         self.assertEqual(Stock.objects.count() + Operation.objects.count() + Ledger.objects.count(), 0)
-        for device, count, rack_count in ((ipc, 1, 6), (sim, 22, 132)):
+        for device, count, rack_count in ((ipc, 1, 6), (sim, 11, 66), (sim2, 11, 66)):
             self.assertEqual(sum(r['kind'] == 'cabinet' for r in device.snapshot), count)
             self.assertEqual(sum(r['kind'] == 'rack' for r in device.snapshot), rack_count)
             self.assertTrue(all(r.get('domain', device.device_type) == device.device_type for r in device.snapshot))
@@ -59,10 +60,20 @@ class BootstrapTests(TestCase):
     def test_sim_only_bootstrap_creates_twenty_two_groups_without_ipc(self):
         call_command('bootstrap_inventory', sim_only=True, stdout=io.StringIO())
         self.assertFalse(Device.objects.filter(pk='IPC01').exists())
-        sim = Device.objects.get(pk='IPCSIM01')
-        self.assertEqual(Cabinet.objects.filter(device=sim).count(), 22)
-        self.assertEqual(Rack.objects.filter(cabinet__device=sim).count(), 132)
-        self.assertEqual(sum(row['kind'] == 'rack' for row in sim.snapshot), 132)
+        self.assertEqual(Rack.objects.filter(cabinet__domain='IPCSIM').count(), 132)
+        for identity, first in (('IPCSIM01', 1), ('IPCSIM02', 67)):
+            sim = Device.objects.get(pk=identity)
+            self.assertEqual(Cabinet.objects.filter(device=sim).count(), 11)
+            addresses = sorted(int(row['data']['rack_code']) for row in sim.snapshot if row['kind'] == 'rack')
+            self.assertEqual(addresses, list(range(first, first + 66)))
+
+    def test_bootstrap_never_reassigns_legacy_single_ipcsim_topology(self):
+        call_command('bootstrap_inventory', sim_only=True, sim_device_id='IPCSIM01', stdout=io.StringIO())
+        self.assertEqual(Cabinet.objects.filter(device_id='IPCSIM01').count(), 22)  # legacy explicit mode
+        with self.assertRaisesMessage(CommandError, 'no reassignment performed'):
+            call_command('bootstrap_inventory', sim_only=True, stdout=io.StringIO())
+        self.assertEqual(Cabinet.objects.filter(device_id='IPCSIM01').count(), 22)
+        self.assertFalse(Device.objects.filter(pk='IPCSIM02').exists())
 
     def test_dry_run_and_conflict_roll_back_all_changes(self):
         self.bootstrap(dry_run=True)
@@ -76,7 +87,7 @@ class BootstrapTests(TestCase):
     def test_permissions_audit_deltas_and_topology_protection(self):
         self.bootstrap()
         viewer = get_user_model().objects.create_user('viewer')
-        viewer.groups.add(Group.objects.get(name='Viewer'))
+        viewer.groups.add(Group.objects.get(name='Operator'))
         self.client.force_login(viewer)
         item, cabinet = Item.objects.first(), Cabinet.objects.filter(device_id='IPC01').first()
         self.assertEqual(self.client.patch('/api/items', {'id': item.pk, 'name': 'Bad'}, content_type='application/json').status_code, 403)
@@ -86,7 +97,7 @@ class BootstrapTests(TestCase):
         Outbox.objects.all().delete()
         response = self.client.patch('/api/items', {'id': item.pk, 'name': 'Updated', 'is_active': False}, content_type='application/json')
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(set(Outbox.objects.values_list('device_id', flat=True)), {'IPC01', 'IPCSIM01'})
+        self.assertEqual(set(Outbox.objects.values_list('device_id', flat=True)), {'IPC01', 'IPCSIM01', 'IPCSIM02'})
         self.assertTrue(all(row.body['message_type'] == 'sync.delta' for row in Outbox.objects.all()))
         Outbox.objects.all().delete()
         response = self.client.patch('/api/cabinets', {'id': cabinet.pk, 'description': 'Named by admin'}, content_type='application/json')

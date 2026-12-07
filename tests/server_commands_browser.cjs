@@ -1,9 +1,22 @@
 const assert=require('node:assert/strict');
+const http=require('node:http'), fs=require('node:fs'), path=require('node:path');
 const {chromium}=require('../.tools/ui/node_modules/playwright');
-(async()=>{const browser=await chromium.launch({channel:'chrome',headless:true});try{
+(async()=>{
+ const dist=path.resolve('Server/frontend/dist');
+ const server=http.createServer((req,res)=>{let file=path.resolve(dist,new URL(req.url,'http://localhost').pathname.slice(1));if(!file.startsWith(dist+path.sep)||!fs.existsSync(file)||fs.statSync(file).isDirectory())file=path.join(dist,'index.html');res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html');res.end(fs.readFileSync(file));});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const browser=await chromium.launch({channel:'chrome',headless:true});try{
  const page=await browser.newPage();const failures=[];page.on('pageerror',e=>failures.push(e.message));
  let operations=[],commands=0,serial=true;
- await page.addInitScript(()=>localStorage.setItem('smartInventory.language','en'));
+ await page.addInitScript(()=>{
+  localStorage.setItem('smartInventory.language','en');
+  sessionStorage.setItem('server.navigation',JSON.stringify({page:'Racks',filters:{}}));
+ });
+ const openRack=async()=>{
+  await page.locator('.ipc-tree > summary').first().click();
+  await page.locator('.cabinet-tree > summary').first().click();
+  await page.getByRole('button',{name:/^Rack 3/}).click();
+ };
  await page.route('**/api/**',async route=>{
   const req=route.request(),url=new URL(req.url());if(!url.pathname.startsWith('/api/'))return route.continue();
   const name=url.pathname.slice(5);let json=[];
@@ -17,14 +30,21 @@ const {chromium}=require('../.tools/ui/node_modules/playwright');
   }
   await route.fulfill({json});
  });
- await page.goto(process.env.SERVER_UI_URL || 'http://127.0.0.1:3310/');await page.locator('nav button').filter({hasText:'Cabinets'}).click();
- await page.getByRole('button',{name:/^Rack 3/}).click();
- const open=page.getByRole('button',{name:'Open',exact:true});await open.click();await page.getByRole('button',{name:'Confirm',exact:true}).click();
+ await page.goto(`http://127.0.0.1:${server.address().port}`); await openRack();
+ const open=page.getByRole('button',{name:'Open',exact:true});await open.click();
+ fs.mkdirSync('test-results/server-commands',{recursive:true});
+ for(const width of [1440,1024,768,375]){
+  await page.setViewportSize({width,height:900});
+  const bounds=await page.locator('.confirm-dialog').boundingBox();assert(bounds.x>=0&&bounds.x+bounds.width<=width&&bounds.height<=900);
+  await page.screenshot({path:`test-results/server-commands/confirm-${width}.png`});
+ }
+ await page.getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(commands,0);
+ await open.click();await page.getByRole('button',{name:'Confirm',exact:true}).click();
  await page.getByText(/Waiting for actual device feedback/).waitFor();assert.equal(commands,1);assert(await open.isDisabled());
  assert.equal(await page.getByText(/Device confirmed completion/).count(),0);
  operations=[{...operations[0],state:'sent',execution_state:'completed'}];await page.getByText(/Device confirmed completion/).waitFor();assert(await open.isDisabled());
  operations=[{...operations[0],state:'uncertain',execution_state:'timeout'}];await page.getByText(/Response timeout/).waitFor();assert.equal(commands,1);
- serial=false;operations=[];await page.reload();await page.locator('nav button').filter({hasText:'Cabinets'}).click();await page.getByRole('button',{name:/^Rack 3/}).click();
+ serial=false;operations=[];await page.reload();await openRack();
  await page.getByText(/Serial is disconnected from Simulation/).waitFor();assert(await page.getByRole('button',{name:'Open',exact:true}).isDisabled());assert.equal(commands,1);
  assert.deepEqual(failures,[]);console.log('PASS: actual Server buttons/payload, waiting vs device completion, pending duplicate guard, timeout and disconnected Serial notice. UI uses mocked API only.');
-}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+}finally{await browser.close();await new Promise(resolve=>server.close(resolve));}})().catch(e=>{console.error(e);process.exitCode=1;});

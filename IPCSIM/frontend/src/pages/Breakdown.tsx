@@ -1,3 +1,5 @@
+import { formatNumber as displayNumber } from "../i18n";
+import { t as localeText } from "../i18n";
 import { TablePageMenu, useTablePage } from '@components/TablePageMenu'
 import { useRef, useState } from 'react'
 import { Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
@@ -10,9 +12,10 @@ import api from '@api/client'
 import { PageHeader } from '@components/PageHeader'
 import { useFaultOverview } from '@components/MaintenanceNotice'
 import { t, errorText, useLanguage, getLanguage } from '../i18n'
+import { operatorCan } from '../operatorSession'
 
 const location = (row: any) => `${t('Cabinet')} ${String(row.cabinet_index).padStart(2, '0')} · Rack ${String(row.rack_index).padStart(2, '0')}`
-const locationLabel = (row: any) => <><Box component="span" sx={{ whiteSpace:'nowrap' }}>{t('Cabinet')} {String(row.cabinet_index).padStart(2, '0')}</Box>{' \u00b7 '}<Box component="span" sx={{ whiteSpace:'nowrap' }}>Rack {String(row.rack_index).padStart(2, '0')}</Box></>
+const locationLabel = (row: any) => <><Box component="span" sx={{ whiteSpace:'nowrap' }}>{t('Cabinet')} {String(row.cabinet_index).padStart(2, '0')}</Box>{' \u00b7 '}<Box component="span" sx={{ whiteSpace:'nowrap' }}>{localeText("Rack")}{" "}{String(row.rack_index).padStart(2, '0')}</Box></>
 const date = (value: number | null) => value == null ? '—' : new Date(value * 1000).toLocaleString(getLanguage() === 'vi' ? 'vi-VN' : 'en-GB', { timeZone:'Asia/Ho_Chi_Minh' })
 const duration = (seconds: number) => `${Math.floor(seconds / 60)}m ${Math.floor(seconds % 60)}s`
 const severityColor = (severity: string) => severity === 'CRITICAL' || severity === 'ERROR' ? 'error' : severity === 'WARNING' ? 'warning' : 'info'
@@ -43,6 +46,7 @@ export const Breakdown = ({ session, onSessionExpired }: { session: string; onSe
   const selectedLive = detail.data || selected && [...active, ...(data.history || [])].find(row => row.id === selected.id) || selected
   const change = (setter: (value: any) => void, value: any) => { setter(value); setPage(0) }
   const acknowledge = async (warning: any) => {
+    if (!operatorCan('cabinet.control', session)) return
     if (inFlight.current) return
     inFlight.current = true; setAcknowledging(warning.address); setError('')
     try {
@@ -87,7 +91,7 @@ export const Breakdown = ({ session, onSessionExpired }: { session: string; onSe
       {tab === 1 && <TextField size="small" label={t('Search error code')} value={search} onChange={e => {setSearch(e.target.value)}} sx={{flex:1}} />}
     </Stack>
     {tab === 1 && <Box sx={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:1.75,alignItems:'start'}}>
-      {tab === 1 && <Card sx={{minWidth:0}}><Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" useFlexGap spacing={1} sx={{p:1.5}}><Box><Typography fontWeight={750}>{t('Maintenance Attention')} · {visibleWarnings.length}</Typography><Typography variant="caption" color="text.secondary">{t('Repeated-fault policy: {0} occurrences per rack within {1} minutes.',data.config?.threshold ?? '—',data.config?.window_minutes ?? '—')}</Typography></Box><TablePageMenu {...maintenancePaging.controls} /></Stack><TableContainer><Table stickyHeader size="small" aria-label={t('Maintenance Attention')} sx={{'& td, & th':{px:1.25,py:1.25}}}><TableHead><TableRow>{['Cabinet / Rack','Recent faults on rack','Details'].map(label => <TableCell key={label}>{t(label)}</TableCell>)}</TableRow></TableHead><TableBody>
+      {tab === 1 && <Card sx={{minWidth:0}}><Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" useFlexGap spacing={1} sx={{p:1.5}}><Box><Typography fontWeight={750}>{t('Maintenance Attention')} · {displayNumber(visibleWarnings.length)}</Typography><Typography variant="caption" color="text.secondary">{t('Repeated-fault policy: {0} occurrences per rack within {1} minutes.',data.config?.threshold ?? '—',data.config?.window_minutes ?? '—')}</Typography></Box><TablePageMenu {...maintenancePaging.controls} /></Stack><TableContainer><Table stickyHeader size="small" aria-label={t('Maintenance Attention')} sx={{'& td, & th':{px:1.25,py:1.25}}}><TableHead><TableRow>{['Cabinet / Rack','Recent faults on rack','Details'].map(label => <TableCell key={label}>{t(label)}</TableCell>)}</TableRow></TableHead><TableBody>
         {maintenancePaging.slice(visibleWarnings).map(warning => <TableRow hover key={warning.address} data-testid="maintenance-warning"><TableCell><Typography variant="body2" fontWeight={750}>{locationLabel(warning)}</Typography><Chip size="small" variant="outlined" color="warning" label={t(warning.maintenance_status)} sx={{height:'auto','& .MuiChip-label':{whiteSpace:'normal'}}} /></TableCell><TableCell><Typography variant="body2">{t('{0} faults in the last {1} minutes',warning.count,warning.window_minutes)}</Typography><Typography variant="caption" color="text.secondary">{t('Last fault')}: {date(warning.last_detected_at)}</Typography></TableCell><TableCell><Button size="small" onClick={() => setMaintenance(warning)}>{t('Details')}</Button></TableCell></TableRow>)}
         {!visibleWarnings.length && <TableRow><TableCell colSpan={3}>{t(query.isError ? 'Fault data could not be loaded. Refresh to confirm current safety.' : query.isLoading ? 'Waiting for Simulation snapshot' : 'No repeated-fault warnings in the configured window.')}</TableCell></TableRow>}
       </TableBody></Table></TableContainer></Card>}
@@ -114,7 +118,7 @@ export const Breakdown = ({ session, onSessionExpired }: { session: string; onSe
       <Typography fontWeight={750}>{location(maintenanceLive)}</Typography><Chip size="small" color="warning" label={t(maintenanceLive.maintenance_status)} />
       <Typography>{t('{0} faults in the last {1} minutes',maintenanceLive.count,maintenanceLive.window_minutes)}</Typography><Typography variant="body2">{t(maintenanceLive.active_fault ? 'Active fault' : 'No active fault')} · {t('Last fault')}: {t(maintenanceLive.last_fault)} · {date(maintenanceLive.last_detected_at)}</Typography><Typography variant="body2">{t('Most frequent code')}: {maintenanceLive.common_code}{maintenanceLive.same_fault_repeated ? ` · ${t('Repeated same fault detected')}` : ''}</Typography><Alert severity="warning">{t('Inspect sensors, mechanism and wiring before continued intensive operation.')}</Alert>
       {maintenanceLive.acknowledgement && <Typography variant="caption">{t('Seen by')} {maintenanceLive.acknowledgement.username} · {date(maintenanceLive.acknowledgement.acknowledged_at)}</Typography>}<Typography variant="caption">{t('Acknowledgement does not mean maintenance is complete.')}</Typography>{error && <Alert severity="error">{errorText(error)}</Alert>}
-    </Stack>}</DialogContent><DialogActions>{maintenanceLive?.cabinet_id && <Button component={Link} to={`/cabinets/${maintenanceLive.cabinet_id}`}>{t('Inspect cabinet')}</Button>}<Button disabled={acknowledging != null || !warnings.some(row => row.address === maintenanceLive?.address) || maintenanceLive?.maintenance_status === 'ACKNOWLEDGED'} onClick={() => void acknowledge(maintenanceLive)}>{t('Acknowledge Maintenance Warning')}</Button><Button onClick={() => setMaintenance(null)}>{t('Close')}</Button></DialogActions></Dialog>
+    </Stack>}</DialogContent><DialogActions>{maintenanceLive?.cabinet_id && operatorCan('cabinet.view', session) && <Button component={Link} to={`/cabinets/${maintenanceLive.cabinet_id}`}>{t('Inspect cabinet')}</Button>}{operatorCan('cabinet.control', session) && <Button disabled={acknowledging != null || !warnings.some(row => row.address === maintenanceLive?.address) || maintenanceLive?.maintenance_status === 'ACKNOWLEDGED'} onClick={() => void acknowledge(maintenanceLive)}>{t('Acknowledge Maintenance Warning')}</Button>}<Button onClick={() => setMaintenance(null)}>{t('Close')}</Button></DialogActions></Dialog>
     <Dialog sx={readableUi} open={!!selectedLive} onClose={() => setSelected(null)} maxWidth="sm" fullWidth aria-labelledby="fault-details-title"><DialogTitle id="fault-details-title">{t('Fault details')}</DialogTitle><DialogContent><Stack spacing={1.5}>
       {detail.isError && <Alert severity="warning">{t('Fault data could not be loaded. Refresh to confirm current safety.')}</Alert>}
       {selectedLive && <><Typography fontWeight={750}>{location(selectedLive)} · {t(selectedLive.description)}</Typography><Chip label={`${t(selectedLive.severity)} · ${t(selectedLive.status)}`} color={severityColor(selectedLive.severity)} />
@@ -123,7 +127,7 @@ export const Breakdown = ({ session, onSessionExpired }: { session: string; onSe
         {selectedLive.recent_fault_count >= data.config?.threshold && <Alert severity="warning">{t('Repeated failures detected on this Rack. Maintenance inspection is recommended.')}</Alert>}
         {selectedLive.status === 'ACTIVE' && <Alert severity="warning">{t('Operation blocked until fault is cleared')}</Alert>}
       </>}
-    </Stack></DialogContent><DialogActions>{selectedLive?.cabinet_id && <Button component={Link} to={`/cabinets/${selectedLive.cabinet_id}`}>{t('Inspect cabinet')}</Button>}<Button onClick={() => setSelected(null)}>{t('Close')}</Button></DialogActions></Dialog>
+    </Stack></DialogContent><DialogActions>{selectedLive?.cabinet_id && operatorCan('cabinet.view', session) && <Button component={Link} to={`/cabinets/${selectedLive.cabinet_id}`}>{t('Inspect cabinet')}</Button>}<Button onClick={() => setSelected(null)}>{t('Close')}</Button></DialogActions></Dialog>
     <Typography variant="caption" color="text.secondary">{t('Repeated-fault policy: {0} occurrences per rack within {1} minutes.',data.config?.threshold ?? '—',data.config?.window_minutes ?? '—')} {t('Communication loss is not counted as a device fault.')}</Typography>
   </Stack>
 }

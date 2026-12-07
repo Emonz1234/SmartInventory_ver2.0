@@ -22,11 +22,12 @@ class LocationIdentityTests(TestCase):
         result = json.loads(output.getvalue())
         self.assertEqual(result['devices']['IPC01']['cabinets'], 1)
         self.assertEqual(result['devices']['IPC01']['racks'], 6)
-        self.assertEqual(result['devices']['IPCSIM01']['cabinets'], 22)
-        self.assertEqual(result['devices']['IPCSIM01']['racks'], 132)
-        for device, count in [('IPC01', 1), ('IPCSIM01', 22)]:
+        for identity in ('IPCSIM01', 'IPCSIM02'):
+            self.assertEqual(result['devices'][identity]['cabinets'], 11)
+            self.assertEqual(result['devices'][identity]['racks'], 66)
+        for device, indices in [('IPC01', range(1, 2)), ('IPCSIM01', range(1, 12)), ('IPCSIM02', range(12, 23))]:
             cabinets = Cabinet.objects.filter(device_id=device).order_by('cabinet_index')
-            self.assertEqual(list(cabinets.values_list('cabinet_index', flat=True)), list(range(1, count + 1)))
+            self.assertEqual(list(cabinets.values_list('cabinet_index', flat=True)), list(indices))
             for cabinet in cabinets:
                 self.assertEqual(list(cabinet.rack_set.order_by('rack_index').values_list('rack_index', flat=True)), list(range(1, 7)))
         real = Cabinet.objects.get(device_id='IPC01', cabinet_index=1)
@@ -35,7 +36,7 @@ class LocationIdentityTests(TestCase):
         self.assertGreater(sim.rack_set.get(rack_index=1).pk, 6)  # Technical PK is still valid.
         self.assertEqual(sim.rack_set.get(rack_index=1).code, 'SIM-C01-R01')
         for stock in Stock.objects.select_related('bin__shelf__rack__cabinet'):
-            self.assertIn(stock.bin.shelf.rack.cabinet.device_id, ['IPC01', 'IPCSIM01'])
+            self.assertIn(stock.bin.shelf.rack.cabinet.device_id, ['IPC01', 'IPCSIM01', 'IPCSIM02'])
         for op in Operation.objects.select_related('rack__cabinet', 'bin__shelf'):
             self.assertEqual(op.device_id, op.rack.cabinet.device_id)
             self.assertEqual(op.rack_id, op.bin.shelf.rack_id)

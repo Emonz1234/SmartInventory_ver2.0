@@ -2,7 +2,7 @@
 
 from uuid import uuid4
 from django.contrib.auth.models import User, Group
-from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Sum
 from django.http import JsonResponse
@@ -16,17 +16,20 @@ from .models import (
     Stock,
     Item,
     Alarm,
+    Operation,
     EnvironmentStatus,
     InventoryTransaction,
     AuditLog,
-    RolePermission,
     SystemSetting,
 )
 from .location import location_fields
-from .permissions import require, sources, source, SOURCE_DOMAIN, PERMISSIONS, allowed
-from .services import online, create_operation
+from .permissions import require, sources, source, SOURCE_DOMAIN, PERMISSIONS, allowed, ROLE_PERMISSIONS, account_role, business_role
+from .roles import role_row, save_role
+from .services import online, create_operation, simulation_ready, simulation_fault, request_recovery
 from .stock import transact
 from .views import api, body
+from .monitoring import ENVIRONMENT_FIELDS, ENVIRONMENT_ALARM_PATTERN
+from .simulation_slots import KEY as SIMULATION_COUNT_KEY, apply_count as apply_cabinet_count, visible
 
 
 def values(qs, request):
@@ -123,6 +126,8 @@ def rack_row(r):
         serial_connected=bool(r.cabinet.device and r.cabinet.device.serial_connected),
         synchronized=bool(r.cabinet.device and r.cabinet.device.revision > 0 and r.cabinet.device.revision == r.cabinet.device.acknowledged_revision),
         configuration_status=r.cabinet.configuration_status,
+        simulation_connected=bool(r.cabinet.device and simulation_ready(r.cabinet.device, r.address)),
+        simulation_fault=r.cabinet.device and simulation_fault(r.cabinet.device, r.address),
         last_update=status.updated_at if status else None,
         **(status.values if status else {})
     )
@@ -148,26 +153,31 @@ def console(request, resource, pk=None):
     }.get(resource)
     scopes = sources(request, permission) if permission and method == "GET" else []
     domains = [SOURCE_DOMAIN[s] for s in scopes]
+    technical = any(allowed(request.user, 'ipc.view', s) for s in scopes)
     if resource == "dashboard" and method == "GET":
         devices = Device.objects.filter(device_type__in=domains)
-        racks = Rack.objects.filter(cabinet__domain__in=domains).select_related(
+        racks = visible(Rack.objects.filter(cabinet__domain__in=domains), "cabinet__").select_related(
             "cabinet__device", "rackstatus"
         )
         return JsonResponse(
             dict(
                 ipcs=devices.count(),
                 online=sum(bool(online(d)) for d in devices),
-                cabinet_groups=Cabinet.objects.filter(domain__in=domains).count(),
+                cabinet_groups=visible(Cabinet.objects.filter(domain__in=domains)).count(),
                 racks=racks.count(),
                 active_alarms=Alarm.objects.filter(
                     source_type__in=scopes, active=True
-                ).count(),
+                ).filter(**({} if technical else {'code__iregex': ENVIRONMENT_ALARM_PATTERN})).count(),
                 quantity=(Stock.objects.filter(
                     bin__shelf__rack__cabinet__domain__in=domains
                 ).aggregate(n=Sum("quantity"))["n"]
-                or 0) if len(domains) == 1 else None,
-                quantity_by_source={scope: Stock.objects.filter(bin__shelf__rack__cabinet__domain=SOURCE_DOMAIN[scope]).aggregate(n=Sum('quantity'))['n'] or 0 for scope in scopes},
-                environment=[rack_row(r) for r in racks[:200]],
+                or 0) if len(domains) == 1 and allowed(request.user, 'inventory.view', scopes[0]) else None,
+                quantity_by_source={scope: Stock.objects.filter(bin__shelf__rack__cabinet__domain=SOURCE_DOMAIN[scope]).aggregate(n=Sum('quantity'))['n'] or 0 for scope in scopes if allowed(request.user, 'inventory.view', scope)},
+                environment=[rack_row(r) if technical else {
+                    'id': r.pk, 'cabinet_id': r.cabinet_id, 'ipc_id': r.cabinet.device_id,
+                    'source_type': source(r.cabinet.domain),
+                    **{k: v for k, v in (getattr(r, 'rackstatus', None).values if getattr(r, 'rackstatus', None) else {}).items() if k in ENVIRONMENT_FIELDS},
+                } for r in racks[:200]],
             )
         )
     if resource == "ipcs":
@@ -192,9 +202,10 @@ def console(request, resource, pk=None):
                         last_sync=d.last_sync,
                         synchronized=d.revision > 0
                         and d.revision == d.acknowledged_revision,
-                        cabinet_group_count=d.cabinet_set.count(),
-                        cabinet_groups=list(d.cabinet_set.values("id", "name", "code")),
-                        racks=Rack.objects.filter(cabinet__device=d).count(),
+                        cabinet_group_count=visible(d.cabinet_set.all()).count(),
+                        simulation_groups=d.simulation_groups if d.device_type == 'IPCSIM' and online(d) else None,
+                        cabinet_groups=list(visible(d.cabinet_set.all()).values("id", "name", "code")),
+                        racks=visible(Rack.objects.filter(cabinet__device=d), "cabinet__").count(),
                         active_errors=(Alarm.objects.filter(device=d, active=True).count()
                                        if allowed(request.user, 'alarm.view', source(d.device_type)) else None),
                         pending_sync=(pending_sync_for_device(d)
@@ -220,7 +231,7 @@ def console(request, resource, pk=None):
         return devices.__wrapped__(request)
     if resource in ["cabinet-groups", "rack-status"] and method == "GET":
         if resource == "cabinet-groups":
-            rows = Cabinet.objects.filter(domain__in=domains).order_by("domain", "code")
+            rows = visible(Cabinet.objects.filter(domain__in=domains)).order_by("domain", "code")
             if request.GET.get("ipc_id"):
                 rows = rows.filter(device_id=request.GET["ipc_id"])
             return JsonResponse(
@@ -235,13 +246,14 @@ def console(request, resource, pk=None):
                         source_type=source(c.domain),
                         configuration_status=c.configuration_status,
                         racks=c.rack_set.count(),
+                        simulation_fault=c.device and simulation_fault(c.device, (c.cabinet_index-1)*6+1),
                     )
                     for c in rows
                 ],
                 safe=False,
             )
         rows = (
-            Rack.objects.filter(cabinet__domain__in=domains)
+            visible(Rack.objects.filter(cabinet__domain__in=domains), "cabinet__")
             .select_related("cabinet__device", "rackstatus")
             .order_by("cabinet__domain", "address")
         )
@@ -249,7 +261,21 @@ def console(request, resource, pk=None):
             rows = rows.filter(cabinet_id=request.GET["cabinet_id"])
         if request.GET.get("ipc_id"):
             rows = rows.filter(cabinet__device_id=request.GET["ipc_id"])
-        return JsonResponse([rack_row(r) for r in rows], safe=False)
+        # Fault diagnosis inputs: active alarms per rack and the unresolved command per IPC.
+        alarms = {}
+        for a in Alarm.objects.filter(rack__in=rows, active=True).order_by("-created_at"):
+            if allowed(request.user, "alarm.view", a.source_type):
+                alarms.setdefault(a.rack_id, []).append(dict(
+                    id=a.pk, code=a.code, severity=a.severity, created_at=a.created_at,
+                    acknowledged=bool(a.acknowledged_at)))
+        pending = {}
+        for op in Operation.objects.filter(device_id__in={r.cabinet.device_id for r in rows}).exclude(
+                state__in=["confirmed", "failed", "cancelled"]).select_related("rack__cabinet").order_by("created_at"):
+            pending.setdefault(op.device_id, dict(id=str(op.pk), kind=op.kind, state=op.state, rack_id=op.rack_id,
+                                                  rack=op.rack.name, cabinet=op.rack.cabinet.name,
+                                                  execution_state=op.execution_state, created_at=op.created_at))
+        return JsonResponse([dict(rack_row(r), active_alarms=alarms.get(r.pk, []),
+                                  pending_operation=pending.get(r.cabinet.device_id)) for r in rows], safe=False)
     if resource == "commands" and method == "POST":
         rack = Rack.objects.select_related("cabinet").get(pk=pk)
         scope = source(rack.cabinet.domain)
@@ -275,6 +301,10 @@ def console(request, resource, pk=None):
                 after={"operation_id": str(op.pk), "command": op.kind},
             )
         return JsonResponse({"id": str(op.pk), "state": op.state}, status=201)
+    if resource == "recovery" and method == "POST":
+        rack = Rack.objects.select_related("cabinet__device").get(pk=pk)
+        request_id = request_recovery(request.user, rack, data)
+        return JsonResponse({"request_id": request_id, "state": "queued"}, status=202)
     if resource == "environment" and method == "GET":
         rows = EnvironmentStatus.objects.filter(source_type__in=scopes).order_by(
             "-created_at"
@@ -292,12 +322,17 @@ def console(request, resource, pk=None):
                 if not date or timezone.is_naive(date):
                     raise ValueError("Use ISO timestamp with timezone")
                 rows = rows.filter(**{lookup: date})
-        return JsonResponse(display_records(values(rows, request), "environment"), safe=False)
+        records = display_records(values(rows, request), "environment")
+        for row in records:
+            row['values'] = {k: v for k, v in row['values'].items() if k in ENVIRONMENT_FIELDS}
+        return JsonResponse(records, safe=False)
     if resource == "alarms":
         if method == "GET":
             rows = Alarm.objects.filter(source_type__in=scopes).order_by(
                 "source_type", "-active", "-created_at"
             )
+            if not technical:
+                rows = rows.filter(code__iregex=ENVIRONMENT_ALARM_PATTERN)
             if request.GET.get("active") in ["true", "false"]:
                 rows = rows.filter(active=request.GET["active"] == "true")
             return JsonResponse(display_records(values(rows, request), "alarms"), safe=False)
@@ -429,6 +464,11 @@ def console(request, resource, pk=None):
             )
         if method == "GET":
             if resource == "permissions":
+                if request.GET.get('editor') == '1':
+                    from .roles import REQUIRED_PERMISSIONS
+                    return JsonResponse({'permissions': PERMISSIONS,
+                        'business_roles': {k: sorted(v) for k, v in ROLE_PERMISSIONS.items() if k != 'Admin'},
+                        'required': sorted(REQUIRED_PERMISSIONS)})
                 return JsonResponse(PERMISSIONS, safe=False)
             if resource == "users":
                 return JsonResponse(
@@ -436,9 +476,11 @@ def console(request, resource, pk=None):
                         dict(
                             id=u.pk,
                             username=u.username,
+                            email=u.email,
                             is_active=u.is_active,
                             last_login=u.last_login,
-                            role_names=[group.name for group in u.groups.all()],
+                            role=account_role(u),
+                            role_names=[group.name for group in u.groups.all()] or ([account_role(u)] if account_role(u) else []),
                             roles=[group.pk for group in u.groups.all()],
                         )
                         for u in User.objects.prefetch_related("groups").order_by("pk")
@@ -448,95 +490,29 @@ def console(request, resource, pk=None):
             if resource == "roles":
                 return JsonResponse(
                     [
-                        dict(
-                            id=g.pk,
-                            name=g.name,
-                            permissions=list(
-                                g.rolepermission_set.values("permission", "scope")
-                            ),
-                        )
-                        for g in Group.objects.order_by("pk")
+                        role_row(g)
+                        for g in Group.objects.all().order_by("pk") if business_role(g)
                     ],
                     safe=False,
                 )
             return JsonResponse(
-                dict(temperature_max=50, humidity_max=85)
+                dict(temperature_max=50, humidity_max=85, **{SIMULATION_COUNT_KEY: None})
                 | dict(SystemSetting.objects.values_list("key", "value"))
             )
+        if resource == 'users' and method in {'POST', 'PATCH', 'DELETE'}:
+            from .accounts import save_account
+            return JsonResponse(save_account(request.user, data, method, validate_only=request.GET.get('validate') == '1'), status=201 if method == 'POST' else 200)
         if method not in ["POST", "PATCH"]:
             return JsonResponse({"error": "Method not allowed"}, status=405)
+        if resource == 'roles':
+            return JsonResponse(save_role(request.user, data, method), status=201 if method == 'POST' else 200)
+        if resource == 'settings' and data.get('key') == SIMULATION_COUNT_KEY:
+            result = apply_cabinet_count(request.user, data.get('value'), data.get('password'))
+            audit(request.user, method.lower(), resource, SIMULATION_COUNT_KEY,
+                  before={'value': result['before']}, after=result)
+            return JsonResponse(result)
         with transaction.atomic():
-            if resource == "users":
-                obj = (
-                    User.objects.select_for_update().get(pk=data["id"])
-                    if method == "PATCH"
-                    else User(username=data["username"])
-                )
-                if obj.is_superuser:
-                    raise ValueError("Manage superusers through Django administration")
-                before = (
-                    {
-                        "username": obj.username,
-                        "is_active": obj.is_active,
-                        "roles": list(obj.groups.values_list("pk", flat=True)),
-                    }
-                    if obj.pk
-                    else {}
-                )
-                if "is_active" in data:
-                    if type(data["is_active"]) is not bool:
-                        raise ValueError("is_active must be boolean")
-                    if obj == request.user and not data["is_active"]:
-                        raise ValueError("Cannot deactivate yourself")
-                    obj.is_active = data["is_active"]
-                if data.get("password"):
-                    validate_password(data["password"], obj)
-                    obj.set_password(data["password"])
-                elif method == "POST":
-                    raise ValueError("Password required")
-                obj.full_clean()
-                obj.save()
-                if "roles" in data:
-                    roles = list(Group.objects.filter(pk__in=data["roles"]))
-                    if len(roles) != len(set(data["roles"])):
-                        raise ValueError("Unknown role")
-                    obj.groups.set(roles)
-                after = {
-                    "username": obj.username,
-                    "is_active": obj.is_active,
-                    "roles": list(obj.groups.values_list("pk", flat=True)),
-                }
-            elif resource == "roles":
-                obj = (
-                    Group.objects.select_for_update().get(pk=data["id"])
-                    if method == "PATCH"
-                    else Group()
-                )
-                before = (
-                    {
-                        "name": obj.name,
-                        "permissions": list(
-                            obj.rolepermission_set.values("permission", "scope")
-                        ),
-                    }
-                    if obj.pk
-                    else {}
-                )
-                obj.name = data["name"]
-                obj.full_clean()
-                obj.save()
-                if "permissions" in data:
-                    obj.rolepermission_set.all().delete()
-                    for p in data["permissions"]:
-                        if p["permission"] not in PERMISSIONS or p["scope"] not in [
-                            "REAL",
-                            "SIMULATION",
-                            "ALL",
-                        ]:
-                            raise ValueError("Invalid permission or scope")
-                        RolePermission.objects.get_or_create(role=obj, **p)
-                after = {"name": obj.name, "permissions": data.get("permissions", [])}
-            elif resource == "settings":
+            if resource == "settings":
                 import math
 
                 if (

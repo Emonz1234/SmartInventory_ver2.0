@@ -1,3 +1,5 @@
+import { formatNumber } from "../i18n";
+import { t as localeTemplate } from "../i18n";
 import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Tooltip, Typography } from '@mui/material'
 import { CheckCircle, Home, WarningAmber } from '@mui/icons-material'
 import { errorText, getLanguage, t, useLanguage } from '../i18n'
@@ -60,7 +62,7 @@ export function SimulationFaultDialog({ incident, ready, online, canResume, canH
         <Box sx={{ bgcolor: ready ? '#edf7ed' : 'background.default', p: 1.25, borderRadius: 2 }}>
           <Typography variant="body2" fontWeight={650}>{t('Paused position')}</Typography>
           <Typography variant="body2" color="text.secondary">
-            {rack ? `Rack ${localRack(rack)} · ` : ''}{position === null ? '—' : position.toFixed(1)} / {target === null ? '—' : target.toFixed(1)} mm
+            {rack ? localeTemplate("Rack {0} · ", localRack(rack)) : ''}{position === null ? '—' : formatNumber(position, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / {target === null ? '—' : formatNumber(target, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} mm
             {progress !== null ? ` · ${Math.round(Math.min(100, Math.max(0, progress)))}%` : ''}
           </Typography>
           <Typography variant="caption" color="text.secondary">{copy('Tiếp tục từ bước đã lưu, không chạy lại bước đã xong.', 'Resume from the saved step; completed steps are not repeated.')}</Typography>

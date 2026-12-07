@@ -12,6 +12,12 @@ class Device(models.Model):
     enabled = models.BooleanField(default=True)
     last_seen = models.DateTimeField(null=True, blank=True)
     serial_connected = models.BooleanField(default=False)
+    # Cabinet groups with a live Simulation snapshot, from the IPCSIM heartbeat.
+    # None means the edge does not report groups (hardware IPC, older edge).
+    simulation_groups = models.JSONField(null=True, blank=True)
+    # Locked/faulted Simulation cabinet groups with their fault context and the
+    # recovery actions the edge currently allows, from the IPCSIM heartbeat.
+    simulation_faults = models.JSONField(null=True, blank=True)
     revision = models.PositiveBigIntegerField(default=0)
     acknowledged_revision = models.PositiveBigIntegerField(default=0)
     snapshot = models.JSONField(default=list)
@@ -192,6 +198,13 @@ class AuditLog(models.Model):
 
 
 SOURCES = [('REAL', 'Real'), ('SIMULATION', 'Simulation')]
+
+
+class RoleDefinition(models.Model):
+    """Stable business boundary, independent of the editable Group name."""
+    role = models.OneToOneField('auth.Group', on_delete=models.CASCADE, related_name='definition')
+    business_role = models.CharField(max_length=16, choices=[('Operator', 'Operator'), ('Storekeeper', 'Storekeeper')])
+    builtin_name = models.CharField(max_length=16, null=True, blank=True, unique=True)
 
 
 class RolePermission(models.Model):

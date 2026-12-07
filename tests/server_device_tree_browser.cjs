@@ -61,7 +61,7 @@ const assert=require('node:assert/strict'), http=require('node:http'), fs=requir
   await scope.selectOption('ALL');
   await page.waitForFunction(()=>document.querySelectorAll('.ipc-tree').length===2);
   assert.equal(await page.locator('.device-source').count(),2,'REAL and SIMULATION separated');
-  const real=page.locator('.device-source').filter({has:page.getByRole('heading',{name:'REAL SYSTEM',exact:true})});
+  const real=page.locator('.device-source').filter({has:page.locator('.section-heading .inv-chip.real')});
   await real.locator('.ipc-tree > summary').click();
   await real.locator('.cabinet-tree').waitFor();
   assert.equal(await real.locator('.cabinet-tree[open]').count(),0,'Cabinet starts collapsed');

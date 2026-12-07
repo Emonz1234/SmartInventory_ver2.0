@@ -1,0 +1,113 @@
+/* Server-only theme: imported after presentation styles. State colors remain semantic. */
+:root {
+  --color-primary: #6495ED;
+  --color-primary-hover: #5889E3;
+  --color-primary-active: #5080D8;
+  --color-primary-ink: #0B1930;
+  --color-primary-link-hover: #234F96;
+  --color-primary-soft: #EEF3FD;
+  --color-focus: #315DA8;
+  --color-orange: var(--color-primary);
+  --color-orange-ink: var(--color-primary-ink);
+  --color-orange-soft: var(--color-primary-soft);
+  --color-orange-border: var(--color-primary);
+  --color-page: #F8FAFC;
+  --color-surface: #FFFFFF;
+  --color-ink: #0F172A;
+  --color-muted: #475569;
+  --color-border: #E2E8F0;
+  --color-header: var(--color-primary-soft);
+  --color-hover: #F5F8FE;
+  --primary: var(--color-primary);
+  --accent: var(--color-primary);
+  --border: var(--color-border);
+  --muted: var(--color-muted);
+  color: var(--color-ink);
+  background: var(--color-page);
+  accent-color: var(--color-primary-ink);
+}
+body { background: var(--color-page); color: var(--color-ink); }
+.operator-navigation button.success-action {
+  background: #22834B;
+  border-color: #22834B;
+  color: #FFFFFF;
+}
+.operator-navigation button.success-action:hover:not(:disabled) {
+  background: #196B3C;
+  border-color: #196B3C;
+}
+.operator-navigation button.success-action:active:not(:disabled) {
+  background: #145632;
+  border-color: #145632;
+}
+.operator-navigation button.delete-action {
+  color: #B91C1C;
+}
+.operator-navigation button.delete-action:hover:not(:disabled),
+.operator-navigation button.delete-action:active:not(:disabled) {
+  color: #991B1B;
+  background: #FEE2E2;
+  border-color: #FCA5A5;
+}
+a { color: var(--color-primary-ink); }
+a:hover, button.link:hover:not(:disabled) { color: var(--color-primary-link-hover); }
+button { color: var(--color-primary-ink); }
+.shell .logo, .wizard-steps li.current span { color: var(--color-primary-ink); }
+button:hover { filter: none; }
+button:not(.secondary):not(.link):not(:disabled):hover {
+  background-color: var(--color-primary-hover);
+}
+button:not(.secondary):not(.link):not(:disabled):active {
+  background-color: var(--color-primary-active);
+}
+button:disabled, input:disabled, select:disabled, textarea:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+:is(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+.shell nav button.active {
+  color: var(--color-primary-ink);
+  background: var(--color-primary-soft);
+  box-shadow: inset 3px 0 0 var(--color-primary);
+}
+.shell nav button:not(:disabled):hover,
+.operator-topbar button:not(:disabled):hover {
+  color: var(--color-primary-ink);
+  background: var(--color-primary-soft);
+}
+.operator-navigation :is(.inv-tabs, .tabs) button.active {
+  color: var(--color-primary-ink);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+.operator-navigation .sort-button,
+.operator-navigation .sort-button:hover:not(:disabled) {
+  background: transparent;
+  color: var(--color-ink);
+}
+.operator-navigation :is(th, .inv-product-head) {
+  background: var(--color-header);
+  color: var(--color-ink);
+}
+.operator-navigation :is(.product-name-link, .recent-product) {
+  color: var(--color-primary-ink);
+}
+.operator-navigation :is(dialog, .topbar-menu, .detail-drawer, .inv-drawer) {
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  border-color: var(--color-border);
+  box-shadow: 0 8px 28px #0f172a14;
+}
+.operator-navigation .eyebrow { color: var(--color-orange-ink); }
+.operator-navigation .operational-metrics > article:first-child {
+  border-top-color: var(--color-orange);
+}
+/* Destructive actions retain red, including hover. */
+button.danger, button.danger:hover:not(:disabled), button.danger:active {
+  background: #B91C1C;
+  color: white;
+  border-color: #B91C1C;
+}

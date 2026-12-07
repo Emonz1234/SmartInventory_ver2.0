@@ -91,7 +91,8 @@ def get_location_inventory(bin_id: int, db: Session = Depends(get_db)):
 
 @router.get("/transactions", response_model=List[TransactionOut])
 def list_transactions(item_id: Optional[int] = Query(None), db: Session = Depends(get_db)):
-    return transaction_service.inventory_repository.get_transactions(db, item_id)
+    local = transaction_service.inventory_repository.get_transactions(db, item_id)
+    return local + transaction_service.inventory_repository.get_synced_transactions(db, item_id)
 
 
 @router.post("/transactions/pick", response_model=TransactionOut)

@@ -1,6 +1,7 @@
 """One edge application used by both launchers; existing read APIs are retained."""
 import asyncio
 import hmac
+import json
 from contextlib import asynccontextmanager, suppress
 from fastapi import FastAPI, Request
 from fastapi import Query
@@ -11,7 +12,10 @@ from ipc_core.app.startup import initialize_database, start_serial
 from ipc_core.app.serial import serial_manager
 from ipc_core.app.api import cabinet, inventory, bins, telemetry, dashboard
 from ipc_core.runtime import Runtime
-from ipc_core.operator_api import router as operator_router
+from ipc_core.operator_api import router as operator_router, authorize_read
+from ipc_core.operator_projection import project as project_operator
+from ipc_core.operator_projection import Scope
+from starlette.concurrency import run_in_threadpool
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -50,6 +54,24 @@ async def ownership(request: Request, call_next):
     is_command = request.url.path.endswith(("/open", "/close", "/ventilate", "/clear-breakdown"))
     if (request.method not in {"GET", "HEAD", "OPTIONS"} or is_command) and not request.url.path.startswith('/api/operator/'):
         return JSONResponse({"detail": "Write through Server /api/operations or master-data API; local cache is read-only"}, status_code=409)
+    if request.method in {'GET', 'HEAD'}:
+        try:
+            path = request.url.path.rstrip('/') or '/'
+            # Only the existing login bootstrap is anonymous. Machine sync is
+            # MQTT-authenticated, not an HTTP flag or an omitted operator header.
+            if path in {'/', '/api/system/health'} and not request.headers.get('X-Operator-Session'):
+                return JSONResponse({'device_id': settings.DEVICE_ID, 'device_type': settings.DEVICE_TYPE},
+                                    headers={'Cache-Control': 'no-store'})
+            permissions = await run_in_threadpool(authorize_read, request)
+            response = await call_next(request)
+            if response.status_code >= 300:
+                return response
+            body = b''.join([chunk async for chunk in response.body_iterator])
+            data = await run_in_threadpool(project_operator, path, json.loads(body), request.app.state.runtime, permissions)
+            return JSONResponse(data, status_code=response.status_code,
+                                headers={'Cache-Control': 'no-store', 'Vary': 'Authorization, X-Operator-Session'})
+        except HTTPException as exc:
+            return JSONResponse({'detail': exc.detail}, status_code=exc.status_code, headers={'Cache-Control': 'no-store'})
     return await call_next(request)
 
 
@@ -81,12 +103,13 @@ def fault_overview(cabinet: int | None = None, rack: int | None = None,
                    hours: int = Query(default=24, ge=1, le=720), search: str = Query(default='', max_length=128),
                    offset: int = Query(default=0, ge=0), limit: int = Query(default=50, ge=1, le=100)):
     return app.state.runtime.faults.overview(cabinet=cabinet, rack=rack, severity=severity,
-                                            status=status, hours=hours, search=search, offset=offset, limit=limit)
+                                            status=status, hours=hours, search=search, offset=offset, limit=limit,
+                                            addresses=Scope(app.state.runtime).addresses)
 
 
 @app.get('/api/faults/{fault_id}')
 def fault_detail(fault_id: int):
-    rows = app.state.runtime.faults.overview(fault_id=fault_id)['history']
+    rows = app.state.runtime.faults.overview(fault_id=fault_id, addresses=Scope(app.state.runtime).addresses)['history']
     if not rows:
         raise HTTPException(404,'Fault occurrence not found')
     return rows[0]

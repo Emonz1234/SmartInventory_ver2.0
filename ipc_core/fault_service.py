@@ -108,16 +108,23 @@ class FaultService:
                 db.execute('INSERT INTO fault_occurrences(address,cabinet_index,error_code,codes,severity,detected_at,context) VALUES(?,?,?,?,?,?,?)',
                            (address, group, codes[0], json.dumps(codes), severity, timestamp, json.dumps(detail)))
 
-    def overview(self, *, cabinet=None, rack=None, severity=None, status=None, hours=24, search='', offset=0, limit=50, clock=None, fault_id=None):
+    def overview(self, *, cabinet=None, rack=None, severity=None, status=None, hours=24, search='', offset=0, limit=50, clock=None, fault_id=None, addresses=None):
         now = time.time() if clock is None else clock
         states = self.recovery.states() if self.recovery else []
+        if addresses is not None:
+            addresses = {int(address) for address in addresses}
+            states = [s for s in states if s['cabinet_index'] in {(a-1)//6+1 for a in addresses}]
         online = {state['cabinet_index']: state['online'] for state in states}
         with self.store.transaction() as db:
             self._history(db)
             records = [json.loads(row[0]) for row in db.execute('SELECT body FROM edge_records WHERE dataset=?', (self.store.device_id,))]
             cabinets = {r['data']['id']: r['data'] for r in records if r['kind']=='cabinet'}
             racks = {int(r['data']['rack_code']): r['data'] for r in records if r['kind']=='rack' and str(r['data'].get('rack_code','')).isdigit()}
+            if addresses is not None:
+                racks = {a: r for a, r in racks.items() if a in addresses}
             raw = [dict(row) for row in db.execute('SELECT * FROM fault_occurrences WHERE detected_at>=? OR resolved_at IS NULL OR id=? ORDER BY detected_at DESC,id DESC', (now-max(hours*3600,self.window*60,86400),fault_id))]
+            if addresses is not None:
+                raw = [row for row in raw if row['address'] in addresses]
             counts = Counter(row['address'] for row in raw if row['detected_at']>=now-self.window*60)
             warnings = []
             for address, count in counts.items():

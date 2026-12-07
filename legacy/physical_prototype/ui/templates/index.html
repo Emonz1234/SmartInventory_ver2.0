@@ -295,14 +295,55 @@
     </style>
 </head>
 <body>
+    <div class="container-fluid py-2">
+        <label for="ui-language" data-i18n="Language">Language</label>
+        <select id="ui-language" aria-label="Language">
+            <option value="vi">Tiếng Việt</option><option value="en">English</option>
+        </select>
+    </div>
+    <div id="load-error" class="alert alert-danger" role="alert" hidden data-i18n="Could not load sensor data. Check the connection."></div>
+    <script>
+        const uiCatalog = {{ ui_catalog | tojson }};
+        const uiExact = new Map();
+        for (const [key, pair] of Object.entries(uiCatalog)) for (const alias of [key, ...pair]) uiExact.set(alias, pair);
+        let uiLanguage = 'vi';
+        try { if (localStorage.getItem('smartInventory.language') === 'en') uiLanguage = 'en'; } catch {}
+        try { const cookie = document.cookie.split('; ').find(value => value.startsWith('django_language='))?.split('=')[1]; if (['vi','en'].includes(cookie)) uiLanguage = cookie; } catch {}
+        const tr = value => uiExact.get(value)?.[uiLanguage === 'en' ? 1 : 0] ?? value;
+        const locale = () => uiLanguage === 'en' ? 'en-GB' : 'vi-VN';
+        function translateCopy() {
+            document.documentElement.lang = uiLanguage;
+            document.title = tr('IPC Sensor Dashboard');
+            document.querySelectorAll('[data-i18n]').forEach(node => { node.textContent = tr(node.dataset.i18n); });
+            document.getElementById('ui-language').value = uiLanguage;
+            document.getElementById('ui-language').setAttribute('aria-label', tr('Language'));
+        }
+        function showLoadFailure() { document.getElementById('load-error').hidden = false; translateCopy(); }
+        function setUiLanguage(value) {
+            if (!['vi', 'en'].includes(value)) return;
+            uiLanguage = value;
+            try { localStorage.setItem('smartInventory.language', value); document.cookie = `django_language=${value}; Path=/; Max-Age=31536000; SameSite=Lax`; } catch {}
+            translateCopy();
+            for (const chart of Object.values(charts)) {
+                chart.options.locale = locale();
+                chart.data.datasets.forEach(dataset => { dataset.label = tr(dataset.label); });
+                chart.update();
+            }
+            loadSummary(); loadRacks();
+        }
+        window.addEventListener('focus', () => { const cookie = document.cookie.split('; ').find(value => value.startsWith('django_language='))?.split('=')[1]; if (document.readyState === 'complete' && cookie && cookie !== uiLanguage) setUiLanguage(cookie); });
+        document.getElementById('ui-language').addEventListener('change', event => setUiLanguage(event.target.value));
+        window.addEventListener('storage', event => { if (event.key === 'smartInventory.language') setUiLanguage(event.newValue); });
+        window.addEventListener('DOMContentLoaded', translateCopy);
+    </script>
     <!-- Navigation -->
     <nav class="navbar navbar-dark sticky-top">
         <div class="container-fluid">
             <span class="navbar-brand">
-                <i class="fas fa-server"></i> IPC Sensor Dashboard
+                <i class="fas fa-server"></i> <span data-i18n="IPC Sensor Dashboard">IPC Sensor Dashboard</span>
             </span>
             <span style="color: rgba(255,255,255,0.8); font-size: 0.9rem;">
-                <i class="fas fa-wifi"></i> Live Monitoring
+                <i class="fas fa-wifi"></i> <span data-i18n="Live Monitoring">Live Monitoring</span>
             </span>
         </div>
     </nav>
@@ -313,9 +354,9 @@
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
                 <div>
                     <div class="title-main">
-                        <i class="fas fa-chart-line"></i> System Overview
+                        <i class="fas fa-chart-line"></i> <span data-i18n="System Overview">System Overview</span>
                     </div>
-                    <div class="subtitle">Monitoring of all racks and environmental sensors</div>
+                    <div class="subtitle"><span data-i18n="Monitoring of all racks and environmental sensors">Monitoring of all racks and environmental sensors</span></div>
                 </div>
             </div>
         </div>
@@ -325,28 +366,28 @@
             <div class="col-md-3 col-sm-6">
                 <div class="stat-card">
                     <div class="stat-icon"><i class="fas fa-cube" style="color: var(--primary);"></i></div>
-                    <div class="stat-label">Total Racks</div>
+                    <div class="stat-label"><span data-i18n="Total Racks">Total Racks</span></div>
                     <div class="stat-value" id="total-racks">-</div>
                 </div>
             </div>
             <div class="col-md-3 col-sm-6">
                 <div class="stat-card">
                     <div class="stat-icon"><i class="fas fa-exclamation-triangle" style="color: var(--warning);"></i></div>
-                    <div class="stat-label">Error Racks</div>
+                    <div class="stat-label"><span data-i18n="Error Racks">Error Racks</span></div>
                     <div class="stat-value" id="error-racks">-<span class="badge-count" id="error-badge">0</span></div>
                 </div>
             </div>
             <div class="col-md-3 col-sm-6">
                 <div class="stat-card">
                     <div class="stat-icon"><i class="fas fa-thermometer-half" style="color: #e74c3c;"></i></div>
-                    <div class="stat-label">Avg Temperature</div>
+                    <div class="stat-label"><span data-i18n="Avg Temperature">Avg Temperature</span></div>
                     <div class="stat-value"><span id="avg-temp">-</span><span style="font-size: 1.5rem;">°C</span></div>
                 </div>
             </div>
             <div class="col-md-3 col-sm-6">
                 <div class="stat-card">
                     <div class="stat-icon"><i class="fas fa-cloud" style="color: #f39c12;"></i></div>
-                    <div class="stat-label">Max Gas Level</div>
+                    <div class="stat-label"><span data-i18n="Max Gas Level">Max Gas Level</span></div>
                     <div class="stat-value"><span id="max-gas">-</span></div>
                 </div>
             </div>
@@ -360,8 +401,8 @@
         <!-- Empty State -->
         <div id="empty-state" class="empty-state" style="display: none;">
             <i class="fas fa-inbox"></i>
-            <h3 style="color: #2c3e50;">No Data Available</h3>
-            <p>Waiting for sensor data from ESP32...</p>
+            <h3 style="color: #2c3e50;"><span data-i18n="No Data Available">No Data Available</span></h3>
+            <p><span data-i18n="Waiting for sensor data from ESP32...">Waiting for sensor data from ESP32...</span></p>
         </div>
     </div>
 
@@ -372,19 +413,26 @@
         // ===== UTILITY FUNCTIONS =====
         function getStatusBadge(error) {
             if (error) {
-                return '<span class="rack-status status-error"><i class="fas fa-times-circle"></i> ERROR</span>';
+                return '<span class="rack-status status-error"><i class="fas fa-times-circle"></i> <span data-i18n="ERROR">ERROR</span></span>';
             }
-            return '<span class="rack-status status-ok"><i class="fas fa-check-circle"></i> OK</span>';
+            return '<span class="rack-status status-ok"><i class="fas fa-check-circle"></i> <span data-i18n="OK">OK</span></span>';
         }
 
         function formatNumber(num, decimals = 1) {
-            return Number(num).toFixed(decimals);
+            if (!Number.isFinite(Number(num))) return '--';
+            return new Intl.NumberFormat(locale(), { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(Number(num));
+        }
+
+        function formatDateTime(value) {
+            const input = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(value) ? value.replace(' ', 'T') + '+07:00' : value;
+            const date = new Date(input);
+            return Number.isNaN(date.getTime()) ? '--' : new Intl.DateTimeFormat(locale(), {timeZone:'Asia/Ho_Chi_Minh',dateStyle:'short',timeStyle:'medium'}).format(date);
         }
 
         function getGasLevel(gas) {
-            if (gas > 2000) return '<span style="color: #e74c3c;"><i class="fas fa-exclamation-circle"></i> DANGER</span>';
-            if (gas > 1000) return '<span style="color: #f39c12;"><i class="fas fa-warning"></i> HIGH</span>';
-            return '<span style="color: #27ae60;"><i class="fas fa-check-circle"></i> NORMAL</span>';
+            if (gas > 2000) return '<span style="color: #e74c3c;"><i class="fas fa-exclamation-circle"></i> <span data-i18n="DANGER">DANGER</span></span>';
+            if (gas > 1000) return '<span style="color: #f39c12;"><i class="fas fa-warning"></i> <span data-i18n="HIGH">HIGH</span></span>';
+            return '<span style="color: #27ae60;"><i class="fas fa-check-circle"></i> <span data-i18n="NORMAL">NORMAL</span></span>';
         }
 
         // ===== CHART CREATION FUNCTIONS =====
@@ -414,7 +462,7 @@
                         labels: labels,
                         datasets: [
                             {
-                                label: 'Temperature (°C)',
+                                label: tr('Temperature (°C)'),
                                 data: temps,
                                 borderColor: '#e74c3c',
                                 backgroundColor: 'rgba(231, 76, 60, 0.08)',
@@ -427,7 +475,7 @@
                                 pointBorderWidth: 2,
                             },
                             {
-                                label: 'Humidity (%)',
+                                label: tr('Humidity (%)'),
                                 data: humidities,
                                 borderColor: '#16a085',
                                 backgroundColor: 'rgba(22, 160, 133, 0.08)',
@@ -442,6 +490,7 @@
                         ]
                     },
                     options: {
+                        locale: locale(),
                         responsive: true,
                         maintainAspectRatio: false,
                         plugins: {
@@ -509,7 +558,7 @@
                         labels: labels,
                         datasets: [
                             {
-                                label: 'Gas Level (ppm)',
+                                label: tr('Gas Level (ppm)'),
                                 data: gases,
                                 borderColor: '#f39c12',
                                 backgroundColor: 'rgba(243, 156, 18, 0.08)',
@@ -524,6 +573,7 @@
                         ]
                     },
                     options: {
+                        locale: locale(),
                         responsive: true,
                         maintainAspectRatio: false,
                         plugins: {
@@ -571,6 +621,7 @@
         async function loadSummary() {
             try {
                 const res = await fetch('/api/summary');
+                if (!res.ok) throw new Error('API_UNAVAILABLE');
                 const data = await res.json();
 
                 document.getElementById('total-racks').textContent = data.total_racks;
@@ -579,6 +630,7 @@
                 document.getElementById('avg-temp').textContent = formatNumber(data.avg_temperature);
                 document.getElementById('max-gas').textContent = formatNumber(data.max_gas);
             } catch (e) {
+                showLoadFailure();
                 console.error('Error loading summary:', e);
             }
         }
@@ -586,7 +638,9 @@
         async function loadRacks() {
             try {
                 const res = await fetch('/api/racks');
+                if (!res.ok) throw new Error('API_UNAVAILABLE');
                 const racks = await res.json();
+                document.getElementById('load-error').hidden = true;
 
                 if (Object.keys(racks).length === 0) {
                     document.getElementById('racks-container').style.display = 'none';
@@ -614,42 +668,42 @@
                                         <div class="rack-title">
                                             <i class="fas fa-cube"></i> Rack ${rackId}
                                         </div>
-                                        <small style="color: #95a5a6; font-size: 0.7rem;">ID: ${rackId} | Position: ${rack.position}</small>
+                                        <small style="color: #95a5a6; font-size: 0.7rem;">ID: ${rackId} | ${tr('Position')}: ${rack.position}</small>
                                     </div>
                                     <div>${statusBadge}</div>
                                 </div>
 
                                 <div class="sensor-grid">
                                     <div class="sensor-item sensor-temp">
-                                        <div class="sensor-label"><i class="fas fa-thermometer-half"></i> Temperature</div>
+                                        <div class="sensor-label"><i class="fas fa-thermometer-half"></i> <span data-i18n="Temperature">Temperature</span></div>
                                         <div class="sensor-value">${formatNumber(rack.temperature)}</div>
                                         <div class="sensor-unit">°C</div>
                                     </div>
                                     <div class="sensor-item sensor-humidity">
-                                        <div class="sensor-label"><i class="fas fa-droplet"></i> Humidity</div>
+                                        <div class="sensor-label"><i class="fas fa-droplet"></i> <span data-i18n="Humidity">Humidity</span></div>
                                         <div class="sensor-value">${formatNumber(rack.humidity)}</div>
                                         <div class="sensor-unit">%</div>
                                     </div>
                                     <div class="sensor-item sensor-gas">
-                                        <div class="sensor-label"><i class="fas fa-cloud"></i> Gas</div>
+                                        <div class="sensor-label"><i class="fas fa-cloud"></i> <span data-i18n="Gas">Gas</span></div>
                                         <div class="sensor-value">${formatNumber(rack.gas)}</div>
                                         <div class="sensor-unit">ppm</div>
                                     </div>
                                 </div>
 
                                 <div style="font-size: 0.8rem; margin-bottom: 8px;">
-                                    <strong>Gas Status:</strong> ${gasStatus}
+                                    <strong><span data-i18n="Gas Status:">Gas Status:</span></strong> ${gasStatus}
                                 </div>
 
                                 ${rack.error ? `
                                     <div class="alert-danger-custom">
-                                        <i class="fas fa-exclamation-circle"></i> <strong>System Error Detected!</strong>
+                                        <i class="fas fa-exclamation-circle"></i> <strong><span data-i18n="System Error Detected!">System Error Detected!</span></strong>
                                     </div>
                                 ` : ''}
 
                                 <div class="last-update">
                                     <i class="fas fa-clock"></i>
-                                    Last update: ${rack.last_update || 'N/A'}
+                                    ${tr('Last update')}: ${rack.last_update ? formatDateTime(rack.last_update) : '--'}
                                 </div>
                             </div>
                         </div>
@@ -657,7 +711,7 @@
                         <div class="col-lg-4">
                             <div class="rack-card">
                                 <div style="margin-bottom: 8px;">
-                                    <h6 style="color: #2c3e50; margin: 0; font-size: 0.9rem;"><i class="fas fa-thermometer-half"></i> Temperature & Humidity</h6>
+                                    <h6 style="color: #2c3e50; margin: 0; font-size: 0.9rem;"><i class="fas fa-thermometer-half"></i> <span data-i18n="Temperature & Humidity">Temperature & Humidity</span></h6>
                                 </div>
                                 <div class="chart-container">
                                     <canvas id="chart-temp-humidity-${rackId}"></canvas>
@@ -665,7 +719,7 @@
                             </div>
                             <div class="rack-card">
                                 <div style="margin-bottom: 8px;">
-                                    <h6 style="color: #2c3e50; margin: 0; font-size: 0.9rem;"><i class="fas fa-cloud"></i> Gas Level</h6>
+                                    <h6 style="color: #2c3e50; margin: 0; font-size: 0.9rem;"><i class="fas fa-cloud"></i> <span data-i18n="Gas Level">Gas Level</span></h6>
                                 </div>
                                 <div class="chart-container">
                                     <canvas id="chart-gas-${rackId}"></canvas>
@@ -677,6 +731,7 @@
                 }
 
                 document.getElementById('racks-container').innerHTML = html;
+                translateCopy();
 
                 // Load charts for all racks
                 for (const rackId in racks) {
@@ -684,6 +739,7 @@
                 }
 
             } catch (e) {
+                showLoadFailure();
                 console.error('Error loading racks:', e);
             }
         }

@@ -8,8 +8,8 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from ipc_core.protocol import valid_id
 from .models import Device, Cabinet, Rack, Shelf, Bin, Item, Stock, Operation, Ledger, RuntimeEvent, Category, AuditLog
 from django.forms.models import model_to_dict
-from .services import assign, refresh, create_operation, confirm_operation, online
-from .permissions import require, sources, source, SOURCE_DOMAIN, PERMISSIONS, allowed
+from .services import assign, refresh, create_operation, confirm_operation, close_after_operation, online
+from .permissions import require, sources, source, SOURCE_DOMAIN, PERMISSIONS, allowed, account_role
 
 
 def api():
@@ -19,6 +19,8 @@ def api():
             if not request.user.is_authenticated:
                 return JsonResponse({"error": "Authentication required"}, status=401)
             try:
+                if account_role(request.user) is None:
+                    raise PermissionDenied("Assign exactly one supported role before accessing this API")
                 return fn(request, *args, **kwargs)
             except PermissionDenied as exc:
                 AuditLog.objects.create(actor=request.user, action="access.denied", resource=request.path[:64], object_id="", result="denied")
@@ -55,7 +57,10 @@ def session(request):
         AuditLog.objects.create(actor=user, action="login", resource="session", object_id=str(user.pk))
     elif request.method == "DELETE":
         logout(request)
-    return JsonResponse({"authenticated": request.user.is_authenticated, "username": request.user.get_username(),
+    return JsonResponse({"authenticated": request.user.is_authenticated,
+                         "id": request.user.pk if request.user.is_authenticated else None,
+                         "username": request.user.get_username(),
+                         "role": account_role(request.user),
                          "permissions": sorted(request.user.get_all_permissions()) if request.user.is_authenticated else [],
                          "grants": {p: [s for s in ["REAL", "SIMULATION", "ALL"] if allowed(request.user, p, s)] for p in PERMISSIONS} if request.user.is_authenticated else {}})
 
@@ -210,8 +215,23 @@ def operations(request):
         if request.GET.get('device_id') and not request.GET.get('source_type'):
             request.GET = request.GET.copy()
             request.GET['source_type'] = source(Device.objects.get(pk=request.GET['device_id']).device_type)
-        domains = [SOURCE_DOMAIN[s] for s in sources(request, "cabinet.view")]
+        scopes = [s for s in SOURCE_DOMAIN if allowed(request.user, 'cabinet.view', s) or allowed(request.user, 'inventory.view', s)]
+        selected = request.GET.get('source_type', 'REAL')
+        if selected not in {'REAL', 'SIMULATION', 'ALL'}:
+            raise ValueError('Invalid source_type')
+        scopes = [s for s in scopes if selected == 'ALL' or selected == s]
+        if not scopes:
+            raise PermissionDenied('Permission or source scope denied')
+        domains = [SOURCE_DOMAIN[s] for s in scopes]
         rows = Operation.objects.filter(device__device_type__in=domains).order_by('-created_at')
+        from django.db.models import Q
+        visibility = Q(pk__in=[])
+        for scope in scopes:
+            if allowed(request.user, 'inventory.view', scope):
+                visibility |= Q(device__device_type=SOURCE_DOMAIN[scope], kind__in=['PUT', 'PICK', 'ADJUST'])
+            if allowed(request.user, 'cabinet.view', scope):
+                visibility |= Q(device__device_type=SOURCE_DOMAIN[scope], kind__in=['OPEN', 'CLOSE', 'VENTILATE', 'LIGHT'])
+        rows = rows.filter(visibility)
         if request.GET.get('device_id'):
             rows = rows.filter(device_id=request.GET['device_id'])
         if request.GET.get('pending') == 'true':
@@ -242,6 +262,14 @@ def confirm(request, operation_id):
 
 
 @api()
+def close_cabinet(request, operation_id):
+    if request.method != "POST":
+        return JsonResponse({"error": "POST required"}, status=405)
+    op = close_after_operation(request.user, operation_id)
+    return JsonResponse({"id": str(op.pk), "state": op.state}, status=201)
+
+
+@api()
 def ledger(request):
     domains = [SOURCE_DOMAIN[s] for s in sources(request, "inventory.view")]
     return JsonResponse(list(Ledger.objects.filter(operation__device__device_type__in=domains).order_by("-pk").values()[:500]), safe=False)
@@ -249,7 +277,8 @@ def ledger(request):
 
 @api()
 def events(request):
-    domains = [SOURCE_DOMAIN[s] for s in sources(request, "environment.view")]
+    # Raw runtime events also contain technical details and command results.
+    domains = [SOURCE_DOMAIN[s] for s in sources(request, "ipc.view")]
     rows = RuntimeEvent.objects.filter(device__device_type__in=domains).order_by("-pk")
     if request.GET.get("device_id"):
         rows = rows.filter(device_id=request.GET["device_id"])

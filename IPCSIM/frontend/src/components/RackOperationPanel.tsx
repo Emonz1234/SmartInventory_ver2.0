@@ -1,3 +1,9 @@
+import { t as localeText } from "../i18n";
+import { formatNumber as displayNumber } from "../i18n";
+import { formatNumber } from "../i18n";
+import { systemText } from '../i18n';
+import { formatTimeShort } from '../utils/date';
+import { t as localeTemplate } from "../i18n";
 import { t as sharedText, getLanguage, errorText, useLanguage, LanguageSelector } from '../i18n';
 import type { ReactNode } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -12,41 +18,8 @@ import api from '@api/client'
 import { systemAPI } from '@api/system'
 
 // Additional UI copy for mechanical state, recovery and rack locations.
-const mergedCopy: Record<string, [string, string]> = {
-  "Operation status": ["Trạng thái vận hành", "Operation status"],
-  "Current action": ["Lệnh hiện tại", "Current action"],
-  "Selected rack": ["Rack được chọn", "Selected rack"],
-  "Movement state": ["Trạng thái", "Movement state"],
-  "Light: Auto": ["Đèn: Tự bật khi mở rack", "Light: Auto on rack opening"],
-  "Check faults": ["Kiểm tra lỗi", "Check faults"],
-  "Checking faults…": ["Đang kiểm tra…", "Checking faults…"],
-  "Không có lỗi": ["Không có lỗi", "No faults"],
-  "Resume operation": ["Tiếp tục thao tác", "Resume operation"],
-  "Abort operation": ["Hủy thao tác", "Abort operation"],
-  "Run homing": ["Chạy về gốc", "Run homing"],
-  "Resume interrupted command": ["Tiếp tục lệnh bị gián đoạn", "Resume interrupted command"],
-  "Verify reference before homing": ["Xác minh vị trí gốc trước khi homing", "Verify reference before homing"],
-  "Abort interrupted command": ["Hủy lệnh bị gián đoạn", "Abort interrupted command"],
-  "Confirm inspected obstacles, limit sensors and actual reference position.": ["Xác nhận đã kiểm tra vật cản, cảm biến giới hạn và vị trí gốc thực tế.", "Confirm inspected obstacles, limit sensors and actual reference position."],
-  "Homing moves from the current position. Do not confirm an unverified reference.": ["Homing di chuyển từ vị trí hiện tại. Chỉ xác nhận sau khi đã kiểm tra vị trí gốc.", "Homing moves from the current position. Do not confirm an unverified reference."],
-  "The same command continues from its saved position.": ["Lệnh hiện tại tiếp tục từ vị trí đã lưu.", "The same command continues from its saved position."],
-  "The cabinet stops in place; homing is required before a new command.": ["Tủ dừng tại chỗ; cần homing trước khi gửi lệnh mới.", "The cabinet stops in place; homing is required before a new command."],
-  "Confirm inspection": ["Xác nhận đã kiểm tra", "Confirm inspection"],
-  "Waiting for Simulation snapshot": ["Đang chờ trạng thái Simulation", "Waiting for Simulation snapshot"],
-  "RECOVERING": ["Đang phục hồi", "Recovering"],
-  "STOPPED": ["Đã dừng", "Stopped"],
-  "COMMUNICATION_LOST": ["Mất liên lạc", "Communication lost"],
-  "OBSTRUCTED": ["Có vật cản", "Obstructed"],
-  "REFERENCE_LOST": ["Mất vị trí gốc", "Reference lost"],
-  "Movement interrupted at Rack {0}": ["Di chuyển bị gián đoạn tại rack {0}", "Movement interrupted at Rack {0}"],
-  "Current:": ["Hiện tại:", "Current:"],
-  "Target:": ["Đích:", "Target:"],
-  "Command:": ["Lệnh:", "Command:"]
-}
-const uiText = (value: string, ...args: any[]) => {
-  const pair = mergedCopy[value]
-  return pair ? pair[getLanguage() === 'en' ? 1 : 0].replace(/\{(\d+)\}/g, (_, index) => String(args[index] ?? '')) : sharedText(value, ...args)
-}
+const uiText = sharedText
+
 
 
 type Rack = { rack_index?: number; id: number; rack_code: string; rack_name?: string; cabinet_index?: number }
@@ -65,7 +38,7 @@ type Command = {
   startedAt?: number
   error?: any
 }
-type LogEntry = { id: string; time: string; message: string; tone?: 'error' | 'success'; failure?: any }
+type LogEntry = { id: string; time: number; message: string; tone?: 'error' | 'success'; failure?: any }
 
 const STEP_ESTIMATE_MS = 4500
 const TELEMETRY_TIMEOUT_MS = 90000
@@ -164,7 +137,7 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
     refetchInterval: current ? 500 : 2000
   })
   const connected = !!device?.serial_connected
-  const canOperate = permissions.includes('inventory.add_operation')
+  const canOperate = permissions.includes('cabinet.control')
   const canRecover = cabinetActive && permissions.includes('cabinet.control')
   const simulationAvailable = !isSimulation || device?.simulation_online === true
   const mechanical = (device?.simulation_states || []).find((entry: any) => entry.cabinet_index === (racks[0]?.cabinet_index ?? Math.floor((Number(racks[0]?.rack_code) - 1) / 6) + 1))
@@ -184,7 +157,7 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
   const bootSeen = useRef<string | null>(null)
   const [checkBusy, setCheckBusy] = useState(false)
   const checkFaults = async () => {
-    if (!cabinetActiveRef.current) return
+    if (!cabinetActiveRef.current || !canRecover) return
     setCheckBusy(true)
     setRecoveryError('')
     try {
@@ -230,7 +203,7 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
 
   const addLog = (message: string, tone?: LogEntry['tone'], failure?: any) => {
     const now = new Date()
-    setLogs(previous => [...previous, { id: `${now.getTime()}-${Math.random()}`, time: now.toLocaleTimeString(), message, tone, failure }].slice(-50))
+    setLogs(previous => [...previous, { id: `${now.getTime()}-${Math.random()}`, time: now.getTime(), message, tone, failure }].slice(-50))
   }
 
   useEffect(() => {
@@ -419,7 +392,7 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
         }, { headers: { 'X-Operator-Session': session } })
         if (response.data.state !== 'local_sent') throw new Error('Serial delivery is uncertain; inspect the cabinet before retrying.')
         setCurrent(previous => previous?.id === current.id ? { ...previous, phase: 'WAITING' } : previous)
-        addLog(`${current.kind === 'HOME' ? 'HOME' : `Rack ${racks.findIndex(rack => rack.id === current.rack.id) + 1}`} command sent · waiting for endpoint`)
+        addLog(`${current.kind === 'HOME' ? 'HOME' : localeTemplate("Rack {0}", racks.findIndex(rack => rack.id === current.rack.id) + 1)} command sent · waiting for endpoint`)
       } catch (error: any) {
         if (error?.response?.status === 403) onSessionExpired()
         const message = error?.response?.data?.detail || error?.message || 'Command could not be confirmed.'
@@ -482,7 +455,7 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
     activeRackRef.current = current.kind === 'HOME' ? null : current.rack.id
     setCurrentGap(nextGap)
     setActiveRackId(activeRackRef.current)
-    addLog(current.kind === 'HOME' ? 'Return Home complete · GAP is right of Rack 6' : `Rack ${racks.findIndex(rack => rack.id === current.rack.id) + 1} opened · GAP aligned`, 'success')
+    addLog(current.kind === 'HOME' ? 'Return Home complete · GAP is right of Rack 6' : localeTemplate("Rack {0} opened · GAP aligned", racks.findIndex(rack => rack.id === current.rack.id) + 1), 'success')
     setLastCompleted(current)
     setCurrent(null)
     void queryClient.invalidateQueries({ queryKey: ['cabinet', cabinetId, 'racks'] })
@@ -517,7 +490,7 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
   }, [current?.id, current?.phase, current?.startedAt, isSimulation, session])
 
   const resetLocalOperation = async () => {
-    if (isSimulation) return
+    if (isSimulation || !canOperate) return
     const rack = current?.rack || racks.find(r => Number(r.rack_code) === 1)
     if (!rack) return
     try {
@@ -637,7 +610,8 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
   const visualGap = mechanical ? mechanical.current_gap : ventilationMode ? null : movingStep && movingEvent ? movingStep.fromGap + (movingStep.toGap - movingStep.fromGap) * movementProgress / 100 : currentGap
   const layoutFromGap = movingStep?.fromGap ?? currentGap ?? 6
   const gapLeftPercent = visualGap == null ? null : mechanical ? visualGap / 7 * 100 : visualGap * 2 / 13 * 100
-  const stateLabel = mechanical ? mechanical.online ? mechanical.system_state : 'Offline' : ventilationMode ? groupVentilated || ventilation?.phase === 'success' ? 'VENTILATED' : ventilation?.phase === 'uncertain' ? 'CHECK' : ventilationMovingEvent ? 'MOVING' : 'VENTILATING' : current?.phase === 'ERROR' ? 'ERROR' : current?.phase === 'SENDING' ? movingEvent ? 'MOVING' : 'SENDING' : current?.phase === 'WAITING' ? (current.kind === 'HOME' ? 'RETURNING_HOME' : movingEvent ? 'MOVING' : 'WAITING') : displayMovingRack ? 'MOVING' : activeRackId ? 'OPEN' : 'IDLE'
+  // IDLE only means closed once every rack is back against rack 1 (gap at HOME).
+  const stateLabel = mechanical ? mechanical.online ? mechanical.system_state === 'IDLE' && mechanical.current_gap !== 6 ? 'GAP_OPEN' : mechanical.system_state : 'Offline' : ventilationMode ? groupVentilated || ventilation?.phase === 'success' ? 'VENTILATED' : ventilation?.phase === 'uncertain' ? 'CHECK' : ventilationMovingEvent ? 'MOVING' : 'VENTILATING' : current?.phase === 'ERROR' ? 'ERROR' : current?.phase === 'SENDING' ? movingEvent ? 'MOVING' : 'SENDING' : current?.phase === 'WAITING' ? (current.kind === 'HOME' ? 'RETURNING_HOME' : movingEvent ? 'MOVING' : 'WAITING') : displayMovingRack ? 'MOVING' : activeRackId ? 'OPEN' : 'IDLE'
   const stateColor = stateLabel === 'ERROR' || stateLabel === 'CHECK' ? 'error' : stateLabel === 'MOVING' || stateLabel === 'RETURNING_HOME' || stateLabel === 'SENDING' || stateLabel === 'VENTILATING' ? 'warning' : stateLabel === 'OPEN' || stateLabel === 'VENTILATED' ? 'success' : 'default'
   const rackNumber = (rack: Rack) => racks.findIndex(item => item.id === rack.id) + 1
   const currentActiveOrder = activeRackId ? racks.findIndex(rack => rack.id === activeRackId) : -1
@@ -658,19 +632,19 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
 
         </Box>
         <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap">
-          {isSimulation && <Button size="small" variant="outlined" disabled={!cabinetActive || checkBusy || !connected} onClick={() => void checkFaults()}>{checkBusy ? uiText('Checking faults…') : uiText('Check faults')}</Button>}
-          {utilities && <Box component="fieldset" disabled={!ready || !!current || queue.length > 0 || !!confirmation} sx={{ m: 0, p: 0, border: 0, minWidth: 0 }}>{utilities(!ready || !!current || queue.length > 0 || !!confirmation)}</Box>}
+          {isSimulation && canOperate && <Button size="small" variant="outlined" disabled={!cabinetActive || checkBusy || !connected} onClick={() => void checkFaults()}>{checkBusy ? uiText('Checking faults…') : uiText('Check faults')}</Button>}
+          {canOperate && utilities && <Box component="fieldset" disabled={!ready || !!current || queue.length > 0 || !!confirmation} sx={{ m: 0, p: 0, border: 0, minWidth: 0 }}>{utilities(!ready || !!current || queue.length > 0 || !!confirmation)}</Box>}
         </Stack>
       </Stack>
-      {(health.isError || telemetry.isError) && <Alert severity="error" sx={{ mb: 1.5 }}>{uiText("Không đọc được trạng thái local/telemetry. Lệnh vận hành đã bị khóa.")}</Alert>}
+      {(health.isError || telemetry.isError) && <Alert severity="error" sx={{ mb: 1.5 }}>{uiText("Không đọc được trạng thái tại thiết bị/telemetry. Lệnh vận hành đã bị khóa.")}</Alert>}
       {recoveryError && !faultVisible && <Alert severity="error" sx={{ mb: 1.5 }}>{errorText(recoveryError)}</Alert>}
-      {!connected && <Alert severity="warning" sx={{ mb: 1.5 }}>{uiText("Serial offline. Không thể gửi lệnh tới rack.")}</Alert>}
+      {!connected && <Alert severity="warning" sx={{ mb: 1.5 }}>{uiText("Serial mất kết nối. Không thể gửi lệnh tới rack.")}</Alert>}
       {device?.device_type === 'IPC' && device?.hardware_commands_supported === false && <Alert severity="info" sx={{ mb: 1.5 }}>{uiText("IPC firmware currently supports telemetry only. Device commands are unavailable.")}</Alert>}
       {device?.device_type === 'IPC' && device?.hardware_racks?.[1]?.last_confirmed_state && (!connected || device.hardware_racks[1].position_stale) &&
         <Alert severity="info" sx={{ mb: 1.5 }}>{getLanguage() === 'vi' ? 'Đang giữ trạng thái đóng/mở đã xác nhận gần nhất; chờ ESP32 xác nhận vị trí hiện tại.' : 'Showing the last confirmed rack position; waiting for ESP32 to confirm the current position.'}</Alert>}
       {isSimulation && !simulationAvailable && <Alert severity="error" sx={{ mb: 1.5 }}>{uiText("Simulation unavailable. GAP commands are disabled.")}</Alert>}
-      {racks.length !== 6 && <Alert severity="warning" sx={{ mb: 1.5 }}>{uiText("Cần đúng 6 rack theo thứ tự địa chỉ để dùng sơ đồ GAP. Cabinet hiện có")} {racks.length} rack.</Alert>}
-      {blocked && <Alert severity="info" sx={{ mb: 1.5 }}>{uiText("Điều khiển GAP tạm khóa trong khi thao tác cabinet khác đang chạy.")}</Alert>}
+      {racks.length !== 6 && <Alert severity="warning" sx={{ mb: 1.5 }}>{uiText("Cần đúng 6 rack theo thứ tự địa chỉ để dùng sơ đồ GAP. tủ hiện có")} {displayNumber(racks.length)} rack.</Alert>}
+      {blocked && <Alert severity="info" sx={{ mb: 1.5 }}>{uiText("Điều khiển GAP tạm khóa trong khi thao tác tủ khác đang chạy.")}</Alert>}
       {!isSimulation && current?.phase === 'ERROR' && <Alert severity="error" sx={{ mb: 1.5 }} action={<Button color="inherit" size="small" startIcon={<StopCircle />} onClick={resetLocalOperation}>{uiText("I checked · reset")}</Button>}>
         {errorText(current.error)} {uiText("Các lệnh đang chờ không được tự gửi tiếp.")} </Alert>}
 
@@ -695,7 +669,7 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
               const rackState = physical ? mechanical.online ? physical.access_state : 'Offline' : isError ? 'ERROR' : isMoving ? `MOVING ${displayDirection || ''} · ${Math.round(movementProgress)}%` : isSpread ? 'SPREAD' : ventilationMode ? 'WAITING' : isActive ? 'ACTIVE' : 'IDLE'
               const rackWidth = physical ? 100 / 7 : ventilationMode ? 500 / 35 : 200 / 13
               const rackLeftPercent = physical ? physical.position_mm / 700 * 100 : ventilationMode ? index * 6 / 35 * 100 : rackLeft / 13 * 100
-              return <Box key={rack.id} title={`Rack ${index + 1}: ${uiText(rackState)}${isLightOn ? uiText(' · LIGHT ON') : ''}`} sx={{
+              return <Box key={rack.id} title={localeTemplate("Rack {0}: {1}{2}", index + 1, uiText(rackState), isLightOn ? uiText(' · LIGHT ON') : '')} sx={{
                 position: 'absolute', left: `${rackLeftPercent}%`, top: 0, width: `${rackWidth}%`, height: '100%',
                 px: { xs: 0.35, sm: 0.7 }, py: { xs: 0.45, sm: 0.65 }, border: '1px solid', borderRadius: 2,
                 borderColor: isError ? 'error.main' : isMoving ? 'warning.main' : isActive ? 'success.main' : isTarget ? 'primary.main' : 'divider',
@@ -727,8 +701,8 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
             <Typography variant="caption" noWrap><b>{uiText("State:")}</b> {uiText(stateLabel)}</Typography>
             {displayMovingRack && <Typography variant="caption" noWrap color="warning.dark"><b>{uiText("Moving:")}</b> R{rackNumber(displayMovingRack)} {uiText(displayDirection)} · {Math.round(movementProgress)}%</Typography>}
             {current && <Typography variant="caption" noWrap color="text.secondary">
-              {remainingSeconds !== null ? uiText("~{0} s left", remainingSeconds.toFixed(1)) : current.sourceGap === current.targetGap ? uiText('No movement') : uiText('Awaiting telemetry')}
-              {movingEvent ? ` · ${speedMmPerSecond !== null ? `~${speedMmPerSecond.toFixed(1)} mm/s · 100 mm` : uiText("speed {0}", wireSpeed.toFixed(1))}` : ''}
+              {remainingSeconds !== null ? uiText("~{0} s left", formatNumber(remainingSeconds, { minimumFractionDigits: 1, maximumFractionDigits: 1 })) : current.sourceGap === current.targetGap ? uiText('No movement') : uiText('Awaiting telemetry')}
+              {movingEvent ? ` · ${speedMmPerSecond !== null ? `~${formatNumber(speedMmPerSecond, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} mm/s · 100 mm` : uiText("speed {0}", formatNumber(wireSpeed, { minimumFractionDigits: 1, maximumFractionDigits: 1 }))}` : ''}
             </Typography>}
           </Stack>
           {current && <LinearProgress variant="determinate" value={overallProgress} sx={{ mt: 0.45, height: 3, borderRadius: 3 }} />}
@@ -737,9 +711,9 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
               <Typography variant="caption" fontWeight={750} noWrap>
                 {ventilation.phase === 'success' ? uiText('All racks evenly spaced') : ventilation.phase === 'uncertain' ? uiText('Ventilation needs inspection') : ventilationMovingRack ? uiText("Moving R{0} {1} · {2}%", rackNumber(ventilationMovingRack), uiText(displayDirection), Math.round(movementProgress)) : uiText('Distributing racks for ventilation')}
               </Typography>
-              <Typography variant="caption" color="text.secondary" noWrap>{ventilation.completedRackIds.length}{uiText("/6 rack commands complete")}</Typography>
+              <Typography variant="caption" color="text.secondary" noWrap>{displayNumber(ventilation.completedRackIds.length)}{uiText("/6 rack commands complete")}</Typography>
             </Stack>
-            <Typography variant="caption" color="text.secondary" display="block">{uiText("Target: six racks · five 20 mm gaps · access aisle unavailable during ventilation")}{ventilationMovingEvent && wireSpeed > 0 ? ` · ${speedMmPerSecond !== null ? `~${speedMmPerSecond.toFixed(1)} mm/s` : uiText("speed {0}", wireSpeed.toFixed(1))}` : ''}</Typography>
+            <Typography variant="caption" color="text.secondary" display="block">{uiText("Target: six racks · five 20 mm gaps · access aisle unavailable during ventilation")}{ventilationMovingEvent && wireSpeed > 0 ? ` · ${speedMmPerSecond !== null ? `~${formatNumber(speedMmPerSecond, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} mm/s` : uiText("speed {0}", formatNumber(wireSpeed, { minimumFractionDigits: 1, maximumFractionDigits: 1 }))}` : ''}</Typography>
             <LinearProgress variant="determinate" value={ventilation.completedRackIds.length / 6 * 100} sx={{ mt: 0.35, height: 3, borderRadius: 3 }} />
           </Box>}
         </Box>
@@ -750,7 +724,7 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
 <Chip size="small" label={current ? `${current.kind === 'HOME' ? uiText('RETURN_HOME') : `R${rackNumber(current.rack)}`} / ${uiText(current.phase)} / ${uiText("Queue")} ${queue.length}` : `${uiText("Queue")} ${queue.length}`} color={current?.phase === 'ERROR' ? 'error' : current ? 'info' : 'default'} variant="outlined" />
           </Stack>
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 0.75 }}>
-            {racks.map((rack, index) => {
+            {canOperate && racks.map((rack, index) => {
               const duplicateOpen = hasPendingOpen(rack.id)
               const alreadyActive = isRackAlreadyActive(rack.id)
               const disabled = !ready || !!current?.error || !!confirmation || duplicateOpen || alreadyActive
@@ -772,7 +746,7 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
             </Box>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75, pt: 0.75, borderTop: '1px solid', borderColor: 'divider' }}>{uiText('Light: Auto')}</Typography>
           </Box>
-          <Tooltip title={isAlreadyHome() ? uiText('The cabinet is already at HOME') : hasPendingHome() ? uiText('A HOME command is already pending') : !ready ? uiText('Check the cabinet before retrying.') : uiText('Return Home')}><Box><Button fullWidth variant="outlined" color="primary" startIcon={<Home />} title={isAlreadyHome() ? uiText('The cabinet is already at HOME') : hasPendingHome() ? uiText('A HOME command is already pending') : uiText('Return Home')} disabled={!ready || !!current?.error || !!confirmation || hasPendingHome() || isAlreadyHome()} onClick={() => requestCommand('HOME')} sx={{ mt: 1.25, minHeight: 38, borderRadius: 2, fontWeight: 700, '&.Mui-disabled': { bgcolor: '#f1f4f5', color: 'text.secondary', borderColor: '#ccd8dc' } }}> {uiText("Return Home · GAP right of R6")} </Button></Box></Tooltip>
+          {canOperate && <Tooltip title={isAlreadyHome() ? uiText('The cabinet is already at HOME') : hasPendingHome() ? uiText('A HOME command is already pending') : !ready ? uiText('Check the cabinet before retrying.') : uiText('Return Home')}><Box><Button fullWidth variant="outlined" color="primary" startIcon={<Home />} title={isAlreadyHome() ? uiText('The cabinet is already at HOME') : hasPendingHome() ? uiText('A HOME command is already pending') : uiText('Return Home')} disabled={!ready || !!current?.error || !!confirmation || hasPendingHome() || isAlreadyHome()} onClick={() => requestCommand('HOME')} sx={{ mt: 1.25, minHeight: 38, borderRadius: 2, fontWeight: 700, '&.Mui-disabled': { bgcolor: '#f1f4f5', color: 'text.secondary', borderColor: '#ccd8dc' } }}> {uiText("Return Home · GAP right of R6")} </Button></Box></Tooltip>}
 
           {!canOperate && <Typography variant="caption" color="warning.main" display="block" sx={{ mt: 1 }}>{uiText("Operator permission is required.")}</Typography>}
         </Box>
@@ -797,10 +771,10 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
             <Alert severity="warning">{uiText("Current GAP is unknown. Confirm only after checking the cabinet state.")}</Alert>
           ) : confirmation?.steps.length ? (
             <Box>
-              <Typography variant="caption" color="text.secondary">{uiText("MOVEMENT PLAN ·")} {confirmation.steps.length} {uiText("step")}{confirmation.steps.length === 1 ? '' : 's'} {uiText("· approximately")} {confirmation.steps.length * 4.5}s</Typography>
+              <Typography variant="caption" color="text.secondary">{uiText("MOVEMENT PLAN ·")} {displayNumber(confirmation.steps.length)} {uiText("step")}{confirmation.steps.length === 1 ? '' : 's'} {uiText("· approximately")} {confirmation.steps.length * 4.5}s</Typography>
               <Stack spacing={0.5} sx={{ mt: 0.5 }}>
                 {confirmation.steps.map((step, index) => <Typography key={`${step.rack.id}-${step.fromGap}`} variant="body2">
-                  {index + 1}. Rack {rackNumber(step.rack)} {uiText(step.direction)} · GAP {step.fromGap} → {step.toGap}
+                  {index + 1}{localeText(". Rack")}{" "}{rackNumber(step.rack)} {uiText(step.direction)}{" "}{localeText("· GAP")}{" "}{step.fromGap} → {step.toGap}
                 </Typography>)}
               </Stack>
             </Box>
@@ -829,7 +803,7 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
                   {current.phase === 'SENDING' ? uiText('Sending command to IPCSIM…') : displayMovingRack ? uiText("Moving Rack {0} {1}", rackNumber(displayMovingRack), uiText(displayDirection)) : uiText('Waiting for simulation telemetry…')}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
-                  {current.phase === 'SENDING' ? uiText('The command is being delivered over Serial.') : displayMovingRack ? `${Math.round(movementProgress)}% · ${remainingSeconds !== null ? uiText("~{0} s remaining", remainingSeconds.toFixed(1)) : uiText('movement in progress')}` : uiText('Success appears after the target endpoint is confirmed.')}
+                  {current.phase === 'SENDING' ? uiText('The command is being delivered over Serial.') : displayMovingRack ? `${Math.round(movementProgress)}% · ${remainingSeconds !== null ? uiText("~{0} s remaining", formatNumber(remainingSeconds, { minimumFractionDigits: 1, maximumFractionDigits: 1 })) : uiText('movement in progress')}` : uiText('Success appears after the target endpoint is confirmed.')}
                 </Typography>
               </Box>
             </Stack>
@@ -865,7 +839,7 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
               <Chip size="small" label={uiText(current.phase)} color={current.phase === 'ERROR' ? 'error' : 'info'} />
             </Stack>}
             {queue[0] && <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ px: 1, py: 0.6 }}><Typography variant="body2">{queue[0].kind === 'HOME' ? uiText('RETURN_HOME') : `OPEN_RACK ${rackNumber(queue[0].rack)}`}</Typography><Chip size="small" label={uiText('Queued')} variant="outlined" /></Stack>}
-          <Box component="details"><Box component="summary" sx={{ cursor: 'pointer', display: queue.length > 1 ? 'list-item' : 'none' }}>{uiText("Queue")} {queue.length}</Box>
+          <Box component="details"><Box component="summary" sx={{ cursor: 'pointer', display: queue.length > 1 ? 'list-item' : 'none' }}>{uiText("Queue")} {displayNumber(queue.length)}</Box>
             {queue.slice(1).map((command, index) => <Stack key={command.id} direction="row" justifyContent="space-between" sx={{ px: 1, py: 0.6 }}>
               <Typography variant="body2">{index + 2}. {command.kind === 'HOME' ? uiText('RETURN_HOME') : `OPEN_RACK ${rackNumber(command.rack)}`}</Typography>
               <Chip size="small" label={command.steps.length ? uiText("{0} movement step{1}", command.steps.length, command.steps.length === 1 ? '' : 's') : command.sourceGap === command.targetGap ? uiText('No movement') : uiText('GAP unknown')} variant="outlined" />
@@ -875,12 +849,12 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
           </Stack>
         </Box>
         <Box sx={{ flex: 1, borderLeft: { md: '1px solid' }, borderColor: { md: 'divider' }, pl: { md: 2 } }}>
-            {logs.length > 0 && <Typography variant="body2" color={logs.at(-1)?.tone === 'error' ? 'error.main' : 'text.secondary'} sx={{ mb: 0.5, overflowWrap: 'anywhere' }}>[{logs.at(-1)?.time}] {logs.at(-1)?.tone === 'error' ? errorText(logs.at(-1)?.failure || logs.at(-1)?.message) : uiText(logs.at(-1)!.message)}</Typography>}
+            {logs.length > 0 && <Typography variant="body2" color={logs.at(-1)?.tone === 'error' ? 'error.main' : 'text.secondary'} sx={{ mb: 0.5, overflowWrap: 'anywhere' }}>[{formatTimeShort(logs.at(-1)?.time)}] {logs.at(-1)?.tone === 'error' ? errorText(logs.at(-1)?.failure || logs.at(-1)?.message) : uiText(logs.at(-1)!.message)}</Typography>}
           <Box component="details"><Box component="summary" sx={{cursor:'pointer',mb:1}}><Typography component="span" variant="subtitle2" fontWeight={750}>{uiText("Nhật ký thao tác")}</Typography></Box>
           <Box sx={{ maxHeight: 140, overflowY: 'auto', fontFamily: 'monospace' }}>
-            {(recoveryHistory.data || []).filter((entry: any) => entry.cabinet_index === mechanical?.cabinet_index).slice(0, 30).map((entry: any) => <Typography key={`recovery-${entry.id}`} variant="caption" display="block" color={entry.event.includes('error') || entry.event.includes('fault') ? 'error.main' : 'text.secondary'}>[{new Date(entry.timestamp * 1000).toLocaleTimeString()}] {uiText(entry.event)}</Typography>)}
+            {(recoveryHistory.data || []).filter((entry: any) => entry.cabinet_index === mechanical?.cabinet_index).slice(0, 30).map((entry: any) => <Typography key={`recovery-${entry.id}`} variant="caption" display="block" color={entry.event.includes('error') || entry.event.includes('fault') ? 'error.main' : 'text.secondary'}>[{formatTimeShort(entry.timestamp)}] {systemText(entry.event, 'event')}</Typography>)}
             {logs.map(entry => <Typography key={entry.id} variant="caption" display="block" color={entry.tone === 'error' ? 'error.main' : entry.tone === 'success' ? 'success.dark' : 'text.secondary'}>
-              [{entry.time}] {entry.tone === 'error' ? entry.message.startsWith('ERROR · ') ? `${uiText('ERROR')} · ${errorText(entry.failure || entry.message.slice(8))}` : errorText(entry.failure || entry.message) : uiText(entry.message)}
+              [{formatTimeShort(entry.time)}] {entry.tone === 'error' ? entry.message.startsWith('ERROR · ') ? `${uiText('ERROR')} · ${errorText(entry.failure || entry.message.slice(8))}` : errorText(entry.failure || entry.message) : uiText(entry.message)}
             </Typography>)}
             {!logs.length && <Typography variant="body2" color="text.secondary">{uiText("Operation events will appear here.")}</Typography>}
             <div ref={logEnd} />

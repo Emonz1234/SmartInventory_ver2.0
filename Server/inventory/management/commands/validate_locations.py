@@ -4,13 +4,14 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from Server.inventory.models import Device, Cabinet, Rack, Stock, Operation, InventoryTransaction, PhysicalTransaction, Bin
 from Server.inventory.permissions import source
+from Server.inventory.simulation_slots import SIMULATION_OWNERS
 
 
 class Command(BaseCommand):
     help = 'Validate parent/local indices, inventory and transaction ownership; optionally refresh sync snapshots.'
 
     def add_arguments(self, parser):
-        parser.add_argument('--demo-topology', action='store_true', help='Require exactly IPC01 1x6 and IPCSIM01 22x6')
+        parser.add_argument('--demo-topology', action='store_true', help='Require exactly IPC01 1x6 and IPCSIM01/IPCSIM02 11x6 each')
         parser.add_argument('--refresh-sync', action='store_true', help='Queue current authoritative snapshots after migration')
 
     @transaction.atomic
@@ -48,9 +49,10 @@ class Command(BaseCommand):
             if location_id and not Bin.objects.filter(pk=location_id, shelf__rack__cabinet__device_id=t.device_id).exists():
                 errors.append(f'Physical transaction {t.pk}: location outside device')
         if options['demo_topology']:
-            expected = {'IPC01': ('REAL', 1, 6), 'IPCSIM01': ('SIMULATION', 22, 132)}
+            expected = {'IPC01': ('REAL', 1, 6),
+                        **{identity: ('SIMULATION', len(indices), len(indices) * 6) for identity, indices in SIMULATION_OWNERS}}
             if set(counts) != set(expected):
-                errors.append('Demo must contain exactly IPC01 and IPCSIM01')
+                errors.append(f'Demo must contain exactly {", ".join(sorted(expected))}')
             for key, (kind, cabinets, racks) in expected.items():
                 if counts.get(key) != dict(device_type=kind, cabinets=cabinets, racks=racks):
                     errors.append(f'{key}: wrong demo counts')

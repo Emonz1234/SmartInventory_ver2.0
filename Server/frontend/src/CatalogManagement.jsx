@@ -1,3 +1,5 @@
+import { formatNumber as displayNumber } from "./i18n";
+import { t as localeText } from "./i18n";
 import React, { useEffect, useRef, useState, useId } from "react";
 import { useLanguage, errorText } from "./i18n";
 import { LoadingState, ErrorState, StatusBadge, KpiCard } from "./ui.jsx";
@@ -7,6 +9,7 @@ const useText = () => {
 };
 const grant = (session, p) => session.grants?.[p]?.includes("ALL");
 function failure(error, text) {
+  if (error?.partial) return `${displayNumber(error.completed)}/${displayNumber(error.total)}: ${failure(error.cause, text)}`;
   const raw = String(error?.response?.data?.error || error?.message || error);
   if (/SKU already exists/i.test(raw))
     return text(
@@ -50,7 +53,7 @@ function ConfirmAction({ action, onClose, onConfirm, busy, text }) {
         <button className="secondary" disabled={busy} onClick={onClose}>
           {text("Hủy", "Cancel")}
         </button>
-        <button disabled={busy} onClick={onConfirm}>
+        <button className={action.method === "DELETE" || action.kind === "delete" ? "secondary delete-action" : "success-action"} disabled={busy} onClick={onConfirm}>
           {busy ? text("Đang lưu…", "Saving…") : text("Xác nhận", "Confirm")}
         </button>
       </div>
@@ -63,6 +66,7 @@ export function CategoryForm({ api, category, onSave, onCancel }) {
     [error, setError] = useState("");
   return (
     <form
+      className="editor-form"
       onSubmit={async (e) => {
         e.preventDefault();
         if (busy) return;
@@ -99,7 +103,7 @@ export function CategoryForm({ api, category, onSave, onCancel }) {
             is_active: data.is_active === "true",
           });
         } catch (e) {
-          setError(failure(e, text));
+          setError(e);
         } finally {
           setBusy(false);
         }
@@ -150,7 +154,7 @@ export function CategoryForm({ api, category, onSave, onCancel }) {
           </select>
         </label>
         <div className="actions">
-          <button>{text("Lưu danh mục", "Save category")}</button>
+          <button className="success-action">{text("Lưu danh mục", "Save category")}</button>
           <button type="button" className="secondary" onClick={onCancel}>
             {text("Hủy", "Cancel")}
           </button>
@@ -158,7 +162,7 @@ export function CategoryForm({ api, category, onSave, onCancel }) {
       </fieldset>
       {error && (
         <p role="alert" className="error">
-          {error}
+          {failure(error, text)}
         </p>
       )}
     </form>
@@ -193,7 +197,7 @@ export function ProductEditor({
         if (live) setCategories(rows);
       })
       .catch((e) => {
-        if (live) setError(failure(e, text));
+        if (live) setError(e);
       });
     return () => {
       live = false;
@@ -214,6 +218,7 @@ export function ProductEditor({
         />
       )}
       <form
+        className="editor-form"
         onInvalidCapture={(event) => {
           const input = event.target;
           setFieldErrors((old) => ({
@@ -251,7 +256,7 @@ export function ProductEditor({
             });
             await onSave();
           } catch (e) {
-            setError(failure(e, text));
+            setError(e);
           } finally {
             setBusy(false);
           }
@@ -400,9 +405,7 @@ export function ProductEditor({
             {fieldError("max_qty")}
           </label>
           <h4>{text("Thông tin bổ sung", "Additional information")}</h4>
-          <label>
-            Barcode / QR
-            <input
+          <label>{" "}{localeText("Barcode / QR")}{" "}<input
               aria-label={"Barcode / QR"}
               aria-invalid={!!fieldErrors.barcode}
               aria-describedby={
@@ -415,7 +418,7 @@ export function ProductEditor({
             {fieldError("barcode")}
           </label>
           <div className="actions">
-            <button>{text("Lưu sản phẩm", "Save product")}</button>
+            <button className="success-action">{text("Lưu sản phẩm", "Save product")}</button>
             {onCancel && (
               <button type="button" className="secondary" onClick={onCancel}>
                 {text("Hủy", "Cancel")}
@@ -425,7 +428,7 @@ export function ProductEditor({
         </fieldset>
         {error && (
           <p className="error" role="alert">
-            {error}
+            {failure(error, text)}
           </p>
         )}
       </form>
@@ -453,12 +456,12 @@ export function Categories({ api, source, session }) {
   };
   useEffect(() => {
     setRows(null);
-    load().catch((e) => setError(failure(e, text)));
+    load().catch((e) => setError(e));
   }, [source]);
   if (!rows)
     return error ? (
-      <ErrorState retry={() => load().catch((e) => setError(failure(e, text)))}>
-        {error}
+      <ErrorState retry={() => load().catch((e) => setError(e))}>
+        {failure(error, text)}
       </ErrorState>
     ) : (
       <LoadingState />
@@ -492,10 +495,10 @@ export function Categories({ api, source, session }) {
           </button>
         )}
       </div>
-      {notice && <p role="status">{notice}</p>}
+      {notice && <p role="status">{localeText(notice)}</p>}
       {error && (
         <p role="alert" className="error">
-          {error}
+          {failure(error, text)}
         </p>
       )}
       {editor && (
@@ -512,13 +515,21 @@ export function Categories({ api, source, session }) {
         />
       )}
       <div className="table-wrap">
-        <table>
+        <table className="category-table">
+          <colgroup>
+            <col className="column-category" />
+            <col className="column-count" />
+            <col className="column-status" />
+            <col className="column-actions" />
+          </colgroup>
           <thead>
             <tr>
-              <th>{text("Tên danh mục", "Category")}</th>
-              <th>{text("Số sản phẩm", "Products")}</th>
-              <th>{text("Trạng thái", "Status")}</th>
-              <th>{text("Thao tác", "Actions")}</th>
+              <th scope="col">{text("Tên danh mục", "Category")}</th>
+              <th scope="col" className="numeric-cell">
+                {text("Số sản phẩm", "Products")}
+              </th>
+              <th scope="col">{text("Trạng thái", "Status")}</th>
+              <th scope="col">{text("Thao tác", "Actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -536,17 +547,25 @@ export function Categories({ api, source, session }) {
                   style={{ opacity: c.is_active === false ? 0.55 : 1 }}
                 >
                   <td>
-                    <strong>{c.name}</strong>
-                    <small>{c.description}</small>
+                    <div className="table-cell-stack">
+                      <strong>{c.name}</strong>
+                      {c.description && (
+                        <small className="muted">{c.description}</small>
+                      )}
+                    </div>
                   </td>
-                  <td>{items.filter((p) => p.category_id === c.id).length}</td>
+                  <td className="numeric-cell">
+                    {displayNumber(
+                      items.filter((p) => p.category_id === c.id).length,
+                    )}
+                  </td>
                   <td>
                     <StatusBadge
                       value={c.is_active === false ? "Inactive" : "Active"}
                     />
                   </td>
                   <td>
-                    <div className="actions">
+                    <div className="actions table-actions">
                       {grant(session, "inventory.update") && (
                         <>
                           <button
@@ -580,7 +599,7 @@ export function Categories({ api, source, session }) {
                       )}
                       {grant(session, "inventory.delete") && (
                         <button
-                          className="secondary"
+                          className="secondary delete-action"
                           disabled={items.some((p) => p.category_id === c.id)}
                           title={text(
                             "Chỉ xóa danh mục chưa có sản phẩm",
@@ -631,7 +650,7 @@ export function Categories({ api, source, session }) {
               setNotice(text("Đã cập nhật danh mục.", "Category updated."));
               setAction(null);
             } catch (e) {
-              setError(failure(e, text));
+              setError(e);
               setAction(null);
             } finally {
               setBusy(false);
@@ -649,6 +668,7 @@ export function ProductActions({
   products,
   onSave,
   single = false,
+  expanded = false,
 }) {
   const text = useText(),
     [selected, setSelected] = useState([]),
@@ -679,13 +699,14 @@ export function ProductActions({
         .map((p) => p.name)
         .join(", "),
     });
+  const Container = expanded ? "div" : "details";
   return (
-    <details className="catalog-bulk">
-      <summary>
+    <Container className="catalog-bulk">
+      {!expanded && <summary>
         {single
           ? text("Thao tác khác", "More actions")
           : text("Chọn nhiều sản phẩm", "Select multiple products")}
-      </summary>
+      </summary>}
       <div className="catalog-selection">
         {unique.map((p) => (
           <label key={p.id}>
@@ -739,16 +760,16 @@ export function ProductActions({
             </>
           )}
           {grant(session, "inventory.delete") && (
-            <button className="secondary" onClick={() => propose("delete")}>
+            <button className="secondary delete-action" onClick={() => propose("delete")}>
               {text("Xóa dữ liệu chưa sử dụng", "Delete unused data")}
             </button>
           )}
         </div>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {notice && <p role="status">{localeText(notice)}</p>}
       {error && (
         <p role="alert" className="error">
-          {error}
+          {failure(error, text)}
         </p>
       )}
       {action && (
@@ -781,12 +802,12 @@ export function ProductActions({
               setSelected([]);
               setNotice(text("Đã cập nhật sản phẩm.", "Products updated."));
             } catch (e) {
-              setError(`${done}/${selected.length}: ${failure(e, text)}`);
+              setError({ partial: true, completed: done, total: selected.length, cause: e });
             } finally {
               try {
                 await onSave();
               } catch (e) {
-                setError(failure(e, text));
+                setError(e);
               }
               setAction(null);
               setBusy(false);
@@ -794,7 +815,7 @@ export function ProductActions({
           }}
         />
       )}
-    </details>
+    </Container>
   );
 }
 export function WarehouseOverview({ api, source, navigate }) {
@@ -810,13 +831,13 @@ export function WarehouseOverview({ api, source, navigate }) {
         if (live) setData(v);
       })
       .catch((e) => {
-        if (live) setError(errorText(e));
+        if (live) setError(e);
       });
     return () => {
       live = false;
     };
   }, [source]);
-  if (error) return <ErrorState>{error}</ErrorState>;
+  if (error) return <ErrorState>{failure(error, text)}</ErrorState>;
   if (!data) return <LoadingState />;
   return (
     <section>

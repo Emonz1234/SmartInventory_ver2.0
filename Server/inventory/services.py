@@ -1,7 +1,7 @@
 from datetime import timedelta
 from uuid import uuid4, uuid5, NAMESPACE_URL
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.utils import timezone
 from ipc_core.protocol import envelope, checksum, valid_id
 from .models import Device, Cabinet, Rack, Shelf, Bin, Item, Stock, Operation, Ledger, Outbox
@@ -55,6 +55,20 @@ def records_for(device):
         add("bin", b.pk, dict(id=b.pk, shelf_id=b.shelf_id, bin_code=b.code, capacity=b.capacity), device.device_type)
     for s in Stock.objects.filter(bin__shelf__rack__cabinet__in=cabinets):
         add("stock", s.pk, dict(id=s.pk, item_id=s.item_id, bin_id=s.bin_id, quantity=s.quantity), device.device_type)
+    # Read-only history for the IPC Transactions page; bounded so snapshots stay small.
+    from .models import InventoryTransaction
+    kinds = {'INBOUND': 'PUT', 'OUTBOUND': 'PICK', 'RETURN': 'PUT', 'BORROW': 'PICK'}
+    history = (InventoryTransaction.objects.filter(Q(to_location__shelf__rack__cabinet__in=cabinets)
+                                                   | Q(from_location__shelf__rack__cabinet__in=cabinets))
+               .select_related('actor', 'to_location__shelf__rack__cabinet', 'from_location__shelf__rack__cabinet')
+               .order_by('-created_at', '-pk')[:TRANSACTION_HISTORY_LIMIT])
+    for t in history:
+        location = t.to_location or t.from_location
+        rack = location.shelf.rack
+        add("transaction", t.pk, dict(id=t.pk, item_id=t.item_id, transaction_type=kinds.get(t.kind, t.kind),
+            quantity=t.quantity, bin_id=location.pk, cabinet_index=rack.cabinet.cabinet_index, rack_index=rack.rack_index,
+            reference_no=str(t.operation_id) if t.operation_id else t.request_key, user=t.actor.username,
+            created_at=t.created_at.isoformat()), device.device_type)
     return sorted(records, key=lambda r: r["key"])
 
 
@@ -115,33 +129,206 @@ def online(device):
     return device.enabled and device.last_seen and device.last_seen > timezone.now() - timedelta(seconds=45)
 
 
+def simulation_ready(device, address):
+    """IPCSIM only accepts commands for a cabinet group whose Simulation answers
+    on its Serial link; each group of six racks is one Simulation controller."""
+    groups = device.simulation_groups
+    return groups is None or (int(address)-1)//6+1 in groups
+
+
+UNRESOLVED = ["confirmed", "failed", "cancelled"]
+RACK_FAULTS = ("is_obstructed", "is_skewed", "is_overload_motor")
+
+
+def settle_cabinet(cabinet):
+    """Clear a latched command rejection (OPRSTT state -2) once the cabinet is verified at HOME.
+
+    The Simulation keeps -2 until a later command completes. When every rack of
+    the cabinet reports home, at rest and fault-free and no command is unresolved,
+    the rejection no longer applies and the racks are ready again."""
+    from .models import AuditLog, RackStatus
+    from .permissions import source
+    device = cabinet.device
+    if not device or device.device_type != 'IPCSIM' or not simulation_ready(device, (cabinet.cabinet_index-1)*6+1):
+        return 0
+    if Operation.objects.filter(device=device).exclude(state__in=UNRESOLVED).exists():
+        return 0
+    rows = list(RackStatus.objects.select_for_update().filter(rack__cabinet=cabinet))
+    if not rows or len(rows) != cabinet.rack_set.count():
+        return 0
+    home = lambda v: (v.get("displacement") == 0 and v.get("is_endpoint") == 1 and not v.get("movement_speed")
+                      and not any(v.get(k) for k in RACK_FAULTS))
+    if not all(home(row.values) for row in rows):
+        return 0
+    settled = [row for row in rows if row.values.get("state") == -2]
+    for row in settled:
+        row.values = {**row.values, "state": -1}
+        row.save(update_fields=["values"])
+    if settled:
+        AuditLog.objects.create(actor=None, action="cabinet.settled", resource="cabinet", object_id=str(cabinet.pk),
+                                source_type=source(cabinet.domain), after={"racks": [row.rack_id for row in settled]})
+    return len(settled)
+
+
+def settle_device(device):
+    for cabinet in device.cabinet_set.all():
+        settle_cabinet(cabinet)
+
+
+def simulation_fault(device, address):
+    """Fault context the IPCSIM reported for the cabinet group holding this rack."""
+    group = (int(address)-1)//6+1
+    return next((f for f in (device.simulation_faults or []) if f.get('cabinet_index') == group), None)
+
+
+RECOVERY_ACTIONS = {'RESUME', 'ABORT', 'HOME', 'REQUEST_STATE'}
+
+
+@transaction.atomic
+def request_recovery(user, rack, data):
+    """Queue a Simulation recovery for the rack's cabinet group; the edge re-validates it."""
+    from .models import AuditLog
+    from .permissions import require, source
+    device = rack.cabinet.device
+    require(user, 'cabinet.control', source(rack.cabinet.domain))
+    action = data.get('action')
+    if action not in RECOVERY_ACTIONS:
+        raise ValueError('Unsupported recovery action')
+    if not device or device.device_type != 'IPCSIM':
+        raise ValueError('Recovery is only available for Simulation cabinets')
+    if not online(device):
+        raise ValueError('Device must be online to recover')
+    group = (rack.address-1)//6+1
+    payload = dict(cabinet_index=group, action=action,
+                   expires_at=(timezone.now()+timedelta(seconds=30)).isoformat())
+    if action != 'REQUEST_STATE':
+        fault = simulation_fault(device, rack.address) or {}
+        if action not in (fault.get('allowed_actions') or []):
+            raise ValueError('Recovery action is not allowed in the current Simulation state')
+        if data.get('fault_id') != fault.get('fault_id'):
+            raise ValueError('Fault context changed; refresh before recovery')
+        if action in {'RESUME', 'HOME'} and data.get('confirmed') is not True:
+            raise ValueError('Confirm inspected sensors and reference before recovery')
+        payload.update(fault_id=fault['fault_id'], confirmed=data.get('confirmed') is True)
+    message = queue(device, 'command', 'command.recovery', payload)
+    AuditLog.objects.create(actor=user, action='cabinet.recovery', resource='rack', object_id=str(rack.pk),
+                            source_type=source(device.device_type), after={**payload, 'request_id': message['message_id']})
+    return message['message_id']
+
+
+def fail_operation(op, note, execution_state=None):
+    """Resolve an unexecuted command as failed. Never changes inventory."""
+    from .models import AuditLog
+    from .permissions import source
+    before = op.state
+    if execution_state:
+        op.execution_state = execution_state
+    op.state, op.confirmation_note = 'failed', note
+    op.execution_updated_at = timezone.now()
+    op.save(update_fields=['state', 'execution_state', 'execution_updated_at', 'confirmation_note'])
+    AuditLog.objects.create(actor=None, action='operation.auto_fail', resource='operation', object_id=str(op.pk),
+                            source_type=source(op.device.device_type), before={'state': before},
+                            after={'state': 'failed', 'execution_state': op.execution_state, 'note': note})
+    queue(op.device, 'command', 'command.finalize', {'state': 'failed', 'command': command_payload(op)}, command_id=str(op.pk))
+    settle_device(op.device)
+
+
+RACK_COMMANDS = {'OPEN', 'CLOSE', 'VENTILATE', 'LIGHT'}
+AUTO_CONFIRM_NOTE = 'Tự động ghi nhận hoàn tất: thiết bị báo lệnh đã chạy xong.'
+
+
+def complete_command(op):
+    """Resolve a rack command once the device reports it completed.
+
+    OPEN/CLOSE/VENTILATE/LIGHT carry no inventory outcome, so waiting for an
+    operator would only block the next command (e.g. the CLOSE sent after a
+    confirmed receive/issue). Goods operations still wait for confirmation."""
+    if op.kind not in RACK_COMMANDS or op.state != 'sent' or op.execution_state != 'completed':
+        return False
+    from .models import AuditLog
+    from .permissions import source
+    op.state, op.confirmation_note = 'confirmed', AUTO_CONFIRM_NOTE
+    op.save(update_fields=['state', 'confirmation_note'])
+    AuditLog.objects.create(actor=None, action='operation.auto_confirm', resource='operation', object_id=str(op.pk),
+                            source_type=source(op.device.device_type), before={'state': 'sent'},
+                            after={'state': 'confirmed', 'note': AUTO_CONFIRM_NOTE})
+    queue(op.device, 'command', 'command.finalize', {'state': 'confirmed', 'command': command_payload(op)}, command_id=str(op.pk))
+    settle_device(op.device)
+    return True
+
+
+TRANSACTION_HISTORY_LIMIT = 200
+# Simulation goods movements wait, without a deadline, for the IPC operator to confirm.
+APPROVAL_KINDS = {'PUT', 'PICK', 'ADJUST'}
+AUTO_FAIL_NOTE = 'Tự động ghi nhận không thành công: quá thời gian chờ phản hồi từ IPC.'
+
+
 def expire_operations():
-    """Missing result is uncertain, never proof that hardware did not execute."""
+    """Timed-out commands are resolved as failed so the IPC accepts new commands.
+
+    Failure never changes inventory. A rack that reported completion or a fault
+    keeps waiting for the operator: goods may have moved or recovery is needed.
+    execution_state keeps the evidence: not_sent means the execute message was
+    never handed to MQTT (the worker counts an attempt before every publish)."""
     cutoff = timezone.now() - timedelta(seconds=30)
     with transaction.atomic():
         for device in Device.objects.select_for_update().order_by('pk'):
-            ids = list(Operation.objects.filter(device=device, state__in=['queued', 'sent'],
-                       expires_at__lt=cutoff).exclude(execution_state='completed').values_list('pk', flat=True))
-            if ids:
-                Operation.objects.filter(pk__in=ids).update(state='uncertain', execution_state='timeout',
-                                                           execution_updated_at=timezone.now())
-                Outbox.objects.filter(device=device, body__message_type='command.execute',
-                                      body__command_id__in=[str(pk) for pk in ids]).update(acknowledged=True)
+            if any([complete_command(op) for op in Operation.objects.select_for_update().filter(
+                    device=device, state='sent', execution_state='completed', kind__in=RACK_COMMANDS)]):
+                refresh(device)
+            ops = list(Operation.objects.select_for_update().select_related('rack').filter(
+                device=device, state__in=['queued', 'sent', 'uncertain', 'expired'], expires_at__lt=cutoff,
+            ).exclude(execution_state__in=['completed', 'fault', 'awaiting_operator']))
+            if not ops:
+                continue
+            ids = [str(op.pk) for op in ops]
+            attempted = {str(pk) for pk in Outbox.objects.filter(device=device, body__message_type='command.execute',
+                         body__command_id__in=ids, attempts__gt=0).values_list('body__command_id', flat=True)}
+            Outbox.objects.filter(device=device, body__message_type='command.execute',
+                                  body__command_id__in=ids).update(acknowledged=True)
+            for op in ops:
+                if op.state == 'queued' and str(op.pk) not in attempted:
+                    fail_operation(op, AUTO_FAIL_NOTE, 'not_sent')
+                elif op.execution_state in {'awaiting_device', 'sent_to_serial', 'moving'}:
+                    fail_operation(op, AUTO_FAIL_NOTE, 'timeout')
+                else:
+                    fail_operation(op, AUTO_FAIL_NOTE)
+            refresh(device)
 
 
 def command_payload(operation):
     action = operation.kind if operation.kind in {"OPEN", "CLOSE", "VENTILATE", "LIGHT"} else "OPEN"
-    return {"operation_id": str(operation.pk), "rack_id": operation.rack_id,
-            "address": operation.rack.address, "action": action, "expires_at": operation.expires_at.isoformat()}
+    payload = {"operation_id": str(operation.pk), "rack_id": operation.rack_id,
+               "address": operation.rack.address, "action": action, "expires_at": operation.expires_at.isoformat()}
+    if operation.kind in APPROVAL_KINDS and operation.item_id:
+        # Shown to the IPC operator, who confirms before anything reaches the Simulation.
+        rack, item = operation.rack, operation.item
+        payload.update(kind=operation.kind, details=dict(
+            item_id=item.pk, item_code=item.code, item_name=item.name, unit=item.unit, quantity=operation.quantity,
+            cabinet_index=rack.cabinet.cabinet_index, cabinet_name=rack.cabinet.name, rack_index=rack.rack_index,
+            bin_code=operation.bin.code if operation.bin_id else None,
+            requested_by=operation.requested_by.username if operation.requested_by_id else None))
+    return payload
 
 
 @transaction.atomic
-def create_operation(user, data):
+def create_operation(user, data, permission=None):
     if not valid_id(data.get("request_key")):
         raise ValueError("request_key must be a unique identifier up to 64 characters")
     device = Device.objects.select_for_update().get(pk=data["device_id"])
     from .permissions import require, source
-    require(user, "cabinet.control" if data["kind"] in {"OPEN", "CLOSE", "VENTILATE", "LIGHT"} else "inventory.move", source(device.device_type))
+    # Only close_after_operation overrides the permission, for its own CLOSE.
+    require(user, permission or ("cabinet.control" if data["kind"] in {"OPEN", "CLOSE", "VENTILATE", "LIGHT"} else "inventory.move"), source(device.device_type))
+    # IPC commands are derived exclusively from validated business fields.
+    # Reject nested/raw commands instead of accepting client-supplied routing.
+    if set(data) - {'device_id', 'rack_id', 'kind', 'quantity', 'item_id', 'bin_id', 'request_key'}:
+        raise ValueError('Unsupported operation fields')
+    if data['kind'] in {'OPEN', 'CLOSE', 'VENTILATE', 'LIGHT'} and (
+        data.get('item_id') is not None or data.get('bin_id') is not None or data.get('quantity', 0) != 0
+    ):
+        raise ValueError('Manual commands cannot carry inventory fields')
+    if device.device_type == 'IPC' and data['kind'] in {'VENTILATE', 'LIGHT'}:
+        raise ValueError(f"ESP32 does not support {data['kind']}; use a supported Simulation command")
     old = Operation.objects.filter(request_key=data["request_key"]).first()
     if old:
         if old.device_id != device.pk or old.kind != data["kind"] or old.rack_id != int(data["rack_id"]) or old.quantity != int(data.get("quantity", 0)) or old.item_id != data.get("item_id") or old.bin_id != data.get("bin_id"):
@@ -157,6 +344,8 @@ def create_operation(user, data):
     rack = Rack.objects.get(pk=data["rack_id"], cabinet__device=device, cabinet__domain=device.device_type)
     if rack.cabinet.configuration_status == "pending_simulator":
         raise ValueError("Simulator does not support this cabinet group yet")
+    if not simulation_ready(device, rack.address):
+        raise ValueError("Simulation for this cabinet group is not connected to the IPC")
     kind = data["kind"]
     if kind not in {"PUT", "PICK", "ADJUST", "OPEN", "CLOSE", "VENTILATE", "LIGHT"}:
         raise ValueError("Unsupported operation")
@@ -230,6 +419,34 @@ def confirm_operation(user, operation_id, note, success=True):
     from .models import AuditLog
     AuditLog.objects.create(actor=user, action="operation.confirm", resource="operation", object_id=str(op.pk), source_type=source(op.device.device_type), after={"state":op.state, "note":note})
     queue(op.device, "command", "command.finalize", {"state": op.state, "command": command_payload(op)}, command_id=str(op.pk))
+    settle_device(op.device)
     for device in devices:
         refresh(device)
     return op
+
+
+@transaction.atomic
+def close_after_operation(user, operation_id):
+    """CLOSE the rack of a stock operation the same user just confirmed.
+
+    Storekeepers hold inventory.move but not cabinet.control, so this is their
+    only way to close a rack: it is bound to their own confirmed PUT/PICK and
+    rejected once any other command has reached the device since.
+    """
+    op = Operation.objects.select_related("device").get(pk=operation_id)
+    from .permissions import require, source
+    require(user, "inventory.move", source(op.device.device_type))
+    if op.kind not in {"PUT", "PICK"} or op.state != "confirmed" or op.confirmed_by_id != user.pk:
+        raise ValueError("Close the cabinet only after confirming your own receive/issue operation")
+    data = dict(device_id=op.device_id, rack_id=op.rack_id, kind="CLOSE", request_key=f"close-{op.pk}")
+    existing = Operation.objects.filter(request_key=data["request_key"]).first()
+    if existing:
+        return existing
+    if Operation.objects.filter(device_id=op.device_id, created_at__gt=op.created_at).exists():
+        raise ValueError("Another command was sent after this operation; close the cabinet from the devices page")
+    close = create_operation(user, data, permission="inventory.move")
+    from .models import AuditLog
+    AuditLog.objects.create(actor=user, action="cabinet.command", resource="rack", object_id=str(op.rack_id),
+                            source_type=source(op.device.device_type),
+                            after={"operation_id": str(close.pk), "command": "CLOSE", "after_operation": str(op.pk)})
+    return close

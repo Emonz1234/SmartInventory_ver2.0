@@ -1,6 +1,7 @@
 from datetime import timedelta
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
+from ipc_core.operator_projection import Scope
 from fastapi import Depends
 from sqlalchemy.orm import Session
 from ipc_core.app.database.database import get_db
@@ -29,8 +30,8 @@ def format_environment_snapshot(d: EnvironmentSnapshot):
 
 @router.get("/environment")
 @router.get("/telemetry/environment")
-def get_environment_data(limit: int = 100, db: Session = Depends(get_db)):
-    data = db.query(EnvironmentSnapshot).order_by(
+def get_environment_data(request: Request, limit: int = 100, db: Session = Depends(get_db)):
+    data = db.query(EnvironmentSnapshot).filter(EnvironmentSnapshot.rack_id.in_(Scope(request.app.state.runtime).racks)).order_by(
         EnvironmentSnapshot.id.desc()
     ).limit(limit).all()
     return {
@@ -40,17 +41,17 @@ def get_environment_data(limit: int = 100, db: Session = Depends(get_db)):
 
 
 @router.get("/environment/latest")
-def get_environment_latest(db: Session = Depends(get_db)):
-    data = db.query(EnvironmentSnapshot).order_by(EnvironmentSnapshot.id.desc()).first()
+def get_environment_latest(request: Request, db: Session = Depends(get_db)):
+    data = db.query(EnvironmentSnapshot).filter(EnvironmentSnapshot.rack_id.in_(Scope(request.app.state.runtime).racks)).order_by(EnvironmentSnapshot.id.desc()).first()
     if data is None:
         return {}
     return format_environment_snapshot(data)
 
 
 @router.get("/environment/history")
-def get_environment_history(hours: int = 24, db: Session = Depends(get_db)):
+def get_environment_history(request: Request, hours: int = 24, db: Session = Depends(get_db)):
     since = get_current_time() - timedelta(hours=hours)
-    data = db.query(EnvironmentSnapshot).filter(EnvironmentSnapshot.created_at >= since).order_by(EnvironmentSnapshot.id.desc()).all()
+    data = db.query(EnvironmentSnapshot).filter(EnvironmentSnapshot.rack_id.in_(Scope(request.app.state.runtime).racks)).filter(EnvironmentSnapshot.created_at >= since).order_by(EnvironmentSnapshot.id.desc()).all()
     return {
         "count": len(data),
         "data": [format_environment_snapshot(d) for d in data]
@@ -59,8 +60,8 @@ def get_environment_history(hours: int = 24, db: Session = Depends(get_db)):
 
 @router.get("/operation")
 @router.get("/telemetry/operation")
-def get_operation_data(limit: int = 100, db: Session = Depends(get_db)):
-    data = db.query(OperationSnapshot).order_by(
+def get_operation_data(request: Request, limit: int = 100, db: Session = Depends(get_db)):
+    data = db.query(OperationSnapshot).filter(OperationSnapshot.rack_id.in_(Scope(request.app.state.runtime).racks)).order_by(
         OperationSnapshot.id.desc()
     ).limit(limit).all()
     return {
@@ -83,8 +84,8 @@ def get_operation_data(limit: int = 100, db: Session = Depends(get_db)):
 
 @router.get("/breakdown")
 @router.get("/telemetry/breakdown")
-def get_breakdown_data(limit: int = 100, db: Session = Depends(get_db)):
-    data = db.query(BreakdownSnapshot).order_by(
+def get_breakdown_data(request: Request, limit: int = 100, db: Session = Depends(get_db)):
+    data = db.query(BreakdownSnapshot).filter(BreakdownSnapshot.rack_id.in_(Scope(request.app.state.runtime).racks)).order_by(
         BreakdownSnapshot.id.desc()
     ).limit(limit).all()
     return {
@@ -118,8 +119,8 @@ def format_breakdown_snapshot(d: BreakdownSnapshot):
 
 @router.get("/breakdown/{rack_id}/latest")
 @router.get("/telemetry/breakdown/{rack_id}/latest")
-def get_breakdown_status(rack_id: int, db: Session = Depends(get_db)):
-    data = db.query(BreakdownSnapshot).filter(BreakdownSnapshot.rack_id == rack_id).order_by(
+def get_breakdown_status(request: Request, rack_id: int, db: Session = Depends(get_db)):
+    data = db.query(BreakdownSnapshot).filter(BreakdownSnapshot.rack_id.in_(Scope(request.app.state.runtime).racks)).filter(BreakdownSnapshot.rack_id == rack_id).order_by(
         BreakdownSnapshot.id.desc()
     ).first()
     if data is None:
