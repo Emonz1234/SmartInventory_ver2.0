@@ -41,6 +41,7 @@ class Runtime:
         self.connected = False
         self.hardware_fault = False
         self.hardware_fault_details = {}
+        self._infrared_active = set()
         self.remote_revision = None
         self._reported_server_online = None
         self._reported_synced = None
@@ -266,6 +267,8 @@ class Runtime:
                 raise ValueError('A local physical transaction owns the hardware')
         # Preserve the existing physical breakdown interlock for open/close.
         if body["action"] in {"OPEN", "CLOSE", "VENTILATE"}:
+            if self.settings.DEVICE_TYPE == 'IPC' and self.serial.rack_states.get(body['address'], {}).get('infrared_detected'):
+                raise ValueError('Person detected by infrared safety sensor; rack motion is stopped')
             with self.store.transaction() as db:
                 exists = db.execute("SELECT 1 FROM sqlite_master WHERE name='breakdown_snapshots'").fetchone()
                 row = db.execute("SELECT * FROM breakdown_snapshots WHERE rack_id=? ORDER BY id DESC LIMIT 1", (body["rack_id"],)).fetchone() if exists else None
@@ -383,6 +386,28 @@ class Runtime:
     def record_serial(self, message):
         if self.settings.DEVICE_TYPE == 'IPC':
             address = message.payload.get('rack_id')
+            if message.payload.get('infrared_detected') is not None and address:
+                detected = bool(message.payload['infrared_detected'])
+                message.payload['is_obstructed'] = int(detected)
+                # Persist the explicit sensor edge into the same occurrence
+                # service consumed by the Faults page.
+                group = (int(address) - 1) // 6 + 1
+                self.faults.observe({
+                    'cabinet_index': group, 'system_state': 'ERROR' if detected else 'IDLE',
+                    'online': True, 'fault_context': {'rack_id': int(address),
+                    'error_code': 'PERSON_DETECTED'} if detected else {},
+                    'sensors': {'faults': {}},
+                    'racks': {}, 'active_command_id': None,
+                })
+                if detected and int(address) not in self._infrared_active:
+                    self._infrared_active.add(int(address))
+                    try:
+                        self.serial.send_domain({'address': int(address), 'action': 'STOP'})
+                    except Exception as exc:
+                        log.error('emergency stop failed rack=%s error=%s', address, exc)
+                elif not detected:
+                    self._infrared_active.discard(int(address))
+                self.serial.rack_states.setdefault(address, {})['infrared_detected'] = detected
             cached = self.serial.rack_states.get(address)
             if cached:
                 with self.store.transaction() as db:

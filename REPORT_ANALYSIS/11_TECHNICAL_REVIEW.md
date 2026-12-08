@@ -1,0 +1,22 @@
+# Phản biện kỹ thuật
+
+| Mức bằng chứng | Phát hiện và tác động | Hướng xử lý hoặc xác minh |
+|---|---|---|
+| Đã xác định | Firmware 3 giá di động (rack 1 có servo) lệch mục tiêu 6 giá với rack 1 cố định trong tài liệu thiết kế. Adapter cho địa chỉ đến 65535, Master chỉ 1–3. [Parser](../ESP32/master_serial_01/src/main.cpp#L472), [adapter](../ipc_core/adapters.py#L29) | Cấu hình capability theo thiết bị; chặn địa chỉ chưa triển khai ở Server/edge; xác nhận hardware spec trước khi mở rộng. |
+| Đã xác định | Hai tệp frontend IPCSIM và một script browser chưa merge. | Giải quyết xung đột theo quy trình riêng, dựng UI và kiểm lại các nhánh thao tác. |
+| Đã xác định | Master relay endpoint của target trước khi kết thúc sequence CLOSE 1/2; IPC ghép action/address thay cho ID trên dây. [Sequence](../ESP32/master_serial_01/src/main.cpp#L207), [Serial observe](../ipc_core/app/serial/serial_manager.py#L142) | Định nghĩa result terminal cấp sequence và truyền ID xuyên suốt. Kiểm trường hợp bước cuối lỗi sau endpoint của target. |
+| Đã xác định | CRLF trên TCP có thể bị đánh dấu overflow bởi nhánh `else`; producer hiện dùng LF. [TCP Master](../ESP32/master_serial_01/src/master_network.h#L198), [TCP Slave](../ESP32/common/slave_firmware.h#L282) | Kiểm thử LF/CRLF, fragmentation, coalescing, overflow và reconnect giữa frame. |
+| Nguy cơ | Slave RX được tích lũy qua vòng lặp và không thấy xóa tại nhánh reconnect; ID Master là RAM, dedupe chỉ reply cuối. | Reset buffer theo session; thiết kế correlation/replay theo phiên có tài liệu. |
+| Đã xác định | STOP do liên động Master đẩy remote theo `sequence.active`; rack 3 direct có thể đang chạy ngoài sequence, gặp IR/MQ-2 giữa chừng thì Master stop local nhưng không phát STOP cho direct path trong `latchError`. [Hazard](../ESP32/master_serial_01/src/main.cpp#L384), [direct](../ESP32/master_serial_01/src/main.cpp#L573) | Liên động nhất quán với mọi đường phát lệnh, theo dõi chuyển động remote và thiết kế dừng fail-safe. |
+| Nguy cơ | Timeout command IPC mặc định 8 s có thể nhỏ hơn một bước Master 9 s hoặc tổng nhiều giá; STOP IPC có thể hủy chuỗi đang thực thi đúng. [Poll](../ipc_core/app/serial/serial_manager.py#L176), [Sequence](../ESP32/master_serial_01/src/main.cpp#L339) | Đặt deadline phân cấp theo action/sequence, đo thời gian và xác minh các override. |
+| Nguy cơ | Network/dht read/write làm kéo dài loop, Master drain dữ liệu TCP không giới hạn số byte/lượt, Slave connect 500 ms. | Đo worst-case latency, kiểm logic liên động với lưu lượng và lỗi I/O. |
+| Nguy cơ | Direct stock có chặn reserved; `confirm_operation` và replay không áp đúng cùng guard cho mọi đường. [stock](../Server/inventory/stock.py#L95), [confirm](../Server/inventory/services.py#L383), [replay](../Server/inventory/offline.py#L34) | Quyết định invariant nghiệp vụ và dùng chung validator trong các transaction ghi kho. |
+| Nguy cơ | Một đường ghi có thể xác nhận Operation `uncertain` bằng note; đây là quyết định nghiệp vụ có thể hợp lệ nhưng cần bằng chứng người vận hành. | Ràng buộc quy trình reconciliation và phân loại kết quả theo nguồn evidence. |
+| Nguy cơ | UID guard ngăn phát lại mù nhưng crash sau khi thiết bị đã nhận và trước khi lưu sent vẫn tạo trạng thái không rõ; broker QoS 1 lặp. | Giữ intent, thống nhất evidence cho reconciliation; đo crash injection trước/sau Serial. |
+| Nguy cơ | Grant ký không TTL, auth hash nằm trong projection edge, decrypt/signature không bảo vệ vật lý SQLite; thu hồi có độ trễ khi tách mạng. [Grant](../Server/inventory/offline.py#L15) | Bảo vệ dữ liệu thiết bị, thiết kế vòng đời grant/rotation và chính sách khi hết quyền trong lúc chạy. |
+| Nguy cơ | Journal lỗi đầu chặn revision và bản ghi tiếp theo. [SyncService](../ipc_core/sync_service.py#L45) | Kịch bản vận hành hỗ trợ giải quyết conflict có audit và chính sách giữ thứ tự. |
+| Cần xác minh | Locking toàn Device ở writer có thể nghẽn khi số IPC tăng; SQLite test khác semantics PostgreSQL. | Chạy stress/DB integration ở backend triển khai. |
+| Cần xác minh | DHT lỗi gửi 0/0 với quality flag; xác minh từng màn hình và rule tách khỏi nhiệt độ/độ ẩm thực. | Tiêm lỗi DHT, kiểm telemetry UI và lịch sử. |
+| Cần xác minh | Thiếu phép đo dừng cơ khí, vùng IR và chất lượng cảm biến; UART không có dead-man ở Master. | Đánh giá trên rig kiểm soát với đo độc lập và kiểm reset/mất liên kết. |
+
+Không có sửa mã nguồn hoặc thay đổi hệ thống trong khảo sát.

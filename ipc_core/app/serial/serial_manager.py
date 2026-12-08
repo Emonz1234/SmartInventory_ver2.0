@@ -144,6 +144,8 @@ class SerialManager:
             self.last_rx = time.monotonic()
             payload = message.payload
             address = payload.get('rack_id')
+            if address and 'infrared_detected' in payload:
+                self.rack_states.setdefault(address, {})['infrared_detected'] = bool(payload['infrared_detected'])
             if address and ('hardware_state' in payload or 'hardware_error' in payload):
                 self.rack_states[address] = {**self.rack_states.get(address, {}), **payload}
                 cached = self.rack_states[address]

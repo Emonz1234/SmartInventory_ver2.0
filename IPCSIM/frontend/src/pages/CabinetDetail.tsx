@@ -310,7 +310,7 @@ export const CabinetDetail = ({ session, permissions, onSessionExpired, cabinetI
     {!query.isLoading && !query.data?.length && <Alert severity="warning">{uiText("No racks are configured for this cabinet.")}</Alert>}
     {!cabinetStatus.isLoading && !cabinetActive && <Alert severity="warning">{uiText('Cabinet inactive. Controls are unavailable.')}</Alert>}
     <Box component="fieldset" disabled={!cabinetActive} sx={{ border: 0, p: 0, m: 0, minWidth: 0, opacity: cabinetActive ? 1 : 0.45 }}>
-    <RackOperationPanel utilities={utilitiesDisabled => <Button
+    <RackOperationPanel utilities={health.data?.device_type === 'IPC' ? undefined : utilitiesDisabled => <Button
           variant="contained"
           color="info"
           size="small"

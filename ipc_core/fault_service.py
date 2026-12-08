@@ -8,9 +8,10 @@ DESCRIPTIONS = {
     'OBSTRUCTED': 'Obstacle detected', 'SKEWED': 'Rack alignment fault',
     'MOTOR_OVERLOAD': 'Motor overload', 'SENSOR_TIMEOUT': 'Position sensor timeout',
     'REFERENCE_LOST': 'Mechanical reference lost', 'STATE_MISMATCH': 'Mechanical state requires inspection',
+    'PERSON_DETECTED': 'Person detected by infrared safety sensor',
 }
 EXCLUDED_CODES = {'COMMUNICATION_LOST', 'OPERATOR_STOP'}
-SAFETY_CODES = set(PHYSICAL_CODES.values()) | {'REFERENCE_LOST', 'STATE_MISMATCH'}
+SAFETY_CODES = set(PHYSICAL_CODES.values()) | {'REFERENCE_LOST', 'STATE_MISMATCH', 'PERSON_DETECTED'}
 
 
 class FaultService:

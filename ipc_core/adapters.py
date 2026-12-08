@@ -63,6 +63,14 @@ class HardwareAdapter:
                 raise ValueError("ESP32 gas_alert must be a boolean")
             # Use the firmware alarm decision, not truthiness of the ADC reading.
             data["smoke"] = int(data["gas_alert"])
+        # Explicit presence sensor input; never infer a person from generic ERROR.
+        for key in ("infrared_detected", "ir_detected", "person_detected"):
+            if key in data:
+                value = data[key]
+                if type(value) not in (bool, int) or value not in (0, 1):
+                    raise ValueError(f"ESP32 {key} must be a boolean")
+                data["infrared_detected"] = bool(value)
+                break
         return ProtocolParser.parse(json.dumps({"type": "telemetry", **data}))
 
     def parse_text(self, raw):
@@ -79,7 +87,10 @@ class HardwareAdapter:
             address = int(parts[1])
             if not 0 <= address <= 65535:
                 raise ValueError('Invalid error address')
-            return SerialMessage(msg_type='event', payload={'rack_id': address, 'hardware_error': parts[2], 'is_obstructed': 1})
+            payload = {'rack_id': address, 'hardware_error': parts[2]}
+            if parts[2] == 'PERSON_DETECTED':
+                payload['infrared_detected'] = True
+            return SerialMessage(msg_type='event', payload=payload)
         if parts and parts[0] in {'STATE','STATUS'} and len(parts) == (3 if parts[0] == 'STATE' else 6):
             address, state = int(parts[1]), parts[2]
             if not 1 <= address <= 65535 or state not in {'UNKNOWN','CLOSED','OPENING','OPENED','CLOSING','STOPPED','ERROR'}:
@@ -89,7 +100,7 @@ class HardwareAdapter:
                        'state': {'OPENING':1,'CLOSING':2,'OPENED':-1,'CLOSED':-1}.get(state,0),
                        'movement_speed': int(state in {'OPENING','CLOSING'}),
                        'is_endpoint': int(state in {'OPENED','CLOSED'}),
-                       'is_hard_locked': 0, 'is_obstructed': int(state == 'ERROR')}
+                       'is_hard_locked': 0}
             if state in {'OPENED','CLOSED'}:
                 # Logical endpoint marker, not a measured travel distance.
                 payload['displacement'] = 1 if state == 'OPENED' else 0

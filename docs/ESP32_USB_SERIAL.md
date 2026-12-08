@@ -77,7 +77,12 @@ Errors: OPEN_TIMEOUT, CLOSE_TIMEOUT, LIMIT_CONFLICT, SMOKE_ALARM,
 COMMUNICATION_ERROR (IPC timeout/disconnect), INVALID_COMMAND, INVALID_RACK, BUSY.
 Malformed/unaddressed commands use `ERROR 0 INVALID_COMMAND`.
 STATUS does not need an ACK. JSON telemetry keeps temperature, humidity, gas,
-and gas_alert compatible with existing IPC handlers. Endpoint displacement in
+and gas_alert compatible with existing IPC handlers. When fitted, the infrared
+presence sensor must be sent as `infrared_detected: true|false` in JSON telemetry.
+Only a true reading creates a `PERSON_DETECTED` incident, blocks rack motion and
+causes IPC to send an immediate `STOP <rack_id>`; false clears the active incident.
+Generic `STATE ... ERROR` and `ERROR <rack_id> <error_code>` frames do not mean a
+person was detected. Endpoint displacement in
 normalized domain events is a logical marker (1=open, 0=closed), not measured mm.
 
 ```

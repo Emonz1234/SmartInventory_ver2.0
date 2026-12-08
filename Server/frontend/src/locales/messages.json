@@ -5159,6 +5159,10 @@
     "Phát hiện vật cản",
     "Obstacle detected"
   ],
+  "Person detected by infrared safety sensor": [
+    "Cảm biến hồng ngoại phát hiện có người",
+    "Person detected by infrared safety sensor"
+  ],
   "Rack alignment fault": [
     "Lỗi độ thẳng của rack",
     "Rack alignment fault"

@@ -20,6 +20,7 @@ export function deviceFaultSummary(health: any, language: string) {
       STOPPED: vi ? 'Thao tác đã dừng' : 'Operation stopped',
       COMMUNICATION_LOST: vi ? 'Mất kết nối Simulation' : 'Simulation connection lost',
       OBSTRUCTED: vi ? 'Phát hiện vật cản' : 'Obstruction detected',
+      PERSON_DETECTED: vi ? 'Cảm biến hồng ngoại phát hiện có người' : 'Person detected by infrared sensor',
       SKEWED: vi ? 'Giá bị lệch' : 'Rack skew detected',
       MOTOR_OVERLOAD: vi ? 'Động cơ quá tải' : 'Motor overload',
     }

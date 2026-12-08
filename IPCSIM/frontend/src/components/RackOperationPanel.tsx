@@ -24,7 +24,7 @@ const uiText = sharedText
 
 type Rack = { rack_index?: number; id: number; rack_code: string; rack_name?: string; cabinet_index?: number }
 type Step = { rack: Rack; direction: 'LEFT' | 'RIGHT'; fromGap: number; toGap: number }
-type CommandRequest = { kind: Command['kind']; rack: Rack; targetGap: number; sourceGap: number | null; steps: Step[] }
+type CommandRequest = { kind: Command['kind']; rack: Rack; targetGap: number; sourceGap: number | null; steps: Step[]; sequenceRacks: Rack[] }
 type VentilationView = { phase: string; baselineId: number; sentRackIds: number[]; completedRackIds: number[] }
 type Command = {
   id: string
@@ -33,6 +33,7 @@ type Command = {
   targetGap: number
   sourceGap: number | null
   steps: Step[]
+  sequenceRacks: Rack[]
   phase: 'QUEUED' | 'SENDING' | 'WAITING' | 'ERROR'
   baselineId?: number
   startedAt?: number
@@ -48,8 +49,12 @@ function rackOrder(rack: Rack) {
   return Number.isFinite(address) ? address : Number(rack.id)
 }
 
-function gapForRack(order: number) {
-  return order <= 2 ? 1 : order - 1
+function hardwareAddress(rack: Rack) {
+  return Number(rack.rack_code)
+}
+
+function gapForRack(order: number, rackCount = 6) {
+  return rackCount === 3 ? Math.max(1, order - 1) : order <= 2 ? 1 : order - 1
 }
 
 function rackPositionUnits(index: number, gap: number) {
@@ -70,9 +75,9 @@ function makeSteps(racks: Rack[], fromGap: number | null, toGap: number): Step[]
   }).filter(step => !!step.rack)
 }
 
-function formatGap(gap: number | null) {
+function formatGap(gap: number | null, rackCount = 6, homeGap = rackCount) {
   if (!gap) return uiText('Chưa xác định')
-  return gap === 6 ? uiText('HOME · bên phải R6') : `R${gap} ↔ R${gap + 1}`
+  return gap === homeGap ? (getLanguage() === 'vi' ? `HOME · bên phải R${homeGap}` : `HOME · right of R${homeGap}`) : `R${gap} ↔ R${gap + 1}`
 }
 
 interface RackOperationPanelProps {
@@ -100,7 +105,7 @@ interface RackOperationPanelProps {
 export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId, racks: sourceRacks, session, permissions, onSessionExpired, ventilation = null, externalVentilated = false, onBusyChange, onSimulationRestart, onFaultVisibilityChange, onRecoveryStarted, externalError, onVentilatedChange, externalGapInvalidation = '', blocked = false }: RackOperationPanelProps) => {
   useLanguage();
   const queryClient = useQueryClient()
-  const racks = useMemo(() => [...sourceRacks].sort((a, b) => rackOrder(a) - rackOrder(b)), [sourceRacks])
+  const sortedRacks = useMemo(() => [...sourceRacks].sort((a, b) => rackOrder(a) - rackOrder(b)), [sourceRacks])
   const [currentGap, setCurrentGap] = useState<number | null>(null)
   const [activeRackId, setActiveRackId] = useState<number | null>(null)
   const [groupVentilated, setGroupVentilated] = useState(false)
@@ -130,6 +135,10 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
   })
   const device = health.data as any
   const isSimulation = device?.device_type === 'IPCSIM' || device?.simulation_online === true
+  const racks = useMemo(() => sortedRacks.slice(0, 6), [sortedRacks])
+  const rackCount = 6
+  const homeGap = isSimulation ? 6 : 3
+  const topologyValid = sortedRacks.length === rackCount
   const physicalHistory = useQuery({
     queryKey: ['physical-rack-command-history', cabinetId],
     enabled: device?.device_type === 'IPC',
@@ -137,7 +146,18 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
     refetchInterval: current ? 500 : 2000
   })
   const connected = !!device?.serial_connected
+<<<<<<< Updated upstream
   const canOperate = permissions.includes('cabinet.control')
+=======
+  const isHardwareRackUnsupported = (rack: Rack) => device?.device_type === 'IPC' &&
+    (hardwareAddress(rack) > 3 || device?.hardware_racks?.[hardwareAddress(rack)]?.hardware_error === 'INVALID_RACK')
+  const hardwareRackState = (rack: Rack) => {
+    const cached = device?.hardware_racks?.[hardwareAddress(rack)]
+    return ['OPENED', 'CLOSED'].includes(cached?.hardware_state) ? cached.hardware_state : cached?.last_confirmed_state
+  }
+  const availableHardwareRacks = racks.filter(rack => !isHardwareRackUnsupported(rack))
+  const canOperate = permissions.includes('inventory.add_operation')
+>>>>>>> Stashed changes
   const canRecover = cabinetActive && permissions.includes('cabinet.control')
   const simulationAvailable = !isSimulation || device?.simulation_online === true
   const mechanical = (device?.simulation_states || []).find((entry: any) => entry.cabinet_index === (racks[0]?.cabinet_index ?? Math.floor((Number(racks[0]?.rack_code) - 1) / 6) + 1))
@@ -199,7 +219,7 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
       setRecoveryBusy(false)
     }
   }
-  const ready = (isSimulation || device?.hardware_commands_supported === true) && cabinetActive && !!cabinetId && racks.length === 6 && connected && simulationAvailable && canOperate && !blocked && !health.isError && !telemetry.isError && !current?.error && !controlLocked
+  const ready = (isSimulation || device?.hardware_commands_supported === true) && cabinetActive && !!cabinetId && topologyValid && connected && simulationAvailable && canOperate && !blocked && !health.isError && !telemetry.isError && !current?.error && !controlLocked
 
   const addLog = (message: string, tone?: LogEntry['tone'], failure?: any) => {
     const now = new Date()
@@ -286,13 +306,13 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
 
   useEffect(() => {
     if (device?.device_type === 'IPC') {
-      const rack = racks.find(r => Number(r.rack_code) === 1)
-      const cached = device.hardware_racks?.[1]
-      const state = ['OPENED', 'CLOSED'].includes(cached?.hardware_state) ? cached.hardware_state : cached?.last_confirmed_state
-      if (state === 'OPENED' || state === 'CLOSED') {
-        const opened = state === 'OPENED'
-        gapRef.current = opened ? gapForRack(racks.findIndex(r => r.id === rack?.id) + 1) : 6
-        activeRackRef.current = opened ? rack?.id ?? null : null
+      const openRack = racks.find(rack => hardwareRackState(rack) === 'OPENED')
+      const supportedRacks = racks.filter(rack => !isHardwareRackUnsupported(rack))
+      const allClosed = supportedRacks.length > 0 && supportedRacks.every(rack => hardwareRackState(rack) === 'CLOSED')
+      if (openRack || allClosed) {
+        const opened = !!openRack
+        gapRef.current = opened ? gapForRack(racks.findIndex(r => r.id === openRack.id) + 1, rackCount) : homeGap
+        activeRackRef.current = opened ? openRack.id : null
         setCurrentGap(gapRef.current)
         setActiveRackId(activeRackRef.current)
         initialStateResolved.current = true
@@ -338,7 +358,7 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
       const openRack = racks.find(rack => Number(rack.id) === Number(openEntry.rack_id))
       if (openRack) {
         const order = racks.findIndex(rack => rack.id === openRack.id) + 1
-        const inferredGap = gapForRack(order)
+      const inferredGap = gapForRack(order, rackCount)
         if (gapRef.current !== inferredGap) {
           gapRef.current = inferredGap
           setCurrentGap(inferredGap)
@@ -352,11 +372,11 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
       initialStateResolved.current = true
       const moving = [...latest.values()].some((entry: any) => Number(entry.movement_speed) > 0 && Number(entry.is_endpoint) !== 1)
       if (!moving && gapRef.current === null && isSimulation) {
-        gapRef.current = 6
-        setCurrentGap(6)
+        gapRef.current = homeGap
+        setCurrentGap(homeGap)
       }
     }
-  }, [device, isSimulation, racks, telemetry.data, mechanical])
+  }, [device, isSimulation, racks, telemetry.data, mechanical, rackCount, homeGap])
 
   useEffect(() => {
     if (mechanical || !externalGapInvalidation || invalidatedOperation.current === externalGapInvalidation) return
@@ -520,14 +540,35 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
     queue.some(command => command.kind === 'OPEN' && command.rack.id === rackId)
   const isRackAlreadyActive = (rackId: number) => !current && !queue.length && activeRackRef.current === rackId
   const hasPendingHome = () => current?.kind === 'HOME' || queue.some(command => command.kind === 'HOME')
-  const isAlreadyHome = () => !current && !queue.length && !groupVentilated && gapRef.current === 6 && !activeRackRef.current
+  const isAlreadyHome = () => !current && !queue.length && !groupVentilated && gapRef.current === homeGap && !activeRackRef.current
+  const hardwareSequenceFor = (kind: Command['kind'], rack: Rack): Rack[] => {
+    if (isSimulation) return []
+    const order = racks.findIndex(item => item.id === rack.id) + 1
+    const sequence = kind === 'HOME'
+      ? order === 1 ? [1, 2, 3] : order === 2 ? [2, 3] : [3]
+      : order === 1 ? [3, 2, 1] : order === 2 ? [3, 2] : [3]
+    return sequence.map(index => racks[index - 1]).filter(Boolean)
+  }
+  const hardwareSequenceAvailable = (sequence: Rack[]) => isSimulation || sequence.every(rack => {
+    const cached = device?.hardware_racks?.[hardwareAddress(rack)]
+    return !!cached?.hardware_state && cached.hardware_state !== 'ERROR' && !['INVALID_RACK', 'COMMUNICATION_ERROR', 'COMMUNICATION_LOST'].includes(cached?.hardware_error)
+  })
+  const homeCommandRack = isSimulation ? racks[0] : availableHardwareRacks.find(item => item.id === activeRackRef.current) || availableHardwareRacks[0]
+  const homeSequenceReady = !!homeCommandRack && hardwareSequenceAvailable(hardwareSequenceFor('HOME', homeCommandRack))
+  const unavailableHardwareRacks = racks.filter(rack => !isHardwareRackUnsupported(rack) && !hardwareSequenceAvailable([rack]))
   const requestCommand = (kind: Command['kind'], rack?: Rack) => {
     if (!ready || !racks.length || confirmation) return
-    const selectedRack = rack || racks[0]
+    const selectedRack = rack || homeCommandRack
+    if (!selectedRack || isHardwareRackUnsupported(selectedRack)) return
     if (kind === 'HOME' ? hasPendingHome() || isAlreadyHome() : hasPendingOpen(selectedRack.id) || isRackAlreadyActive(selectedRack.id)) return
-    const targetGap = kind === 'HOME' ? 6 : gapForRack(racks.findIndex(item => item.id === selectedRack.id) + 1)
+    const targetGap = kind === 'HOME' ? homeGap : gapForRack(racks.findIndex(item => item.id === selectedRack.id) + 1, rackCount)
     const queuedDestination = queue.at(-1)?.targetGap ?? (current ? current.targetGap : gapRef.current)
-    setConfirmation({ kind, rack: selectedRack, targetGap, sourceGap: queuedDestination, steps: makeSteps(racks, queuedDestination, targetGap) })
+    const sequenceRacks = hardwareSequenceFor(kind, selectedRack)
+    if (!hardwareSequenceAvailable(sequenceRacks)) {
+      addLog('Required ESP32 racks are not connected or have not reported status', 'error')
+      return
+    }
+    setConfirmation({ kind, rack: selectedRack, targetGap, sourceGap: queuedDestination, steps: isSimulation ? makeSteps(racks, queuedDestination, targetGap) : [], sequenceRacks })
   }
 
   const confirmCommand = () => {
@@ -544,7 +585,7 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
     const command: Command = {
       ...confirmation,
       sourceGap,
-      steps: makeSteps(racks, sourceGap, confirmation.targetGap),
+      steps: isSimulation ? makeSteps(racks, sourceGap, confirmation.targetGap) : [],
       id: crypto.randomUUID(),
       phase: 'QUEUED'
     }
@@ -603,15 +644,23 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
     : measuredStepRemaining + futureStepCount * STEP_ESTIMATE_MS / 1000
   const telemetryMoving = activeMotion.sort((a: any, b: any) => Number(b.id) - Number(a.id))[0]
   const externalMovingRack = telemetryMoving && racks.find(rack => Number(rack.id) === Number(telemetryMoving.rack_id))
-  const displayMovingRack = mechanical ? racks.find(rack => mechanical.racks?.[String(rack.rack_code)]?.is_moving) : ventilationMovingRack || movingStep?.rack || observedRack || (!current && externalMovingRack)
-  const displayDirection = ventilationMovingEvent
+  const hardwareMovingRack = current && !isSimulation
+    ? current.sequenceRacks.find(rack => ['OPENING', 'CLOSING'].includes(device?.hardware_racks?.[hardwareAddress(rack)]?.hardware_state))
+    : undefined
+  const hardwareStepNumber = hardwareMovingRack && current ? current.sequenceRacks.findIndex(rack => rack.id === hardwareMovingRack.id) + 1 : 0
+  const displayMovingRack = mechanical ? racks.find(rack => mechanical.racks?.[String(rack.rack_code)]?.is_moving) : !isSimulation && current ? hardwareMovingRack : ventilationMovingRack || movingStep?.rack || observedRack || (!current && externalMovingRack)
+  const displayDirection = !isSimulation && current ? current.kind === 'HOME' ? 'CLOSE' : 'OPEN' : ventilationMovingEvent
     ? Number(ventilationMovingEvent.state) === 1 ? 'LEFT' : 'RIGHT'
     : movingStep?.direction || (Number(telemetryMoving?.state) === 1 ? 'LEFT' : Number(telemetryMoving?.state) === 2 ? 'RIGHT' : null)
-  const visualGap = mechanical ? mechanical.current_gap : ventilationMode ? null : movingStep && movingEvent ? movingStep.fromGap + (movingStep.toGap - movingStep.fromGap) * movementProgress / 100 : currentGap
-  const layoutFromGap = movingStep?.fromGap ?? currentGap ?? 6
+  const visualGap = mechanical ? mechanical.current_gap : ventilationMode ? null : movingStep && movingEvent ? movingStep.fromGap + (movingStep.toGap - movingStep.fromGap) * movementProgress / 100 : currentGap ?? (device?.device_type === 'IPC' ? homeGap : null)
+  const layoutFromGap = movingStep?.fromGap ?? currentGap ?? homeGap
   const gapLeftPercent = visualGap == null ? null : mechanical ? visualGap / 7 * 100 : visualGap * 2 / 13 * 100
+<<<<<<< Updated upstream
   // IDLE only means closed once every rack is back against rack 1 (gap at HOME).
   const stateLabel = mechanical ? mechanical.online ? mechanical.system_state === 'IDLE' && mechanical.current_gap !== 6 ? 'GAP_OPEN' : mechanical.system_state : 'Offline' : ventilationMode ? groupVentilated || ventilation?.phase === 'success' ? 'VENTILATED' : ventilation?.phase === 'uncertain' ? 'CHECK' : ventilationMovingEvent ? 'MOVING' : 'VENTILATING' : current?.phase === 'ERROR' ? 'ERROR' : current?.phase === 'SENDING' ? movingEvent ? 'MOVING' : 'SENDING' : current?.phase === 'WAITING' ? (current.kind === 'HOME' ? 'RETURNING_HOME' : movingEvent ? 'MOVING' : 'WAITING') : displayMovingRack ? 'MOVING' : activeRackId ? 'OPEN' : 'IDLE'
+=======
+  const stateLabel = mechanical ? mechanical.online ? mechanical.system_state : 'Offline' : ventilationMode ? groupVentilated || ventilation?.phase === 'success' ? 'VENTILATED' : ventilation?.phase === 'uncertain' ? 'CHECK' : ventilationMovingEvent ? 'MOVING' : 'VENTILATING' : current?.phase === 'ERROR' ? 'ERROR' : current?.phase === 'SENDING' ? movingEvent || hardwareMovingRack ? 'MOVING' : 'SENDING' : current?.phase === 'WAITING' ? (current.kind === 'HOME' ? 'RETURNING_HOME' : movingEvent || hardwareMovingRack ? 'MOVING' : 'WAITING') : displayMovingRack ? 'MOVING' : activeRackId ? 'OPEN' : 'IDLE'
+>>>>>>> Stashed changes
   const stateColor = stateLabel === 'ERROR' || stateLabel === 'CHECK' ? 'error' : stateLabel === 'MOVING' || stateLabel === 'RETURNING_HOME' || stateLabel === 'SENDING' || stateLabel === 'VENTILATING' ? 'warning' : stateLabel === 'OPEN' || stateLabel === 'VENTILATED' ? 'success' : 'default'
   const rackNumber = (rack: Rack) => racks.findIndex(item => item.id === rack.id) + 1
   const currentActiveOrder = activeRackId ? racks.findIndex(rack => rack.id === activeRackId) : -1
@@ -640,11 +689,18 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
       {recoveryError && !faultVisible && <Alert severity="error" sx={{ mb: 1.5 }}>{errorText(recoveryError)}</Alert>}
       {!connected && <Alert severity="warning" sx={{ mb: 1.5 }}>{uiText("Serial mất kết nối. Không thể gửi lệnh tới rack.")}</Alert>}
       {device?.device_type === 'IPC' && device?.hardware_commands_supported === false && <Alert severity="info" sx={{ mb: 1.5 }}>{uiText("IPC firmware currently supports telemetry only. Device commands are unavailable.")}</Alert>}
+      {device?.device_type === 'IPC' && racks.some(isHardwareRackUnsupported) && <Alert severity="info" sx={{ mb: 1.5 }}>{getLanguage() === 'vi' ? 'Sơ đồ IPC có 6 rack; cấu hình phần cứng hiện chỉ có ESP32 cho R1–R3. R4–R6 được hiển thị nhưng chưa thể điều khiển.' : 'The IPC layout has six racks; this hardware setup has ESP32 controllers for R1–R3 only. R4–R6 are shown but cannot be controlled.'}</Alert>}
       {device?.device_type === 'IPC' && device?.hardware_racks?.[1]?.last_confirmed_state && (!connected || device.hardware_racks[1].position_stale) &&
         <Alert severity="info" sx={{ mb: 1.5 }}>{getLanguage() === 'vi' ? 'Đang giữ trạng thái đóng/mở đã xác nhận gần nhất; chờ ESP32 xác nhận vị trí hiện tại.' : 'Showing the last confirmed rack position; waiting for ESP32 to confirm the current position.'}</Alert>}
       {isSimulation && !simulationAvailable && <Alert severity="error" sx={{ mb: 1.5 }}>{uiText("Simulation unavailable. GAP commands are disabled.")}</Alert>}
+<<<<<<< Updated upstream
       {racks.length !== 6 && <Alert severity="warning" sx={{ mb: 1.5 }}>{uiText("Cần đúng 6 rack theo thứ tự địa chỉ để dùng sơ đồ GAP. tủ hiện có")} {displayNumber(racks.length)} rack.</Alert>}
       {blocked && <Alert severity="info" sx={{ mb: 1.5 }}>{uiText("Điều khiển GAP tạm khóa trong khi thao tác tủ khác đang chạy.")}</Alert>}
+=======
+      {device?.device_type === 'IPC' && !topologyValid && <Alert severity="warning" sx={{ mb: 1.5 }}>{getLanguage() === 'vi' ? `IPC cần đúng 6 rack theo thứ tự địa chỉ. Cấu hình hiện có ${sortedRacks.length} rack; điều khiển đã khóa đến khi đồng bộ đúng topology.` : `IPC requires exactly six racks in address order. The current configuration has ${sortedRacks.length}; controls are locked until topology is corrected.`}</Alert>}
+      {device?.device_type === 'IPC' && topologyValid && unavailableHardwareRacks.length > 0 && <Alert severity="info" sx={{ mb: 1.5 }}>{getLanguage() === 'vi' ? `Đang chờ trạng thái ESP32 cho ${unavailableHardwareRacks.map(rack => `R${rackNumber(rack)}`).join(', ')}. Các lệnh cần những rack này đang khóa.` : `Waiting for ESP32 status from ${unavailableHardwareRacks.map(rack => `R${rackNumber(rack)}`).join(', ')}. Commands requiring them are disabled.`}</Alert>}
+      {blocked && <Alert severity="info" sx={{ mb: 1.5 }}>{uiText("Điều khiển GAP tạm khóa trong khi thao tác cabinet khác đang chạy.")}</Alert>}
+>>>>>>> Stashed changes
       {!isSimulation && current?.phase === 'ERROR' && <Alert severity="error" sx={{ mb: 1.5 }} action={<Button color="inherit" size="small" startIcon={<StopCircle />} onClick={resetLocalOperation}>{uiText("I checked · reset")}</Button>}>
         {errorText(current.error)} {uiText("Các lệnh đang chờ không được tự gửi tiếp.")} </Alert>}
 
@@ -662,11 +718,11 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
               const isError = physical ? ['ERROR', 'RECOVERING', 'STOPPED'].includes(physical.access_state) : errorRackIds.has(Number(rack.id))
               const isLightOn = lightOnRackIds.has(Number(rack.id))
               const isSpread = groupVentilated || ventilationMode && ventilation?.completedRackIds.includes(Number(rack.id))
-              const isTarget = currentOpen !== null && currentOpen !== undefined && currentOpen === gapForRack(index + 1) && current?.kind !== 'HOME'
+              const isTarget = currentOpen !== null && currentOpen !== undefined && currentOpen === gapForRack(index + 1, rackCount) && current?.kind !== 'HOME'
               const startUnits = rackPositionUnits(index, layoutFromGap)
               const endUnits = movingStep?.rack.id === rack.id ? rackPositionUnits(index, movingStep.toGap) : startUnits
               const rackLeft = startUnits + (endUnits - startUnits) * movementProgress / 100
-              const rackState = physical ? mechanical.online ? physical.access_state : 'Offline' : isError ? 'ERROR' : isMoving ? `MOVING ${displayDirection || ''} · ${Math.round(movementProgress)}%` : isSpread ? 'SPREAD' : ventilationMode ? 'WAITING' : isActive ? 'ACTIVE' : 'IDLE'
+              const rackState = physical ? mechanical.online ? physical.access_state : 'Offline' : isError ? 'ERROR' : isMoving ? !isSimulation ? `MOVING ${displayDirection || ''}` : `MOVING ${displayDirection || ''} · ${Math.round(movementProgress)}%` : isSpread ? 'SPREAD' : ventilationMode ? 'WAITING' : isActive ? 'ACTIVE' : 'IDLE'
               const rackWidth = physical ? 100 / 7 : ventilationMode ? 500 / 35 : 200 / 13
               const rackLeftPercent = physical ? physical.position_mm / 700 * 100 : ventilationMode ? index * 6 / 35 * 100 : rackLeft / 13 * 100
               return <Box key={rack.id} title={localeTemplate("Rack {0}: {1}{2}", index + 1, uiText(rackState), isLightOn ? uiText(' · LIGHT ON') : '')} sx={{
@@ -689,7 +745,7 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
               border: '1px dashed', borderColor: 'info.main', bgcolor: 'rgba(2, 136, 209, 0.10)', borderRadius: 0.5,
               zIndex: 3, display: 'grid', placeItems: 'center', pointerEvents: 'none'
             }}><Typography variant="caption" fontWeight={750} color="info.dark" sx={{ fontSize: { xs: 9, sm: 11 }, writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>{uiText("GAP")}</Typography></Box>)
-              : gapLeftPercent !== null && <Box title={uiText("ACCESS GAP · {0}", uiText(formatGap(currentGap)))} aria-label={uiText("Current access gap: {0}", uiText(formatGap(currentGap)))} sx={{
+              : gapLeftPercent !== null && <Box title={uiText("ACCESS GAP · {0}", uiText(formatGap(currentGap, rackCount, homeGap)))} aria-label={uiText("Current access gap: {0}", uiText(formatGap(currentGap, rackCount, homeGap)))} sx={{
                 position: 'absolute', left: `${gapLeftPercent}%`, top: 0, bottom: 0, width: `${mechanical ? 100 / 7 : 100 / 13}%`,
                 border: '1px dashed', borderColor: 'info.main', borderRadius: 0.6, bgcolor: 'rgba(2, 136, 209, 0.10)',
                 transition: 'left 120ms linear', zIndex: 3, display: 'grid', placeItems: 'center', pointerEvents: 'none'
@@ -697,9 +753,9 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
           </Box>
           <Stack direction="row" spacing={{ xs: 0.75, sm: 1.5 }} useFlexGap flexWrap="wrap" alignItems="center" sx={{ minHeight: 24, px: 0.5, py: 0.35, borderRadius: 0.75, bgcolor: 'action.hover' }}>
             <Typography variant="caption" noWrap><b>{uiText("Active:")}</b> {ventilationMode ? '—' : activeRackId ? `R${currentActiveOrder + 1}` : '—'}</Typography>
-            <Typography variant="caption" noWrap><b>{uiText("GAP:")}</b> {ventilationMode ? uiText('5 × 20 mm · even spacing') : uiText(formatGap(currentGap))}</Typography>
+            <Typography variant="caption" noWrap><b>{uiText("GAP:")}</b> {ventilationMode ? uiText('5 × 20 mm · even spacing') : uiText(formatGap(currentGap, rackCount, homeGap))}</Typography>
             <Typography variant="caption" noWrap><b>{uiText("State:")}</b> {uiText(stateLabel)}</Typography>
-            {displayMovingRack && <Typography variant="caption" noWrap color="warning.dark"><b>{uiText("Moving:")}</b> R{rackNumber(displayMovingRack)} {uiText(displayDirection)} · {Math.round(movementProgress)}%</Typography>}
+            {displayMovingRack && <Typography variant="caption" noWrap color="warning.dark"><b>{uiText("Moving:")}</b> R{rackNumber(displayMovingRack)} {uiText(displayDirection)}{!isSimulation && current ? ` · ${getLanguage() === 'vi' ? `bước ${hardwareStepNumber}/${current.sequenceRacks.length}` : `step ${hardwareStepNumber}/${current.sequenceRacks.length}`}` : ` · ${Math.round(movementProgress)}%`}</Typography>}
             {current && <Typography variant="caption" noWrap color="text.secondary">
               {remainingSeconds !== null ? uiText("~{0} s left", formatNumber(remainingSeconds, { minimumFractionDigits: 1, maximumFractionDigits: 1 })) : current.sourceGap === current.targetGap ? uiText('No movement') : uiText('Awaiting telemetry')}
               {movingEvent ? ` · ${speedMmPerSecond !== null ? `~${formatNumber(speedMmPerSecond, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} mm/s · 100 mm` : uiText("speed {0}", formatNumber(wireSpeed, { minimumFractionDigits: 1, maximumFractionDigits: 1 }))}` : ''}
@@ -727,8 +783,10 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
             {canOperate && racks.map((rack, index) => {
               const duplicateOpen = hasPendingOpen(rack.id)
               const alreadyActive = isRackAlreadyActive(rack.id)
-              const disabled = !ready || !!current?.error || !!confirmation || duplicateOpen || alreadyActive
-              return <Button key={rack.id} size="small" aria-label={uiText("Open R{0}", index + 1)} title={duplicateOpen ? uiText("Rack {0} already has an open command pending", index + 1) : alreadyActive ? uiText("Rack {0} is already active", index + 1) : uiText("Open Rack {0}", index + 1)} color={duplicateOpen ? 'info' : activeRackId === rack.id ? 'success' : 'primary'} variant={activeRackId === rack.id || duplicateOpen ? 'contained' : 'outlined'} disabled={disabled} onClick={() => requestCommand('OPEN', rack)} sx={{ minWidth: 0, minHeight: 36, px: 0.25, py: 0, fontSize: 14, fontWeight: 700, borderRadius: 2, boxShadow: 'none' }}>
+              const unsupported = isHardwareRackUnsupported(rack)
+              const sequenceReady = hardwareSequenceAvailable(hardwareSequenceFor('OPEN', rack))
+              const disabled = !ready || !!current?.error || !!confirmation || duplicateOpen || alreadyActive || unsupported || !sequenceReady
+              return <Button key={rack.id} size="small" aria-label={uiText("Open R{0}", index + 1)} title={unsupported ? (getLanguage() === 'vi' ? `Firmware không hỗ trợ Rack ${index + 1}` : `Firmware does not support Rack ${index + 1}`) : duplicateOpen ? uiText("Rack {0} already has an open command pending", index + 1) : alreadyActive ? uiText("Rack {0} is already active", index + 1) : uiText("Open Rack {0}", index + 1)} color={duplicateOpen ? 'info' : activeRackId === rack.id ? 'success' : 'primary'} variant={activeRackId === rack.id || duplicateOpen ? 'contained' : 'outlined'} disabled={disabled} onClick={() => requestCommand('OPEN', rack)} sx={{ minWidth: 0, minHeight: 36, px: 0.25, py: 0, fontSize: 14, fontWeight: 700, borderRadius: 2, boxShadow: 'none' }}>
                 R{index + 1}
               </Button>
             })}
@@ -739,14 +797,18 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
               {[
                 [uiText('Current action'), mechanical?.current_command?.action || (current ? current.kind === 'HOME' ? 'HOME' : 'OPEN' : ventilationActive ? 'VENTILATE' : '—')],
                 [uiText('Selected rack'), confirmation?.kind === 'OPEN' ? `R${rackNumber(confirmation.rack)}` : current && current.kind !== 'HOME' ? `R${rackNumber(current.rack)}` : activeRackId ? `R${currentActiveOrder + 1}` : '—'],
-                [uiText('GAP:'), ventilationMode ? uiText('5 × 20 mm · even spacing') : uiText(formatGap(currentGap))],
+                [uiText('GAP:'), ventilationMode ? uiText('5 × 20 mm · even spacing') : uiText(formatGap(currentGap, rackCount, homeGap))],
                 [uiText('Movement state'), uiText(stateLabel)],
                 [uiText('Queue'), String(queue.length)]
               ].map(([label, value]) => <Box key={label} sx={{ display: 'contents' }}><Typography component="dt" variant="body2" color="text.secondary">{label}</Typography><Typography component="dd" variant="body2" fontWeight={650} sx={{ m: 0, textAlign: 'right', overflowWrap: 'anywhere' }}>{value}</Typography></Box>)}
             </Box>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75, pt: 0.75, borderTop: '1px solid', borderColor: 'divider' }}>{uiText('Light: Auto')}</Typography>
           </Box>
+<<<<<<< Updated upstream
           {canOperate && <Tooltip title={isAlreadyHome() ? uiText('The cabinet is already at HOME') : hasPendingHome() ? uiText('A HOME command is already pending') : !ready ? uiText('Check the cabinet before retrying.') : uiText('Return Home')}><Box><Button fullWidth variant="outlined" color="primary" startIcon={<Home />} title={isAlreadyHome() ? uiText('The cabinet is already at HOME') : hasPendingHome() ? uiText('A HOME command is already pending') : uiText('Return Home')} disabled={!ready || !!current?.error || !!confirmation || hasPendingHome() || isAlreadyHome()} onClick={() => requestCommand('HOME')} sx={{ mt: 1.25, minHeight: 38, borderRadius: 2, fontWeight: 700, '&.Mui-disabled': { bgcolor: '#f1f4f5', color: 'text.secondary', borderColor: '#ccd8dc' } }}> {uiText("Return Home · GAP right of R6")} </Button></Box></Tooltip>}
+=======
+          <Tooltip title={isAlreadyHome() ? uiText('The cabinet is already at HOME') : hasPendingHome() ? uiText('A HOME command is already pending') : !ready || !homeSequenceReady ? uiText('Check the cabinet before retrying.') : uiText('Return Home')}><Box><Button fullWidth variant="outlined" color="primary" startIcon={<Home />} title={isAlreadyHome() ? uiText('The cabinet is already at HOME') : hasPendingHome() ? uiText('A HOME command is already pending') : uiText('Return Home')} disabled={!ready || !homeSequenceReady || !!current?.error || !!confirmation || hasPendingHome() || isAlreadyHome()} onClick={() => requestCommand('HOME')} sx={{ mt: 1.25, minHeight: 38, borderRadius: 2, fontWeight: 700, '&.Mui-disabled': { bgcolor: '#f1f4f5', color: 'text.secondary', borderColor: '#ccd8dc' } }}> {getLanguage() === 'vi' ? `Về HOME · bên phải R${homeGap}` : `Return Home · GAP right of R${homeGap}`} </Button></Box></Tooltip>
+>>>>>>> Stashed changes
 
           {!canOperate && <Typography variant="caption" color="warning.main" display="block" sx={{ mt: 1 }}>{uiText("Operator permission is required.")}</Typography>}
         </Box>
@@ -762,10 +824,17 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
             {confirmation?.kind === 'HOME' ? uiText('Return GAP to HOME') : uiText("Open Rack {0}", confirmation ? rackNumber(confirmation.rack) : '')}
           </Typography>
           <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
-            <Chip size="small" variant="outlined" label={uiText("Current: {0}", formatGap(confirmation?.sourceGap ?? null))} />
-            <Chip size="small" color="info" variant="outlined" label={uiText("Target: {0}", formatGap(confirmation?.targetGap ?? null))} />
+            <Chip size="small" variant="outlined" label={uiText("Current: {0}", formatGap(confirmation?.sourceGap ?? null, rackCount, homeGap))} />
+            <Chip size="small" color="info" variant="outlined" label={uiText("Target: {0}", formatGap(confirmation?.targetGap ?? null, rackCount, homeGap))} />
           </Stack>
-          {confirmation?.sourceGap === confirmation?.targetGap ? (
+          {!isSimulation ? (
+            <Box>
+              <Alert severity="info">{getLanguage() === 'vi' ? `ESP32 Master sẽ điều khiển tuần tự: ${confirmation?.sequenceRacks.map(item => `R${rackNumber(item)}`).join(' → ')}. Chỉ chuyển bước khi rack hiện tại xác nhận công tắc hành trình.` : `ESP32 Master will operate racks in order: ${confirmation?.sequenceRacks.map(item => `R${rackNumber(item)}`).join(' → ')}. Each step waits for limit-switch confirmation.`}</Alert>
+              <Stack spacing={0.35} sx={{ mt: 0.75 }}>
+                {confirmation?.sequenceRacks.map((item, index) => <Typography key={item.id} variant="body2">{index + 1}. Rack {rackNumber(item)} · {confirmation.kind === 'HOME' ? 'CLOSE' : 'OPEN'}</Typography>)}
+              </Stack>
+            </Box>
+          ) : confirmation?.sourceGap === confirmation?.targetGap ? (
             <Alert severity="info">{uiText("No rack movement is needed. Only the active rack will change.")}</Alert>
           ) : confirmation?.sourceGap === null ? (
             <Alert severity="warning">{uiText("Current GAP is unknown. Confirm only after checking the cabinet state.")}</Alert>
@@ -800,16 +869,20 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
               <CircularProgress size={24} />
               <Box>
                 <Typography variant="body2" fontWeight={700}>
-                  {current.phase === 'SENDING' ? uiText('Sending command to IPCSIM…') : displayMovingRack ? uiText("Moving Rack {0} {1}", rackNumber(displayMovingRack), uiText(displayDirection)) : uiText('Waiting for simulation telemetry…')}
+                  {current.phase === 'SENDING' ? (isSimulation ? uiText('Sending command to IPCSIM…') : (getLanguage() === 'vi' ? 'Đang gửi chuỗi lệnh đến ESP32 Master…' : 'Sending sequence command to ESP32 Master…')) : displayMovingRack ? uiText("Moving Rack {0} {1}", rackNumber(displayMovingRack), uiText(displayDirection)) : (isSimulation ? uiText('Waiting for simulation telemetry…') : (getLanguage() === 'vi' ? 'Đang chờ ESP32 xác nhận rack tiếp theo…' : 'Waiting for the next ESP32 rack confirmation…'))}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
+<<<<<<< Updated upstream
                   {current.phase === 'SENDING' ? uiText('The command is being delivered over Serial.') : displayMovingRack ? `${Math.round(movementProgress)}% · ${remainingSeconds !== null ? uiText("~{0} s remaining", formatNumber(remainingSeconds, { minimumFractionDigits: 1, maximumFractionDigits: 1 })) : uiText('movement in progress')}` : uiText('Success appears after the target endpoint is confirmed.')}
+=======
+                  {current.phase === 'SENDING' ? uiText('The command is being delivered over Serial.') : displayMovingRack && isSimulation ? `${Math.round(movementProgress)}% · ${remainingSeconds !== null ? uiText("~{0} s remaining", remainingSeconds.toFixed(1)) : uiText('movement in progress')}` : isSimulation ? uiText('Success appears after the target endpoint is confirmed.') : (getLanguage() === 'vi' ? `Master thực hiện lần lượt ${current.sequenceRacks.map(item => `R${rackNumber(item)}`).join(' → ')}; chờ xác nhận endpoint cuối.` : `Master runs ${current.sequenceRacks.map(item => `R${rackNumber(item)}`).join(' → ')} in order and waits for the final endpoint.`)}
+>>>>>>> Stashed changes
                 </Typography>
               </Box>
             </Stack>
-            <LinearProgress variant="determinate" value={current.phase === 'SENDING' ? 0 : current.steps.length ? Math.min(99, ((Math.max(0, stepIndex) + movementProgress / 100) / current.steps.length) * 100) : 90} sx={{ height: 6, borderRadius: 4 }} />
+            <LinearProgress variant={!isSimulation && current.phase === 'WAITING' ? 'indeterminate' : 'determinate'} value={current.phase === 'SENDING' ? 0 : current.steps.length ? Math.min(99, ((Math.max(0, stepIndex) + movementProgress / 100) / current.steps.length) * 100) : 0} sx={{ height: 6, borderRadius: 4 }} />
             <Typography variant="caption" color="text.secondary">
-              {current.kind === 'HOME' ? uiText("Target: {0}", formatGap(6)) : uiText("Target: Rack {0} · {1}", rackNumber(current.rack), formatGap(current.targetGap))}
+              {current.kind === 'HOME' ? uiText("Target: {0}", formatGap(homeGap, rackCount, homeGap)) : uiText("Target: Rack {0} · {1}", rackNumber(current.rack), formatGap(current.targetGap, rackCount, homeGap))}
               {queue.length ? uiText(" · {0} command{1} waiting", queue.length, queue.length === 1 ? '' : 's') : ''}
             </Typography>
           </Stack>
@@ -817,7 +890,7 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
           <Stack alignItems="center" spacing={1.25} sx={{ py: 2, textAlign: 'center' }}>
             <CheckCircle color="success" sx={{ fontSize: 48 }} />
             <Typography variant="h6" fontWeight={750}>{lastCompleted.kind === 'HOME' ? uiText('Returned Home successfully') : uiText("Rack {0} opened successfully", rackNumber(lastCompleted.rack))}</Typography>
-            <Typography variant="body2" color="text.secondary">{uiText("Simulation endpoint telemetry confirmed the operation.")}</Typography>
+            <Typography variant="body2" color="text.secondary">{isSimulation ? uiText("Simulation endpoint telemetry confirmed the operation.") : (getLanguage() === 'vi' ? 'ESP32 đã xác nhận trạng thái tại công tắc hành trình.' : 'ESP32 confirmed the limit-switch endpoint.')}</Typography>
           </Stack>
         ) : <Typography variant="body2" color="text.secondary">{uiText("Command queued and waiting to start.")}</Typography>}
       </DialogContent>
