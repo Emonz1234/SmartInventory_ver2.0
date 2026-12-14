@@ -1,80 +1,136 @@
-﻿"""ESP32 wire and transport failure semantics; no physical hardware required."""
+"""V2 ESP32 transport. Does not open a real COM port."""
 from unittest.mock import Mock, patch
+
 import pytest
+
 from ipc_core.adapters import HardwareAdapter, SimulationAdapter
-from ipc_core.app.serial.serial_manager import SerialManager
 from ipc_core.app.core.config import settings
+from ipc_core.app.serial.serial_manager import SerialManager
+
+
+CAP = 'CAP V2 3 PROTOTYPE 0123456789abcdef READY'
+
 
 @pytest.fixture
-def hardware():
+def hardware(monkeypatch):
+    monkeypatch.setattr(settings, 'HARDWARE_RACK_COUNT', 3)
     with patch.object(settings, 'DEVICE_TYPE', 'IPC'), patch.object(settings, 'HARDWARE_ENABLED', True):
         link = SerialManager('COM9')
         link.serial = Mock(is_open=True)
         link.serial.write.side_effect = len
         link.observer = Mock()
+        link.observe(link.adapter.parse(CAP))
         yield link
 
-@pytest.mark.parametrize('action,terminal', [('OPEN','OPENED'),('CLOSE','CLOSED')])
-def test_ack_is_not_completion_and_status_cannot_complete(hardware, action, terminal):
-    link = hardware
-    link.send_domain({'action':action,'address':2,'command_id':'op'})
-    link.observe(link.adapter.parse(f'STATE 2 {terminal}'))
-    assert 2 in link.pending
-    link.observe(link.adapter.parse(f'ACK {action} 2'))
-    assert 2 in link.pending
-    limits = '1 0' if terminal == 'OPENED' else '0 1'
-    status = link.adapter.parse(f'STATUS 2 {terminal} {limits} 100')
-    link.observe(status)
-    assert 2 in link.pending and 'hardware_command' not in status.payload
-    endpoint = link.adapter.parse(f'STATE 2 {terminal}')
-    link.observe(endpoint)
-    assert 2 not in link.pending
-    assert endpoint.payload['command_id'] == 'op'
 
-@pytest.mark.parametrize('code',['OPEN_TIMEOUT','CLOSE_TIMEOUT','LIMIT_CONFLICT','SMOKE_ALARM','INVALID_COMMAND','INVALID_RACK'])
-def test_error_finishes_pending_with_fault(hardware, code):
-    hardware.send_domain({'action':'OPEN','address':1})
-    hardware.observe(hardware.adapter.parse(f'ERROR 1 {code}'))
-    assert not hardware.pending
-    assert hardware.rack_states[1]['hardware_error'] == code
+def receive(link, raw):
+    message = link.adapter.parse(raw)
+    return message if link.observe(message) else None
 
-def test_command_timeout_sends_stop_and_never_claims_success(hardware):
+
+@pytest.mark.parametrize('action,endpoint', [('OPEN','OPENED'),('CLOSE','CLOSED')])
+def test_only_matching_result_completes(hardware, action, endpoint):
+    hardware.send_domain({'action': action, 'address': 2, 'command_id': 'op'})
+    receive(hardware, f'ACK op 2 {action}')
+    receive(hardware, f'STATE op 2 {endpoint}')
+    receive(hardware, f'STATE status 2 {endpoint}')
+    assert receive(hardware, 'RESULT old 2 SUCCESS') is None
+    assert receive(hardware, 'RESULT op 3 SUCCESS') is None
+    assert 'op' in hardware.pending
+    result = receive(hardware, 'RESULT op 2 SUCCESS')
+    assert result.payload['command_id'] == 'op'
+    assert result.payload['hardware_result'] == 'SUCCESS'
+    assert 'op' not in hardware.pending
+    assert receive(hardware, 'RESULT op 2 SUCCESS') is None
+
+
+def test_success_without_ack_is_unknown(hardware):
+    hardware.send_domain({'action': 'OPEN', 'address': 2, 'command_id': 'op'})
+    result = receive(hardware, 'RESULT op 2 SUCCESS')
+    assert result.payload['hardware_result'] == 'UNKNOWN'
+
+
+@pytest.mark.parametrize('code', ['OPEN_TIMEOUT', 'CLOSE_TIMEOUT', 'LIMIT_CONFLICT',
+                                  'GAS_ALERT', 'INVALID_COMMAND', 'INVALID_ADDRESS'])
+def test_error_is_diagnostic_until_result(hardware, code):
     hardware.send_domain({'action':'OPEN','address':1,'command_id':'op'})
-    with patch('ipc_core.app.serial.serial_manager.time.monotonic', return_value=hardware.pending[1][1]+9):
-        hardware.poll()
-    assert b'STOP 1\n' in [c.args[0] for c in hardware.serial.write.call_args_list]
-    event = hardware.observer.call_args.args[0]
-    assert event.payload['hardware_error'] == 'COMMUNICATION_ERROR'
+    assert 'command_id' not in receive(hardware, f'ERROR op 1 {code}').payload
+    assert 'op' in hardware.pending
+    result = receive(hardware, 'RESULT op 1 REJECTED')
+    assert result.payload['hardware_error'] == code
+    assert not hardware.pending
+
+
+def test_command_timeout_sends_stop_and_never_replays(hardware):
+    hardware.send_domain({'action':'OPEN','address':1,'command_id':'op'})
+    with patch('ipc_core.app.serial.serial_manager.time.monotonic',
+               return_value=hardware.pending['op'].started + max(70, settings.SERIAL_COMMAND_TIMEOUT) + 1):
+        with pytest.raises(ConnectionError, match='result timeout'):
+            hardware.poll()
+    sent = [c.args[0] for c in hardware.serial.write.call_args_list]
+    assert sent.count(b'CMD op 1 OPEN\n') == 1
+    assert any(line.endswith(b' 1 STOP\n') for line in sent)
+    event = hardware.observer.call_args_list[0].args[0]
+    assert event.payload['hardware_result'] == 'UNKNOWN'
     assert event.payload['command_id'] == 'op'
-    assert not hardware.pending
 
-def test_disconnect_fails_pending_and_reconnect_requests_status(hardware):
+
+def test_reset_or_disconnect_invalidates_pending(hardware):
+    hardware.session_id = 'ipc'
     hardware.send_domain({'action':'CLOSE','address':3,'command_id':'op'})
+    receive(hardware, 'CAP V2 3 PROTOTYPE fedcba9876543210 RECOVERY_REQUIRED')
+    assert not hardware.pending
+    assert hardware.observer.call_args_list[0].args[0].payload['hardware_result'] == 'UNKNOWN'
     hardware.disconnect()
-    assert not hardware.pending
-    assert hardware.observer.call_args.args[0].payload['hardware_error'] == 'COMMUNICATION_ERROR'
-    with patch('ipc_core.app.serial.serial_manager.serial.serial_for_url', return_value=hardware.serial):
-        hardware.connect()
-    assert b'STATUS 3\n' in [c.args[0] for c in hardware.serial.write.call_args_list]
+    assert hardware.capability is None
 
-def test_stop_invalidates_original_command(hardware):
+
+def test_priority_stop_does_not_claim_original_finished(hardware):
     hardware.send_domain({'action':'OPEN','address':1,'command_id':'open-op'})
+    with pytest.raises(ValueError, match='pending'):
+        hardware.send_domain({'action':'OPEN','address':2,'command_id':'second'})
     hardware.send_domain({'action':'STOP','address':1,'command_id':'stop-op'})
-    assert hardware.observer.call_args.args[0].payload['command_id'] == 'open-op'
-    hardware.observe(hardware.adapter.parse('ACK STOP 1'))
-    hardware.observe(hardware.adapter.parse('STATE 1 STOPPED'))
+    receive(hardware, 'ERROR open-op 1 STOPPED')
+    receive(hardware, 'RESULT open-op 1 ABORTED')
+    assert set(hardware.pending) == {'stop-op'}
+    receive(hardware, 'ACK stop-op 1 STOP')
+    receive(hardware, 'STATE stop-op 1 STOPPED')
+    assert 'stop-op' in hardware.pending
+    receive(hardware, 'RESULT stop-op 1 SUCCESS')
     assert not hardware.pending
 
-@pytest.mark.parametrize('frame',['ACK OPEN 0','STATE 1 BAD','STATUS 1 OPENED 0 1 100','STATUS 1 CLOSED 0 1 5000','STATE -1 CLOSED','ACK WHAT 1','STATUS 1 CLOSED 0 1 1 extra'])
-def test_invalid_frames(frame):
-    with pytest.raises(ValueError): HardwareAdapter().parse(frame)
 
-@pytest.mark.parametrize('address',[0,-1,True,'1',65536])
+@pytest.mark.parametrize('frame', ['ACK OPEN 0', 'STATE - 1 BAD', 'STATE - -1 CLOSED',
+                                   'ACK id 1 WHAT', 'RESULT id 1 OTHER', 'RESULT - 1 SUCCESS',
+                                   'CAP V2 6 PROTOTYPE 0123456789abcdef READY'])
+def test_invalid_frames(frame):
+    with pytest.raises(ValueError):
+        HardwareAdapter().parse(frame)
+
+
+@pytest.mark.parametrize('address', [0, -1, True, '1', 7])
 def test_invalid_addresses(address):
-    with pytest.raises(ValueError): HardwareAdapter().encode({'action':'OPEN','address':address})
+    with pytest.raises(ValueError):
+        HardwareAdapter().encode({'action': 'OPEN', 'address': address, 'command_id': 'op'})
+
+
+def test_monitor_capability_and_scope(hardware, monkeypatch):
+    receive(hardware, 'CAP V2 6 MONITOR 0123456789abcdef READY')
+    with pytest.raises(ValueError, match='Cabinet expects 3 racks, firmware reports 6'):
+        hardware.send_domain({'action': 'RESET', 'address': 1})
+    hardware.send_domain({'action': 'STOP', 'address': 1})
+    monkeypatch.setattr(settings, 'HARDWARE_RACK_COUNT', 6)
+    with pytest.raises(ValueError, match='locked'):
+        hardware.send_domain({'action': 'OPEN', 'address': 4})
+    with pytest.raises(ValueError, match='Master address'):
+        hardware.send_domain({'action': 'RESET', 'address': 2})
+    hardware.send_domain({'action': 'STATUS', 'address': 6})
+    assert hardware.serial.write.call_args.args[0].endswith(b' 6 STATUS\n')
+
 
 def test_simulation_wire_format_is_preserved():
     assert SimulationAdapter().encode({'action':'OPEN','address':7}) == '0|7|1'
+
 
 def test_partial_write_disconnects_and_never_completes(hardware):
     hardware.serial.write.side_effect = lambda data: len(data)-1
@@ -82,26 +138,17 @@ def test_partial_write_disconnects_and_never_completes(hardware):
         hardware.send_domain({'action':'OPEN','address':1,'command_id':'op'})
     hardware.serial.close.assert_called_once()
     assert not hardware.pending
-    assert hardware.observer.call_args.args[0].payload['hardware_error'] == 'COMMUNICATION_ERROR'
+    assert hardware.observer.call_args_list[0].args[0].payload['hardware_error'] == 'COMMUNICATION_LOST'
 
-@pytest.mark.parametrize('state', ['OPENED', 'CLOSED'])
-def test_last_confirmed_position_survives_disconnect_and_unknown_status(hardware, state):
-    hardware.observe(hardware.adapter.parse(f'STATE 1 {state}'))
-    hardware.disconnect()
-    assert hardware.rack_states[1]['last_confirmed_state'] == state
-    assert hardware.rack_states[1]['position_stale']
-    hardware.observe(hardware.adapter.parse('STATUS 1 UNKNOWN 0 0 100'))
-    assert hardware.rack_states[1]['last_confirmed_state'] == state
-    assert hardware.rack_states[1]['hardware_state'] == 'UNKNOWN'
-    opposite = 'CLOSED' if state == 'OPENED' else 'OPENED'
-    hardware.observe(hardware.adapter.parse(f'STATE 1 {opposite}'))
-    assert hardware.rack_states[1]['last_confirmed_state'] == opposite
-    assert not hardware.rack_states[1]['position_stale']
 
-def test_communication_error_preserves_confirmed_position(hardware):
-    hardware.observe(hardware.adapter.parse('STATE 1 CLOSED'))
-    hardware.send_domain({'action':'OPEN','address':1})
-    hardware.disconnect()
+def test_position_cache_and_serial_framing(hardware):
+    hardware.serial.read_until.side_effect = [b'STATE - 1 CL', b'OSED\r\n', b'x' * 224,
+                                             b'STATE - 1 OPENED\n', b'STATE - 1 UNKNOWN\n']
+    assert hardware.read() is None
+    receive(hardware, hardware.read())
     assert hardware.rack_states[1]['last_confirmed_state'] == 'CLOSED'
-    assert hardware.rack_states[1]['hardware_state'] == 'CLOSED'
-    assert hardware.rack_states[1]['hardware_error'] == 'COMMUNICATION_ERROR'
+    assert hardware.read() is None
+    assert hardware.read() is None
+    receive(hardware, hardware.read())
+    assert hardware.rack_states[1]['position_stale']
+    assert hardware.rack_states[1]['last_confirmed_state'] == 'CLOSED'

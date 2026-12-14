@@ -10,7 +10,7 @@ Xem [docs/FIRST_TIME_CONFIG.md](docs/FIRST_TIME_CONFIG.md).
 
 ## Normal startup
 
-Xem [docs/START_UP.md](docs/START_UP.md).
+Xem [docs/start_up_roles.md](docs/start_up_roles.md).
 
 ## Main components
 
@@ -18,7 +18,7 @@ Xem [docs/START_UP.md](docs/START_UP.md).
 - `ipc_core/`: runtime, SQLite, API, offline/sync và Serial dùng chung.
 - `IPC/`: launcher cho Hardware; `IPCSIM/`: launcher và React UI cho edge.
 - `Simulation/`: PyQt simulator, 22 nhóm × 6 rack.
-- `Hardware/`, `esp32_master_serial/`: adapter contract và firmware ESP32.
+- `Hardware/` chứa adapter contract. Cấu hình và cách nạp firmware nằm trong [hướng dẫn ESP32](ESP32/README.md).
 - `deploy/`: Docker Compose, Nginx, Mosquitto ACL/TLS.
 
-ESP32 hiện hỗ trợ telemetry USB Serial; điều khiển REAL vẫn bị khóa theo khả năng adapter.
+ESP32 dùng USB Serial V2. Hai build `master_test` và `master` giữ khóa chuyển động `MONITOR` trong quá trình xác minh phần cứng.

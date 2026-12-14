@@ -111,7 +111,7 @@ node tests/server_rbac_browser.cjs
   `ipc_core/app/schemas/inventory.py`; frontend IPCSIM: `src/App.tsx`, `src/roleAccess.ts`,
   `src/components/Layout/Layout.tsx`, `Sidebar.tsx`, `src/components/RackOperationPanel.tsx`.
 - Vận hành/tài liệu: `deploy/compose.yaml` thêm restart policy cho PostgreSQL;
-  `docs/START_UP.md`, `docs/FIRST_TIME_CONFIG.md`, `docs/start_up_roles.md`, file này.
+  `docs/start_up_roles.md`, `docs/FIRST_TIME_CONFIG.md`, file này.
 - Test: `Server/inventory/test_rbac.py`, `test_console.py`, `test_bootstrap.py`,
   `test_overview.py`, `test_server_commands.py`, `test_offline.py`, `test_mqtt_integration.py`;
   `tests/test_operator_rbac.py`, `test_inventory_schemas.py`, `test_edge.py`,
@@ -119,3 +119,44 @@ node tests/server_rbac_browser.cjs
 
 
 .
+
+## Bằng chứng kiểm thử trình sửa vai trò
+
+- `npm.cmd run build --prefix Server/frontend`: đạt.
+- `makemigrations --check --dry-run`: không thiếu migration.
+- Django system check: không có lỗi.
+- PostgreSQL 16 tách biệt: 25 kiểm thử `test_roles` + `test_rbac` đạt; sau bước
+  bổ sung kiểm tra lại quyền Admin, 7 kiểm thử `test_roles` chạy lại đều đạt.
+- Browser với Chrome/Playwright: `server_roles_browser.cjs` và
+  `server_rbac_browser.cjs` đều đạt, không có lỗi JavaScript runtime. Kiểm tra
+  popup ở viewport 390 × 650, cuộn và khôi phục focus.
+- Bộ hồi quy Server đầy đủ trên SQLite: 110 kiểm thử, 105 đạt và 5 bỏ qua
+  theo cấu hình hiện có; không có lỗi. Log: `.tools/role-editor-server-tests.log`.
+- `git diff --check`: đạt.
+
+Kiểm thử browser sử dụng API giả lập có kiểm soát để kiểm tra tương tác và
+trạng thái gửi. Việc xác minh mật khẩu, quyền truy cập, tính nguyên tử, phiên
+đăng nhập hiện tại và signed grant được kiểm tra riêng với Django và PostgreSQL
+thật trong môi trường thử nghiệm.
+
+## Cập nhật bản Docker và giới hạn
+
+Đã build và cập nhật các container server, worker, web; migration
+`0006_roledefinition` đã áp dụng thành công trên database triển khai. Kiểm tra
+HTTP và đối chiếu bundle đang phục vụ tại `http://localhost:8080` với bản build
+đã kiểm thử. Khi cập nhật mã nguồn lần sau, PostgreSQL cần đang hoạt động và
+`deploy/.env` phải khớp thông tin database, sau đó chạy đầy đủ từng dòng:
+
+```powershell
+docker compose --env-file deploy/.env -f deploy/compose.yaml build server worker web migrate
+docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm migrate
+docker compose --env-file deploy/.env -f deploy/compose.yaml up -d server worker web
+```
+
+Migration giữ nguyên tài khoản, mật khẩu và membership; không cần reset database.
+Các container/network thử nghiệm riêng đã được dọn sau khi kiểm tra.
+
+Không kiểm thử tác động trên phần cứng thật hoặc IPC đang offline. IPC chỉ nhận
+quyền mới khi kết nối và đồng bộ lại; đây là giới hạn của cơ chế hiện có. Tên
+vai trò tùy chỉnh hiển thị trên Server; giao thức IPC tiếp tục nhận nhóm nghiệp
+vụ ổn định và danh sách quyền thực tế.

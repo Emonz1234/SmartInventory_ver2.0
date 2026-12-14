@@ -1,91 +1,104 @@
-﻿import pytest
+import pytest
+
 from test_inventory_workflow import Workflow
-from test_esp32_commands import hardware
+from test_esp32_commands import hardware, receive as receive_hardware
 from ipc_core.operation_history import history
+
 
 @pytest.fixture
 def physical(tmp_path, hardware):
     w = Workflow(tmp_path)
     w.runtime.settings.DEVICE_TYPE = 'IPC'
+    w.runtime.store.device_type = 'IPC'
     w.runtime.recovery = None
     w.tx.recovery = None
     w.runtime.serial = hardware
     hardware.observer = w.runtime.record_serial
     return w
 
-def receive(w, text):
-    message = w.runtime.serial.adapter.parse(text)
-    w.runtime.serial.observe(message)
-    w.runtime.record_serial(message)
 
-@pytest.mark.parametrize('action,endpoint', [('OPEN','OPENED'),('CLOSE','CLOSED')])
-def test_physical_history_only_completes_on_ack_then_endpoint(physical, action, endpoint):
+def receive(w, text):
+    message = receive_hardware(w.runtime.serial, text)
+    if message:
+        w.runtime.record_serial(message)
+
+
+@pytest.mark.parametrize('action,endpoint', [('OPEN', 'OPENED'), ('CLOSE', 'CLOSED')])
+def test_durable_history_only_completes_on_result(physical, action, endpoint):
     w = physical
-    assert w.runtime.store.execute_local('op',103,action,w.runtime.send_checked) == 'local_sent'
+    assert w.runtime.store.execute_local('op', 103, action, w.runtime.send_checked) == 'local_sent'
+    receive(w, f'ACK op 3 {action}')
+    receive(w, f'STATE op 3 {endpoint}')
     assert history(w.runtime)[0]['execution_state'] == 'unconfirmed'
-    receive(w,f'ACK {action} 3')
-    assert history(w.runtime)[0]['execution_state'] == 'unconfirmed'
-    receive(w,f'STATE 3 {endpoint}')
+    receive(w, 'STATE op 2 OPENING')
+    assert history(w.runtime)[0]['execution_state'] == 'moving'
+    receive(w, 'RESULT old 3 SUCCESS')
+    assert history(w.runtime)[0]['execution_state'] == 'moving'
+    receive(w, 'RESULT op 3 SUCCESS')
     assert history(w.runtime)[0]['execution_state'] == 'completed'
     assert history(w.runtime)[0]['completed_at']
 
-@pytest.mark.parametrize('kind,expected', [('PICK',8),('PUT',12)])
-def test_physical_inventory_endpoint_workflow(physical, kind, expected):
+
+@pytest.mark.parametrize('kind,expected', [('PICK', 8), ('PUT', 12)])
+def test_physical_inventory_waits_for_each_group_result(physical, kind, expected):
     w = physical
     row = w.start(kind=kind)
-    tid = row['transaction_id']
-    receive(w,'ACK OPEN 3')
+    tid, open_id = row['transaction_id'], row['motion_command_id']
+    receive(w, f'ACK {open_id} 3 OPEN')
+    receive(w, f'STATE {open_id} 3 OPENED')
     assert w.tx.get(tid)['operation_status'] == 'EXECUTING'
     assert w.qty() == 10
-    # Idempotent OPEN is permitted without an intermediate OPENING frame.
-    receive(w,'STATE 3 OPENED')
+    receive(w, f'RESULT {open_id} 3 SUCCESS')
     assert w.tx.get(tid)['operation_status'] == 'AWAITING_CONFIRMATION'
-    w.tx.confirm(1,tid,True,'Physical count verified',decision_pending=True)
+    w.tx.confirm(1, tid, True, 'Physical count verified', decision_pending=True)
     assert w.qty() == expected
-    w.tx.finish(1,tid,'CLOSE')
-    receive(w,'ACK CLOSE 3')
+    w.tx.finish(1, tid, 'CLOSE')
+    close_id = w.tx.get(tid)['motion_command_id']
+    assert close_id != open_id
+    receive(w, f'ACK {close_id} 3 CLOSE')
+    receive(w, f'STATE {close_id} 3 CLOSED')
+    receive(w, f'RESULT {open_id} 3 SUCCESS')
     assert w.tx.get(tid)['operation_status'] == 'EXECUTING'
-    receive(w,'STATE 3 CLOSED')
+    receive(w, f'RESULT {close_id} 3 SUCCESS')
     assert w.tx.get(tid)['operation_status'] == 'COMPLETED'
     assert w.qty() == expected
 
-def test_disconnect_is_not_completed_by_reconnect_status(physical):
-    w = physical
-    w.runtime.store.execute_local('op',103,'OPEN',w.runtime.send_checked)
-    w.runtime.serial.disconnect()
-    assert history(w.runtime)[0]['execution_state'] == 'fault'
-    receive(w,'STATUS 3 OPENED 1 0 100')
-    assert history(w.runtime)[0]['execution_state'] == 'fault'
 
-@pytest.mark.parametrize('code',['OPEN_TIMEOUT','SMOKE_ALARM','LIMIT_CONFLICT'])
-def test_physical_fault_does_not_apply_inventory(physical, code):
+@pytest.mark.parametrize('code', ['OPEN_TIMEOUT', 'GAS_ALERT', 'LIMIT_CONFLICT'])
+def test_late_step_failure_after_target_endpoint(physical, code):
     w = physical
     row = w.start()
-    receive(w, f'ERROR 3 {code}')
-    assert w.tx.get(row['transaction_id'])['operation_status'] == 'FAILED'
+    tid, key = row['transaction_id'], row['motion_command_id']
+    receive(w, f'ACK {key} 3 OPEN')
+    receive(w, f'STATE {key} 3 OPENED')
+    receive(w, f'ERROR {key} 3 {code}')
+    assert w.tx.get(tid)['operation_status'] == 'EXECUTING'
+    receive(w, f'RESULT {key} 3 FAILED')
+    assert w.tx.get(tid)['operation_status'] == 'FAILED'
     assert w.qty() == 10
-    assert w.runtime.hardware_fault
-    receive(w, 'STATE 3 ERROR')
-    receive(w, 'STATE 3 CLOSED')
-    assert not w.runtime.hardware_fault
 
-def test_unrouted_racks_do_not_fault_local_rack(physical):
-    w = physical
-    receive(w, 'ERROR 2 INVALID_RACK')
-    assert not w.runtime.hardware_fault
-    w.runtime.store.execute_local('local-op',103,'OPEN',w.runtime.send_checked)
-    receive(w, 'ACK OPEN 3')
-    receive(w, 'STATE 3 OPENED')
-    assert history(w.runtime)[0]['execution_state'] == 'completed'
 
-def test_unknown_position_clears_reusable_open_evidence(physical):
+def test_disconnect_stays_uncertain_after_status(physical):
     w = physical
-    receive(w, 'STATUS 3 OPENED 1 0 100')
-    with w.runtime.store.transaction() as db:
-        assert db.execute('SELECT 1 FROM local_rack_state WHERE address=3').fetchone()
-    receive(w, 'STATE 3 UNKNOWN')
-    with w.runtime.store.transaction() as db:
-        assert not db.execute('SELECT 1 FROM local_rack_state WHERE address=3').fetchone()
+    row = w.start()
+    tid = row['transaction_id']
+    w.runtime.serial.disconnect()
+    receive(w, 'STATE status 3 OPENED')
+    assert w.tx.get(tid)['operation_status'] == 'UNCERTAIN'
+    assert w.qty() == 10
+
+
+def test_disconnect_after_open_invalidates_confirmation(physical):
+    w = physical
+    row = w.start()
+    tid, key = row['transaction_id'], row['motion_command_id']
+    receive(w, f'ACK {key} 3 OPEN')
+    receive(w, f'RESULT {key} 3 SUCCESS')
+    assert w.tx.get(tid)['operation_status'] == 'AWAITING_CONFIRMATION'
+    w.runtime.serial.disconnect()
+    assert w.tx.get(tid)['operation_status'] == 'UNCERTAIN'
+    assert w.qty() == 10
+
 
 def test_position_cache_survives_ipc_restart(tmp_path, hardware):
     from types import SimpleNamespace
@@ -93,10 +106,7 @@ def test_position_cache_survives_ipc_restart(tmp_path, hardware):
     from ipc_core.app.serial.serial_manager import SerialManager
     cfg = SimpleNamespace(DB_PATH=str(tmp_path/'physical.db'), DEVICE_ID='physical', DEVICE_TYPE='IPC')
     runtime = Runtime(cfg, hardware)
-    hardware.observer = runtime.record_serial
-    message = hardware.adapter.parse('STATE 1 OPENED')
-    hardware.observe(message)
-    runtime.record_serial(message)
+    runtime.record_serial(receive_hardware(hardware, 'STATE - 1 OPENED'))
     restored = SerialManager('COM9')
     Runtime(cfg, restored)
     assert restored.rack_states[1]['last_confirmed_state'] == 'OPENED'

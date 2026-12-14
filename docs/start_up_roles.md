@@ -1,10 +1,7 @@
 # Khởi chạy và sử dụng hệ thống theo role
 
 Hướng dẫn cho người mới nhận repository, dùng Windows/PowerShell và chạy các
-lệnh từ **thư mục gốc `SmartInventory_ver2.0`**, trừ khi ghi khác. Tài liệu gốc
-trong repository là [START_UP.md](START_UP.md), không phải `start_up.md` trên
-filesystem phân biệt hoa/thường. Xem thêm [FIRST_TIME_CONFIG.md](FIRST_TIME_CONFIG.md)
-và [RBAC.md](RBAC.md).
+lệnh từ **thư mục gốc `SmartInventory_ver2.0`**, trừ khi ghi khác. Xem [cấu hình lần đầu](FIRST_TIME_CONFIG.md) và [phân quyền](RBAC.md).
 
 Luồng thực tế:
 
@@ -32,7 +29,7 @@ dùng MQTT; chỉ điền `SERVER_URL` không tạo kết nối MQTT.
 | Database/broker | PostgreSQL 16 và Mosquitto 2 từ `deploy/compose.yaml` |
 | TLS | OpenSSL trong PATH, CA/certificate broker |
 | Simulation | Driver cặp COM ảo; mỗi group kết nối dùng một cặp riêng |
-| REAL | Firmware/driver USB Serial ESP32 và phần cứng đấu nối theo [ESP32_USB_SERIAL.md](ESP32_USB_SERIAL.md) |
+| REAL | Firmware/driver USB Serial ESP32 và phần cứng đấu nối theo [Firmware ESP32](../ESP32/README.md) |
 
 ```powershell
 py -3.12 --version
@@ -193,15 +190,13 @@ SERIAL_ENABLED=true
 SERIAL_PORT=COM5
 SERIAL_GROUP_PORTS={}
 SERIAL_BAUDRATE=115200
-SERIAL_COMMAND_TIMEOUT=8
+HARDWARE_RACK_COUNT=6
+SERIAL_COMMAND_TIMEOUT=70
 SERIAL_RECONNECT_INTERVAL=3
 ```
 
-Giữ `HARDWARE_ENABLED=false` khi chưa có phần cứng. Adapter/firmware hiện nhận
-`OPEN`, `CLOSE`, `STOP`, `STATUS`, `RESET`, `PING`. Firmware hiện chỉ điều khiển
-**rack address 1**, dù topology IPC có 6 rack; rack khác trả `INVALID_RACK`.
-ESP32 hiện không hỗ trợ thông gió/đèn như Simulation. Không dùng lệnh Simulation
-HOME/VENTILATE/LIGHT thay cho lệnh REAL.
+Giữ `HARDWARE_ENABLED=false` khi chưa có phần cứng. V2 yêu cầu Master, Slave và
+Hardware IPC tương thích giao thức. Đặt `HARDWARE_RACK_COUNT=3` khi dùng `master_test`, hoặc `6` khi dùng `master`. Xem [kiểm tra kết nối và RESET](../ESP32/README.md#4-kiểm-tra-và-vận-hành).
 
 Simulation GUI không tự đọc `Simulation/.env.example`. Đặt process environment
 trước khi mở GUI (Simulation giữ đầu COM đối diện IPCSIM):
@@ -484,7 +479,7 @@ Serial trong test là bằng chứng driver COM/phần cứng thật đã hoạt
 | Device Serial unavailable/COM busy | Hai chương trình phải dùng hai đầu cặp COM riêng; đóng Serial Monitor, baud đúng, Start group. |
 | `Wait for a fresh, safe Simulation state` | Snapshot cơ khí chưa mới/safe hoặc còn workflow/fault. Chờ reconcile; Operator xử lý nguyên nhân và phục hồi theo UI. |
 | Resolve pending operation | Đối chiếu trạng thái thực tế, xác nhận thành công/thất bại theo bằng chứng. Không xóa operation/reset DB để bỏ khóa. |
-| REAL `INVALID_RACK` | Firmware hiện chỉ LOCAL_RACK=1; topology sáu rack không chứng minh firmware điều khiển cả sáu. |
+| REAL `INVALID_ADDRESS` hoặc báo lệch CAP | Đối chiếu địa chỉ và số Rack theo [cấu hình firmware](../ESP32/README.md#2-cấu-hình-firmware). |
 | REAL VENTILATE/LIGHT bị từ chối | Firmware chưa hỗ trợ; quyền Operator/Admin không mở rộng capability phần cứng. |
 | Container `Up` nhưng chức năng không chạy | `Up` không chứng minh DB, MQTT, sync, Serial hay cơ khí; kiểm đủ các bước ở mục 8. |
 
@@ -511,27 +506,19 @@ build IPCSIM frontend rồi restart IPC/IPCSIM để phục vụ bundle mới. C
 mới và đăng nhập lại nếu version tài khoản thay đổi. Không dùng reset-development,
 `down -v`, xóa SQLite hoặc sửa journal để khởi động/dừng bình thường.
 
-## Điểm khác với tài liệu cũ và phạm vi xác minh
+## 11. Sự cố và cảnh báo bảo trì IPCSIM
 
-- Tên file gốc thực tế là `START_UP.md`; file này đặt cạnh nó theo yêu cầu.
-- ESP32 đã hỗ trợ command/ACK/state qua USB Serial, thay cho mô tả telemetry-only
-  trong START_UP/FIRST_TIME_CONFIG cũ. REAL vẫn phụ thuộc phần cứng, các interlock,
-  cấu hình Hardware; VENTILATE/LIGHT chưa được firmware hỗ trợ.
-- Ba role hiện tại là Admin/Operator/Storekeeper; account demo mới là
-  demo-admin/demo-operator/demo-storekeeper, không còn demo-supervisor.
-- Edge login dùng snapshot local và version quyền; `SERVER_URL` không thay thế
-  cấu hình MQTT. Relative DB/CA paths tính từ thư mục `.env` của launcher.
-- Kết quả kiểm thử cụ thể và các phần chưa xác minh được ghi trong báo cáo bàn
-  giao. Cặp COM thật, firmware đã nạp, kết nối TLS deploy và toàn bộ luồng trên
-  máy mới vẫn cần người vận hành kiểm tra theo mục 8.
+Trang **Sự cố** ưu tiên trạng thái an toàn, các lỗi đang tồn tại, cảnh báo bảo trì và lịch sử từng lần lỗi. Chọn **Kiểm tra cabinet** để mở workflow phục hồi hiện có; trang Sự cố không reset hay gửi lệnh chuyển động.
 
-Lượt rà soát: suite Server đạt trên SQLite (98 pass, 5 skip) và PostgreSQL 16
-kiểm thử riêng (100 pass, 3 skip); pytest IPC/Simulation 352 pass, ba browser
-test Server/IPC đạt, hai frontend build thành công. MQTT TCP ba thiết bị đã
-kiểm tra được duplicate/reconnect/restart và replay PUT/PICK offline.
+Có thể thêm vào `IPCSIM/.env` và khởi động lại IPCSIM:
 
-Deployment có sẵn tại thời điểm rà soát đang thiếu `.env`/broker passwords và
-dùng image chỉ có migration đến 0003. Việc mở được trang login hoặc thấy container
-Up không chứng minh deployment đó đã chạy RBAC mới. Cần khôi phục cấu hình,
-build/migrate theo hướng dẫn và kiểm tra lại TLS/COM/phần cứng. Xem danh sách
-file và kết quả chi tiết tại [RBAC.md](RBAC.md).
+```dotenv
+REPEATED_FAULT_THRESHOLD=3
+REPEATED_FAULT_WINDOW_MINUTES=30
+```
+
+Một rack liên tục báo lỗi chỉ tính một occurrence, kể cả nhiều bản tin hoặc nhiều mã lỗi. Clear rồi lỗi lại mới tính lần tiếp theo. Mất kết nối không tạo occurrence, không xác nhận lỗi đã clear. Lịch sử có sẵn được đọc từ các snapshot đã đối chiếu; không dựng lỗi từ trạng thái giao tiếp.
+
+Ngưỡng mặc định là **3 lần/rack trong 30 phút**, áp dụng cửa sổ thời gian trượt. Cảnh báo còn sau khi lỗi clear và hết khi không còn đủ occurrence trong cửa sổ. **Xác nhận đã xem** lưu operator/thời gian, không xóa lịch sử, không xác nhận đã bảo trì và không tự khóa giao dịch. Một lần lỗi mới làm cảnh báo cần kiểm tra trở lại.
+
+Severity được chuẩn hóa tại `ipc_core/fault_service.py`: giữ severity hệ thống nếu có; nếu chưa có, policy backend xếp lỗi interlock vật cản/độ lệch/quá tải, mất tham chiếu và trạng thái cơ khí không khớp vào CRITICAL; lỗi còn lại vào ERROR. UI dùng INFO/WARNING/ERROR/CRITICAL từ backend.

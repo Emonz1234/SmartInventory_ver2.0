@@ -205,7 +205,8 @@ def device_command(request: Request, data: dict):
         with runtime.operation_lock:
             authorize(request, identity, 'cabinet.control', force=True)
             with runtime.store.transaction() as db:
-                if runtime.transactions.repo.active(db) and action != 'STOP':
+                if (runtime.transactions.repo.active(db) and
+                        action not in ({'STOP', 'RESET', 'STATUS'} if settings.DEVICE_TYPE == 'IPC' else {'STOP'})):
                     raise ValueError('Finish the active PUT/PICK before issuing another hardware command')
             state = runtime.store.execute_local(key, rack_id, action, runtime.send_checked)
     except ValueError as exc:

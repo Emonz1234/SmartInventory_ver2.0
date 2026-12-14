@@ -62,10 +62,8 @@ class SerialListener:
     async def process(self, raw: str, group=None):
         try:
             message = serial_manager.adapter.parse(raw)
-            if settings.DEVICE_TYPE == 'IPC':
-                serial_manager.observe(message)
-                if message.payload.get('command') == 'PING':
-                    return
+            if settings.DEVICE_TYPE == 'IPC' and not serial_manager.observe(message):
+                return
             if message.msg_type == 'simulation_state' and group is not None and message.payload.get('cabinet_index') != group:
                 raise ValueError('State snapshot outside configured Serial group')
             if group is not None and 'rack_id' in message.payload:

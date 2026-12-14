@@ -1,0 +1,13 @@
+flowchart LR
+  U["Django User"] --> G["Group"]
+  G --> D["RoleDefinition"]
+  G --> P["RolePermission"]
+  P --> X{"allowed / require"}
+  D --> X
+  S["Nguồn REAL / SIMULATION / ALL"] --> X
+  X --> W["Server view / service"]
+  X --> A["auth_records theo Device"]
+  A --> E["Edge cache / signed grant"]
+  E --> F["AuthService / operator permission"]
+  U --> I["Django session cho xác thực online"]
+  I --> F

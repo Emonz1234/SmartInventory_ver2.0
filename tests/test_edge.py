@@ -327,15 +327,17 @@ def test_envelope_topic_and_registry_identity():
         validate(topic("sim-a", "down", "sync"), msg, "sim-a", "IPC", "down")
 
 
-def test_serial_adapters_preserve_both_existing_protocols():
+def test_serial_adapters_keep_simulation_and_hardware_wire_protocols_distinct():
     command = {"address": 7, "action": "OPEN"}
     assert SimulationAdapter().encode(command) == "0|7|1"
     assert SimulationAdapter().encode({"address": 7, "action": "HOME"}) == "0|7|4"
-    assert HardwareAdapter().encode(command) == 'OPEN 7'
+    assert HardwareAdapter().encode({'address': 3, 'action': 'OPEN', 'command_id': 'edge-1'}) == 'CMD edge-1 3 OPEN'
+    with pytest.raises(ValueError, match='Invalid Serial rack address'):
+        HardwareAdapter().encode({**command, 'command_id': 'edge-1'})
     with pytest.raises(ValueError, match='does not support'):
         HardwareAdapter().encode({'address': 7, 'action': 'VENTILATE'})
     assert SimulationAdapter().parse("ENVSTT|7|22|60|80|Có").payload["smoke"] == 1
-    assert HardwareAdapter().parse('{"rack_id":7,"temperature":22}').msg_type == "telemetry"
+    assert HardwareAdapter().parse('{"rack_id":3,"temperature":22}').msg_type == "telemetry"
 
 
 def test_simulation_guard_rejection_replies_not_executed_without_serial_write(tmp_path):

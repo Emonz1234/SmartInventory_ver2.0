@@ -1,729 +1,492 @@
 #include <Arduino.h>
-#include <ESP32Servo.h>
 #include <DHT.h>
-#include <cstring>
-#include <cstdlib>
-#include <cmath>
-#include <esp_system.h>
 #include <WiFi.h>
-
-// Keep the AP credentials in this single Master configuration block.
-#define WIFI_SSID "SmartInventory"
-#define WIFI_PASSWORD "12345678"
-void onRemoteState(int rack, const char* commandId, const char* remoteState);
-void onRemoteError(int rack, const char* code);
+#include <cmath>
 #include "master_network.h"
+#include "sequence_planner.h"
 
-// =====================================================
-// 1. PIN CONFIGURATION
-// =====================================================
-constexpr int SERVO_PIN    = 13;
-constexpr int LIMIT_OPEN   = 32;
-constexpr int LIMIT_CLOSE  = 33;
-constexpr int LED_RED      = 26;
-// GPIO35 is input-only on the classic ESP32. Keep the alarm output on GPIO25.
-constexpr int BUZZER_PIN   = 25;
-constexpr int MQ2_PIN      = 34;
-constexpr int DHT_PIN      = 18;
-constexpr int IR_PIN       = 23;
+using namespace Firmware;
+using namespace MasterNet;
 
-// Most LM393 IR obstacle modules output LOW when detecting an object/person.
-// Change to HIGH if your specific module uses active-HIGH output.
-constexpr int IR_ACTIVE_LEVEL = LOW;
+DHT dht(Dht, DHT11);
+LineReader serialReader;
+History<16> history;
+History<8> statusHistory;
+Request active;
+Plan plan;
+Position stepBaseline[MaxRacks + 1]{};
+int stepIndex = 0;
+char stepId[IdSize]{};
+uint32_t sequenceAt = 0, stepAt = 0, ipcAt = 0, gasAt = 0, dhtAt = 0;
+enum class MasterState { Initializing, Idle, Executing, Stopping, RecoveryRequired, Recovering };
+MasterState masterState = MasterState::Initializing;
+uint32_t faultStopAt = 0;
+bool stepAck = false, stepState = false, ipcAlive = false, alarmLatched = false;
 
-constexpr int OPEN_PWM       = 1300;
-constexpr int STOP_PWM       = 1500;
-constexpr int CLOSE_PWM      = 1700;
-constexpr int MQ2_THRESHOLD  = 2000;
+bool recoveryRequired() { return masterState != MasterState::Idle && masterState != MasterState::Executing; }
+const char* interlock = nullptr;
+char ipcSession[IdSize]{};
+const char* stepError = nullptr;
+char remoteError[32]{};
+int gasValue = 0;
+char controlIds[MaxRacks + 1][IdSize]{};
+bool controlAck[MaxRacks + 1]{};
+bool controlState[MaxRacks + 1]{};
+bool controlDone[MaxRacks + 1]{};
 
-constexpr unsigned long MOVE_TIMEOUT       = 5000;
-constexpr unsigned long MQ2_SAMPLE_MS      = 100;
-constexpr unsigned long DHT_SAMPLE_MS      = 2000;
+struct SerialOutput {
+  char data[32][224];
+  unsigned head = 0, count = 0, offset = 0;
+  bool overflow = false;
+  template<typename... Args>
+  void emit(const char* format, Args... args) {
+    if (count == 32) { overflow = true; return; }
+    snprintf(data[(head + count) % 32], sizeof(data[0]), format, args...);
+    ++count;
+  }
+  void emit(const char* line) { emit("%s", line); }
+  void flush() {
+    if (!count) return;
+    const int available = Serial.availableForWrite();
+    if (available <= 0) return;
+    const size_t remaining = strlen(data[head]) - offset;
+    const size_t amount = remaining < static_cast<size_t>(available) ? remaining : available;
+    offset += Serial.write(reinterpret_cast<const uint8_t*>(data[head] + offset), amount);
+    if (!data[head][offset]) { head = (head + 1) % 32; --count; offset = 0; }
+  }
+} output;
 
-constexpr int LOCAL_RACK = 1;
+bool isMove(const Request& request) { return eq(request.action, "OPEN") || eq(request.action, "CLOSE"); }
 
-// =====================================================
-// 2. DEVICES
-// =====================================================
-Servo servo;
-DHT dht(DHT_PIN, DHT11);
+const char* display(Position position, Motion motion) {
+  if (motion == Motion::Fault || position == Position::Invalid) return "ERROR";
+  if (motion != Motion::Idle) return motionName(motion);
+  return positionName(position);
+}
 
-// =====================================================
-// 3. SYSTEM STATE
-// =====================================================
-enum RackState {
-  UNKNOWN,
-  CLOSED,
-  OPENING,
-  OPENED,
-  CLOSING,
-  STOPPED,
-  ERROR
-};
+bool fresh(const Peer* peer) {
+  return peer && peer->ready && !elapsed(millis(), peer->responseAt, LinkTimeout);
+}
 
-RackState state = UNKNOWN;
-const char* fault = nullptr;
+void emitState(const char* id, int rack) {
+  const char* state = "UNKNOWN";
+  if (rack != MasterRack) {
+    auto* peer = peerFor(rack);
+    if (fresh(peer)) state = display(peer->position, peer->motion);
+  }
+  output.emit("STATE %s %d %s\n", id, rack, state);
+}
 
-unsigned long motionStarted = 0;
-unsigned long sensorRead = 0;
-unsigned long mq2LastRead = 0;
+void replay(const Request& request) {
+  if (request.accepted) output.emit("ACK %s %d %s\n", request.id, request.rack, request.action);
+  if (request.error) output.emit("ERROR %s %d %s\n", request.id, request.rack, request.error);
+  if (request.result) output.emit("RESULT %s %d %s\n", request.id, request.rack, request.result);
+}
 
-int mq2 = 0;
-float temperature = 0.0f;
-float humidity = 0.0f;
+void finish(const char* result, const char* error = nullptr) {
+  active.result = result;
+  active.error = error;
+  if (error) output.emit("ERROR %s %d %s\n", active.id, active.rack, error);
+  output.emit("RESULT %s %d %s\n", active.id, active.rack, result);
+  history.save(active);
+  active = Request{};
+  stepId[0] = 0;
+}
 
-bool dhtValid = false;
-
-// Sequence controller: only one cabinet may move at a time.
-constexpr unsigned long SEQUENCE_STEP_TIMEOUT_MS = 9000;
-struct SequenceControl {
-  bool active = false;
-  bool opening = true;
-  int targetRack = 0;
-  int racks[3] = {0, 0, 0};
-  uint8_t count = 0;
-  uint8_t index = 0;
-  unsigned long stepStartedAt = 0;
-  char expectedRemoteId[40] = "";
-};
-SequenceControl sequence;
-
-void failSequence(const char* reason, int rack, bool sendStop);
-void sequenceStepComplete(int rack, const char* reachedState);
-void startNextSequenceStep();
-
-char line[64];
-size_t lineLength = 0;
-bool overflow = false;
-
-// =====================================================
-// 4. RESET DIAGNOSTICS
-// =====================================================
-const char* resetReasonText(esp_reset_reason_t reason) {
-  switch (reason) {
-    case ESP_RST_POWERON:
-      return "POWER_ON";
-    case ESP_RST_EXT:
-      return "EXTERNAL";
-    case ESP_RST_SW:
-      return "SOFTWARE";
-    case ESP_RST_PANIC:
-      return "PANIC";
-    case ESP_RST_INT_WDT:
-      return "INT_WDT";
-    case ESP_RST_TASK_WDT:
-      return "TASK_WDT";
-    case ESP_RST_WDT:
-      return "WDT";
-    case ESP_RST_DEEPSLEEP:
-      return "DEEPSLEEP";
-    case ESP_RST_BROWNOUT:
-      return "BROWNOUT";
-    case ESP_RST_SDIO:
-      return "SDIO";
-    default:
-      return "OTHER";
+void stopAll() {
+  for (auto& peer : peers) {
+    if (!peer.rack || !peer.client.connected()) continue;
+    char id[IdSize];
+    makeId(id, sizeof(id));
+    command(peer, id, "STOP");
   }
 }
 
-// =====================================================
-// 5. SERIAL PROTOCOL
-// =====================================================
-const char* stateText() {
-  static const char* names[] = {
-    "UNKNOWN",
-    "CLOSED",
-    "OPENING",
-    "OPENED",
-    "CLOSING",
-    "STOPPED",
-    "ERROR"
-  };
-
-  return names[state];
+void fail(const char* code, const char* result = "FAILED") {
+  masterState = MasterState::Stopping;
+  faultStopAt = millis();
+  if (!eq(code, "STOPPED")) alarmLatched = true;
+  stopAll();
+  if (active.id[0]) finish(result, code);
 }
 
-void emitState() {
-  Serial.printf(
-    "STATE %d %s\n",
-    LOCAL_RACK,
-    stateText()
-  );
+void MasterNet::onLost(int rack, const char* reason) {
+  output.emit("STATE - %d UNKNOWN\n", rack);
+  output.emit("ERROR - %d %s\n", rack, reason);
+  fail(reason);
 }
 
-void setState(RackState next) {
-  state = next;
-  emitState();
-}
-
-void reportError(int rack, const char* code) {
-  Serial.printf("ERROR %d %s\n", rack, code);
-}
-
-void stopServo() {
-  servo.writeMicroseconds(STOP_PWM);
-}
-
-// =====================================================
-// 5A. SEQUENTIAL CABINET CONTROL
-// OPEN 1: rack 3 -> rack 2 -> rack 1
-// OPEN 2: rack 3 -> rack 2
-// OPEN 3: rack 3 only
-// CLOSE reverses the corresponding order.
-// =====================================================
-int sequenceCurrentRack() {
-  if (!sequence.active || sequence.index >= sequence.count) return 0;
-  return sequence.racks[sequence.index];
-}
-
-bool sequenceContainsRack(int rack) {
-  if (!sequence.active) return false;
-  for (uint8_t i = 0; i < sequence.count; ++i) {
-    if (sequence.racks[i] == rack) return true;
+const char* groupState(Position* positions, bool resetting = false) {
+  for (int rack = FirstMobile; rack <= RackCount; ++rack) {
+    const auto* peer = peerFor(rack);
+    if (!fresh(peer)) return "SLAVE_OFFLINE";
+    if (peer->presence == Presence::Detected) return "PERSON_DETECTED";
+    if (AutomaticMovementEnabled && peer->presence != Presence::Clear) return "GUARD_UNKNOWN";
+    const Motion motion = peer->motion;
+    const Position position = peer->position;
+    if (moving(motion)) return "BUSY";
+    if (!resetting && motion != Motion::Idle) return "RECOVERY_REQUIRED";
+    if (!endpoint(position)) return "POSITION_UNKNOWN";
+    positions[rack] = position;
   }
-  return false;
-}
-
-void failSequence(const char* reason, int rack, bool sendStop) {
-  if (!sequence.active) return;
-
-  const int target = sequence.targetRack;
-  const int current = sequenceCurrentRack();
-  sequence.active = false; // Set inactive before sending STOP to prevent callback recursion.
-
-  if (sendStop && (current == 2 || current == 3)) {
-    MasterNet::routeSerial("STOP", current);
-  }
-  if (current == LOCAL_RACK && (state == OPENING || state == CLOSING)) {
-    stopServo();
-    if (state != ERROR && fault == nullptr) setState(STOPPED);
-  }
-
-  Serial.printf("SEQUENCE_FAILED target=%d step=%d reason=%s\n",
-                target, rack, reason ? reason : "UNKNOWN");
-  reportError(target, "SEQUENCE_FAILED");
-}
-
-void sequenceStepComplete(int rack, const char* reachedState) {
-  if (!sequence.active || sequenceCurrentRack() != rack || reachedState == nullptr) return;
-
-  const char* expected = sequence.opening ? "OPENED" : "CLOSED";
-  if (strcmp(reachedState, expected) == 0) {
-    ++sequence.index;
-    if (sequence.index >= sequence.count) {
-      sequence.active = false;
-      return;
-    }
-    startNextSequenceStep();
-    return;
-  }
-
-  if (strcmp(reachedState, "ERROR") == 0) {
-    failSequence("RACK_ERROR", rack, false);
-  }
-}
-
-void startNextSequenceStep() {
-  if (!sequence.active) return;
-  if (sequence.index >= sequence.count) {
-    sequence.active = false;
-    return;
-  }
-
-  const int rack = sequenceCurrentRack();
-  const char* action = sequence.opening ? "OPEN" : "CLOSE";
-  sequence.stepStartedAt = millis();
-  sequence.expectedRemoteId[0] = '\0';
-
-  if (fault != nullptr || state == ERROR) {
-    failSequence(fault ? fault : "MASTER_ERROR", rack, false);
-    return;
-  }
-
-  if (rack == LOCAL_RACK) {
-    if (state == OPENING || state == CLOSING) {
-      failSequence("BUSY", rack, false);
-      return;
-    }
-
-    const int targetLimit = sequence.opening ? LIMIT_OPEN : LIMIT_CLOSE;
-    if (digitalRead(targetLimit) == LOW) {
-      setState(sequence.opening ? OPENED : CLOSED);
-      sequenceStepComplete(rack, stateText());
-      return;
-    }
-
-    motionStarted = millis();
-    setState(sequence.opening ? OPENING : CLOSING);
-    servo.writeMicroseconds(sequence.opening ? OPEN_PWM : CLOSE_PWM);
-    return;
-  }
-
-  if (!MasterNet::routeSerial(action, rack, sequence.expectedRemoteId,
-                              sizeof(sequence.expectedRemoteId))) {
-    failSequence("COMMUNICATION_ERROR", rack, false);
-  }
-}
-
-void beginSequence(bool opening, int targetRack) {
-  if (sequence.active) {
-    reportError(targetRack, "BUSY");
-    return;
-  }
-  if (fault != nullptr || state == ERROR) {
-    reportError(targetRack, fault ? fault : "MASTER_ERROR");
-    return;
-  }
-
-  sequence.active = true;
-  sequence.opening = opening;
-  sequence.targetRack = targetRack;
-  sequence.index = 0;
-  sequence.count = 0;
-
-  if (targetRack == 1) {
-    const int openOrder[] = {3, 2, 1};
-    const int closeOrder[] = {1, 2, 3};
-    const int* order = opening ? openOrder : closeOrder;
-    sequence.count = 3;
-    for (uint8_t i = 0; i < sequence.count; ++i) sequence.racks[i] = order[i];
-  } else if (targetRack == 2) {
-    const int openOrder[] = {3, 2};
-    const int closeOrder[] = {2, 3};
-    const int* order = opening ? openOrder : closeOrder;
-    sequence.count = 2;
-    for (uint8_t i = 0; i < sequence.count; ++i) sequence.racks[i] = order[i];
-  } else if (targetRack == 3) {
-    sequence.racks[0] = 3;
-    sequence.count = 1;
-  } else {
-    sequence.active = false;
-    reportError(targetRack, "INVALID_RACK");
-    return;
-  }
-
-  // Preserve the existing IPC acknowledgement contract for the requested target.
-  Serial.printf("ACK %s %d\n", opening ? "OPEN" : "CLOSE", targetRack);
-  startNextSequenceStep();
-}
-
-void abortSequence() {
-  if (!sequence.active) return;
-  const int current = sequenceCurrentRack();
-  sequence.active = false;
-  if (current == 2 || current == 3) {
-    MasterNet::routeSerial("STOP", current);
-  } else if (current == LOCAL_RACK) {
-    stopServo();
-    if (state != ERROR && fault == nullptr) setState(STOPPED);
-  }
-}
-
-void onRemoteState(int rack, const char* commandId, const char* remoteState) {
-  if (!sequence.active || sequenceCurrentRack() != rack || remoteState == nullptr) return;
-  if (strcmp(remoteState, "ERROR") == 0) {
-    failSequence("RACK_ERROR", rack, false);
-    return;
-  }
-  // Ignore delayed state frames from previous commands or reconnect-time STATUS.
-  if (sequence.expectedRemoteId[0] == '\0' || commandId == nullptr ||
-      strcmp(commandId, sequence.expectedRemoteId) != 0) return;
-  sequenceStepComplete(rack, remoteState);
-}
-
-void onRemoteError(int rack, const char* code) {
-  if (!sequence.active || !sequenceContainsRack(rack)) return;
-  failSequence(code ? code : "REMOTE_ERROR", rack, false);
-}
-
-void checkSequenceTimeout() {
-  if (!sequence.active) return;
-  if (millis() - sequence.stepStartedAt >= SEQUENCE_STEP_TIMEOUT_MS) {
-    failSequence("SEQUENCE_STEP_TIMEOUT", sequenceCurrentRack(), true);
-  }
-}
-
-// =====================================================
-// 6. MQ2 SENSOR
-// =====================================================
-void updateMQ2(bool force = false) {
-  unsigned long now = millis();
-
-  if (force || now - mq2LastRead >= MQ2_SAMPLE_MS) {
-    mq2LastRead = now;
-    mq2 = analogRead(MQ2_PIN);
-  }
-}
-
-// =====================================================
-// 7. SAFETY
-// =====================================================
-const char* hazard() {
-  bool openLimitActive =
-    digitalRead(LIMIT_OPEN) == LOW;
-
-  bool closeLimitActive =
-    digitalRead(LIMIT_CLOSE) == LOW;
-
-  if (openLimitActive && closeLimitActive) {
-    return "LIMIT_CONFLICT";
-  }
-
-  if (mq2 >= MQ2_THRESHOLD) {
-    return "SMOKE_ALARM";
-  }
-
-  // Safety interlock: stop cabinet movement when a person is detected.
-  if (digitalRead(IR_PIN) == IR_ACTIVE_LEVEL) {
-    return "PERSON_DETECTED";
-  }
-
   return nullptr;
 }
 
-void latchError(const char* code) {
-  stopServo();
-
-  bool changed =
-    state != ERROR ||
-    fault == nullptr ||
-    strcmp(fault, code) != 0;
-
-  fault = code;
-  state = ERROR;
-
-  digitalWrite(LED_RED, HIGH);
-  digitalWrite(BUZZER_PIN, HIGH);
-
-  if (changed) {
-    reportError(LOCAL_RACK, code);
-    emitState();
-  }
-
-  if (sequence.active) {
-    const int activeRack = sequenceCurrentRack();
-    failSequence(code, activeRack, activeRack == 2 || activeRack == 3);
-  }
-}
-
-void checkSafety(bool forceMq2 = false) {
-  updateMQ2(forceMq2);
-
-  const char* danger = hazard();
-
-  if (danger != nullptr) {
-    latchError(danger);
-  }
-}
-
-// =====================================================
-// 8. POSITION AND MOTION
-// =====================================================
-RackState positionState() {
-  bool openLimitActive =
-    digitalRead(LIMIT_OPEN) == LOW;
-
-  bool closeLimitActive =
-    digitalRead(LIMIT_CLOSE) == LOW;
-
-  if (openLimitActive && closeLimitActive) {
-    return ERROR;
-  }
-
-  if (openLimitActive) {
-    return OPENED;
-  }
-
-  if (closeLimitActive) {
-    return CLOSED;
-  }
-
-  return UNKNOWN;
-}
-
-void updateMotion() {
-  if (state != OPENING && state != CLOSING) {
-    return;
-  }
-
-  bool opening = (state == OPENING);
-
-  int activeLimit =
-    opening ? LIMIT_OPEN : LIMIT_CLOSE;
-
-  if (digitalRead(activeLimit) == LOW) {
-    stopServo();
-    setState(opening ? OPENED : CLOSED);
-    sequenceStepComplete(LOCAL_RACK, stateText());
-    return;
-  }
-
-  if (millis() - motionStarted >= MOVE_TIMEOUT) {
-    latchError(
-      opening ? "OPEN_TIMEOUT" : "CLOSE_TIMEOUT"
-    );
-  }
-}
-
-// =====================================================
-// 9. SERIAL COMMAND HANDLER
-// Commands: PING, STATUS, OPEN, CLOSE, STOP, RESET
-// =====================================================
-void processCommand(char* input) {
-  char* save = nullptr;
-  char* command = strtok_r(input, " \t\r", &save);
-  if (command == nullptr) return;
-
-  char* id = strtok_r(nullptr, " \t\r", &save);
-  if (strcmp(command, "PING") == 0 && id == nullptr) {
-    Serial.println("PONG");
-    return;
-  }
-
-  char* end = nullptr;
-  long rack = id ? strtol(id, &end, 10) : 0;
-  if (id == nullptr || *id == '\0' || end == id || *end != '\0' ||
-      rack < 1 || rack > 3 || strtok_r(nullptr, " \t\r", &save) != nullptr) {
-    reportError(0, "INVALID_COMMAND");
-    return;
-  }
-
-  const bool opening = strcmp(command, "OPEN") == 0;
-  const bool closing = strcmp(command, "CLOSE") == 0;
-  const bool stopping = strcmp(command, "STOP") == 0;
-  const bool resetting = strcmp(command, "RESET") == 0;
-  const bool status = strcmp(command, "STATUS") == 0;
-  if (!opening && !closing && !stopping && !resetting && !status) {
-    reportError((int)rack, "INVALID_COMMAND");
-    return;
-  }
-
-  if (status) {
-    if (rack == LOCAL_RACK) {
-      Serial.printf("STATUS %d %s %d %d %d\n", LOCAL_RACK, stateText(),
-                    digitalRead(LIMIT_OPEN) == LOW,
-                    digitalRead(LIMIT_CLOSE) == LOW, mq2);
-      if (fault != nullptr) reportError(LOCAL_RACK, fault);
-    } else {
-      MasterNet::routeSerial("STATUS", (int)rack);
-    }
-    return;
-  }
-
-  if (stopping) {
-    if (sequence.active) {
-      abortSequence();
-      Serial.printf("ACK STOP %ld\n", rack);
+void MasterNet::onFrame(Peer& peer, const char* kind, const char* id, const char* value) {
+  if (eq(kind, "STATE") && eq(id, peer.probe)) {
+    if (!snapshot(peer, value)) return;
+    const bool wasReady = peer.ready;
+    peer.responseAt = millis();
+    peer.ready = true;
+    if (!wasReady) emitState("-", peer.rack);
+    if (peer.presence == Presence::Detected && active.id[0] && !eq(active.action, "STOP")) {
+      fail("PERSON_DETECTED");
       return;
     }
-    if (rack == 2 || rack == 3) {
-      MasterNet::routeSerial("STOP", (int)rack);
-      return;
+    if (peer.motion == Motion::Fault &&
+        (masterState == MasterState::Idle || masterState == MasterState::Executing ||
+         masterState == MasterState::Recovering)) {
+      output.emit("ERROR - %d %s\n", peer.rack, peer.fault);
+      fail(peer.fault);
     }
-    Serial.printf("ACK STOP %ld\n", rack);
-    stopServo();
-    setState(fault != nullptr ? ERROR : STOPPED);
     return;
   }
-
-  if (resetting) {
-    if (sequence.active) {
-      reportError((int)rack, "BUSY");
-      return;
-    }
-    if (rack == 2 || rack == 3) {
-      MasterNet::routeSerial("RESET", (int)rack);
-      return;
-    }
-
-    Serial.printf("ACK RESET %ld\n", rack);
-    stopServo();
-    checkSafety(true);
-    const char* danger = hazard();
-    if (danger != nullptr) {
-      latchError(danger);
-      return;
-    }
-    fault = nullptr;
-    digitalWrite(LED_RED, LOW);
-    digitalWrite(BUZZER_PIN, LOW);
-    setState(positionState());
+  if (eq(id, "-") && eq(kind, "ERROR") && eq(value, "LIMIT_CONFLICT")) {
+    output.emit("ERROR - %d LIMIT_CONFLICT\n", peer.rack);
+    fail("LIMIT_CONFLICT");
     return;
   }
+  if (!active.id[0]) return;
+  const bool movement = isMove(active);
+  const int rack = peer.rack;
+  if (movement) {
+    if (stepIndex >= plan.count || plan.racks[stepIndex] != rack || !eq(id, stepId)) return;
+  } else if (!controlIds[rack][0] || !eq(id, controlIds[rack]) || controlDone[rack]) return;
 
-  // Every movement command is gated by the Master safety interlock, including
-  // commands addressed to remote slaves.
-  checkSafety();
-  if (fault != nullptr || state == ERROR) {
-    reportError((int)rack, fault ? fault : "MASTER_ERROR");
+  bool& acknowledged = movement ? stepAck : controlAck[rack];
+  bool& matchedState = movement ? stepState : controlState[rack];
+  const char* verb = movement ? (plan.destination[rack] == Position::Opened ? "OPEN" : "CLOSE") : active.action;
+  if (eq(kind, "ACK") && eq(value, verb)) acknowledged = true;
+  if (eq(kind, "ERROR") && validId(value) && strlen(value) < sizeof(remoteError)) {
+    snprintf(remoteError, sizeof(remoteError), "%s", value);
+    stepError = remoteError;
+  }
+  if (eq(kind, "STATE") && snapshot(peer, value)) {
+    matchedState = movement ? peer.motion == Motion::Idle && peer.position == plan.destination[rack]
+                   : eq(verb, "RESET") ? peer.motion == Motion::Idle && endpoint(peer.position)
+                   : !moving(peer.motion);
+    emitState(active.id, rack);
+  }
+  if (!eq(kind, "RESULT")) return;
+  if (!eq(value, "SUCCESS") || !acknowledged || !matchedState) {
+    fail(stepError ? stepError : "SEQUENCE_FAILED");
     return;
   }
-  if (sequence.active) {
-    reportError((int)rack, "BUSY");
-    return;
-  }
-
-  if (rack == 1 || rack == 2) {
-    beginSequence(opening, (int)rack);
-    return;
-  }
-
-  // Rack 3 remains directly addressable for maintenance/diagnostics.
-  MasterNet::routeSerial(command, (int)rack);
+  if (movement) {
+    stepBaseline[rack] = plan.destination[rack];
+    ++stepIndex;
+    stepId[0] = 0;
+  } else controlDone[rack] = true;
 }
 
-// =====================================================
-// 10. SERIAL INPUT
-// =====================================================
-void handleSerial() {
-  // Bound serial work to preserve safety responsiveness.
-  for (
-    int budget = 0;
-    budget < 64 && Serial.available();
-    ++budget
-  ) {
-    char c = (char)Serial.read();
+void updateSafety() {
+  const uint32_t now = millis();
+  if (elapsed(now, gasAt, GasPeriod)) {
+    gasAt = now;
+    gasValue = analogRead(Gas);
+  }
+  const char* danger = EstopPin >= 0 && digitalRead(EstopPin) == LOW ? "ESTOP_ACTIVE" :
+                       gasValue >= GasThreshold ? "GAS_ALERT" :
+                       digitalRead(Ir) == LOW ? "PERSON_DETECTED" : nullptr;
+  const bool idlePresence = danger && eq(danger, "PERSON_DETECTED") && !active.id[0];
+  if (danger && danger != interlock && !idlePresence) {
+    output.emit("ERROR - %d %s\n", MasterRack, danger);
+    fail(danger);
+  }
+  interlock = danger;
+  if (ipcAlive && elapsed(now, ipcAt, IpcLinkTimeout)) {
+    ipcAlive = false;
+    fail("HEARTBEAT_TIMEOUT");
+  }
+  if (output.overflow) {
+    output.overflow = false;
+    ipcAlive = false;
+    if (!recoveryRequired() || active.id[0]) fail("COMMUNICATION_LOST");
+  }
+  const bool faultLed = alarmLatched ? now % FaultLedPeriod < FaultLedPeriod / 2 : recoveryRequired();
+  digitalWrite(Led, faultLed ? HIGH : LOW);
+  const bool warning = active.id[0] && isMove(active);
+  if (MotionLedPin >= 0) {
+    const bool flash = (now - sequenceAt) % MotionLedPeriod < MotionLedPeriod / 2;
+    digitalWrite(MotionLedPin, warning && flash ? HIGH : LOW);
+  }
+  digitalWrite(Buzzer, alarmLatched || (interlock && !idlePresence) ||
+               (warning && !elapsed(now, sequenceAt, PreMotionBuzzer)) ? HIGH : LOW);
+}
 
-    if (c == '\n') {
-      if (overflow) {
-        reportError(0, "INVALID_COMMAND");
-      } else {
-        line[lineLength] = '\0';
-        processCommand(line);
+void runSequence(uint32_t now) {
+  if (!active.id[0]) {
+    if (masterState == MasterState::Stopping) {
+      bool stopped = true;
+      for (int rack = FirstMobile; rack <= RackCount; ++rack) {
+        auto* peer = peerFor(rack);
+        if (!fresh(peer) || moving(peer->motion) || now - peer->responseAt >= now - faultStopAt) {
+          stopped = false;
+          break;
+        }
       }
-
-      lineLength = 0;
-      overflow = false;
-    } else if (c == '\0') {
-      overflow = true;
-    } else if (
-      lineLength < sizeof(line) - 1 &&
-      !overflow
-    ) {
-      line[lineLength++] = c;
-    } else {
-      overflow = true;
+      if (stopped || elapsed(now, faultStopAt, StepTimeout)) masterState = MasterState::RecoveryRequired;
     }
+    return;
+  }
+  if (!eq(active.action, "STOP") && (!ipcAlive || interlock)) {
+    fail(interlock ? interlock : "HEARTBEAT_TIMEOUT");
+    return;
+  }
+  if (elapsed(now, sequenceAt, SequenceTimeout)) { fail("SEQUENCE_TIMEOUT"); return; }
+  if (!isMove(active)) {
+    bool complete = true;
+    for (int rack = FirstMobile; rack <= RackCount; ++rack) {
+      if (controlDone[rack]) continue;
+      complete = false;
+      if (!controlAck[rack] && elapsed(now, sequenceAt, AckTimeout)) {
+        fail("ACK_TIMEOUT");
+        return;
+      }
+    }
+    if (!complete && elapsed(now, sequenceAt, StepTimeout)) { fail("STEP_TIMEOUT"); return; }
+    if (complete) {
+      if (eq(active.action, "RESET")) {
+        Position positions[MaxRacks + 1]{};
+        const char* error = interlock ? interlock : groupState(positions);
+        Plan check;
+        if (!error) error = planEndpoints(positions, RackCount, MasterRack, false, check);
+        if (error) { fail(error); return; }
+        masterState = MasterState::Idle;
+        alarmLatched = false;
+      } else masterState = MasterState::RecoveryRequired;
+      finish("SUCCESS");
+    }
+    return;
+  }
+  if (!elapsed(now, sequenceAt, PreMotionWarning)) return;
+  if (stepId[0]) {
+    const int rack = plan.racks[stepIndex];
+    for (int other = FirstMobile; other <= RackCount; ++other) {
+      auto* peer = peerFor(other);
+      if (!fresh(peer)) { fail("SLAVE_OFFLINE"); return; }
+      if (AutomaticMovementEnabled && peer->presence != Presence::Clear) {
+        fail(peer->presence == Presence::Detected ? "PERSON_DETECTED" : "GUARD_UNKNOWN");
+        return;
+      }
+      if (other == rack) continue;
+      if (peer->motion != Motion::Idle ||
+          peer->position != stepBaseline[other]) {
+        fail("POSITION_CHANGED");
+        return;
+      }
+    }
+    if (stepId[0] && elapsed(now, stepAt, !stepAck ? AckTimeout : StepTimeout))
+      fail(!stepAck ? "ACK_TIMEOUT" : "STEP_TIMEOUT");
+    return;
+  }
+  Position positions[MaxRacks + 1]{};
+  const char* error = interlock ? interlock : groupState(positions);
+  if (error) { fail(error); return; }
+  for (int rack = FirstMobile; stepIndex && rack <= RackCount; ++rack) {
+    if (positions[rack] != stepBaseline[rack]) { fail("POSITION_CHANGED"); return; }
+  }
+  Plan remaining;
+  error = planEndpoints(positions, RackCount, active.rack, eq(active.action, "OPEN"), remaining);
+  if (error || remaining.count != plan.count - stepIndex) {
+    fail(error ? error : "SEQUENCE_FAILED");
+    return;
+  }
+  for (int rack = FirstMobile; rack <= RackCount; ++rack) {
+    if (remaining.destination[rack] != plan.destination[rack]) { fail("SEQUENCE_FAILED"); return; }
+  }
+  for (int index = 0; index < remaining.count; ++index) {
+    if (remaining.racks[index] != plan.racks[stepIndex + index]) { fail("SEQUENCE_FAILED"); return; }
+  }
+  if (!remaining.count) {
+    masterState = MasterState::Idle;
+    finish("SUCCESS");
+    return;
+  }
+
+  const int rack = plan.racks[stepIndex];
+  const bool opening = plan.destination[rack] == Position::Opened;
+  memcpy(stepBaseline, positions, sizeof(stepBaseline));
+  stepAt = now;
+  stepAck = false;
+  stepState = false;
+  stepError = nullptr;
+  makeId(stepId, sizeof(stepId));
+  if (!command(*peerFor(rack), stepId, opening ? "OPEN" : "CLOSE")) fail("COMMUNICATION_LOST");
+}
+
+void handleSerial(char* line) {
+  if (line && eq(line, "PING")) {
+    ipcAt = millis();
+    ipcAlive = ipcSession[0];
+    output.emit("PONG\n");
+    output.emit("CAP V2 %d %s %08lx%08lx %s\n", RackCount,
+                AutomaticMovementEnabled ? "CABINET" : "MONITOR",
+                (unsigned long)boot[0], (unsigned long)boot[1],
+                recoveryRequired() ? "RECOVERY_REQUIRED" : "READY");
+    return;
+  }
+  if (line && strncmp(line, "HELLO ", 6) == 0 && validId(line + 6)) {
+    if (ipcSession[0] && !eq(ipcSession, line + 6)) {
+      ipcAlive = false;
+      fail("COMMUNICATION_LOST", "ABORTED");
+    }
+    snprintf(ipcSession, sizeof(ipcSession), "%s", line + 6);
+    return;
+  }
+  const char* fields[4];
+  if (!split(line, fields, 4) || !eq(fields[0], "CMD") ||
+      !validId(fields[1]) || strlen(fields[3]) >= sizeof(Request::action)) {
+    output.emit("ERROR - 0 INVALID_FRAME\n");
+    return;
+  }
+  const char* id = fields[1];
+  const int rack = rackNumber(fields[2]);
+  const char* action = fields[3];
+  const Request* prior = eq(active.id, id) ? &active : history.find(id);
+  if (!prior) prior = statusHistory.find(id);
+  if (prior) {
+    if (prior->matches(rack, action)) {
+      if (prior->accepted && eq(action, "STATUS")) {
+        output.emit("ACK %s %d STATUS\n", id, rack);
+        emitState(id, rack);
+        output.emit("RESULT %s %d SUCCESS\n", id, rack);
+      } else replay(*prior);
+    }
+    else {
+      output.emit("ERROR %s %d DUPLICATE_ID_CONFLICT\n", id, rack);
+      output.emit("RESULT %s %d REJECTED\n", id, rack);
+    }
+    if (rack == MasterRack && eq(action, "STOP") && !eq(active.action, "STOP"))
+      fail("STOPPED", "ABORTED");
+    return;
+  }
+  Request request;
+  request.assign(id, rack, action);
+  const bool stop = eq(action, "STOP"), reset = eq(action, "RESET"), status = eq(action, "STATUS");
+  Position positions[MaxRacks + 1]{};
+  if (!rack || rack > RackCount) request.error = "INVALID_ADDRESS";
+  else if (!isMove(request) && !stop && !reset && !status) request.error = "UNSUPPORTED_ACTION";
+  else if ((reset || stop) && rack != MasterRack) request.error = "INVALID_ADDRESS";
+  else if (!status && !stop && !ipcAlive) request.error = "HEARTBEAT_TIMEOUT";
+  else if (!status && !stop && active.id[0]) request.error = "BUSY";
+  else if (isMove(request) && !AutomaticMovementEnabled) request.error = "UNSUPPORTED_ACTION";
+  else if ((isMove(request) || reset) && interlock) request.error = interlock;
+  else if (isMove(request) && recoveryRequired()) request.error = "RECOVERY_REQUIRED";
+  else if (isMove(request) || reset) {
+    request.error = groupState(positions, reset);
+    if (!request.error && masterState == MasterState::Stopping) request.error = "BUSY";
+    Plan check;
+    if (!request.error)
+      request.error = planEndpoints(positions, RackCount, rack, isMove(request) && eq(action, "OPEN"),
+                                    isMove(request) ? plan : check);
+  }
+  if (request.error || status) {
+    request.accepted = !request.error;
+    request.result = request.error ? "REJECTED" : "SUCCESS";
+    if (status) statusHistory.save(request);
+    else history.save(request);
+    if (status && !request.error) {
+      output.emit("ACK %s %d STATUS\n", id, rack);
+      emitState(id, rack);
+      output.emit("RESULT %s %d SUCCESS\n", id, rack);
+    } else replay(request);
+    return;
+  }
+  if (stop) {
+    masterState = MasterState::Stopping;
+    if (active.id[0]) finish("ABORTED", "STOPPED");
+  }
+  active = request;
+  active.accepted = true;
+  replay(active);
+  sequenceAt = millis();
+  stepIndex = 0;
+  stepError = nullptr;
+  if (isMove(active)) {
+    masterState = MasterState::Executing;
+    return;
+  }
+  if (reset) masterState = MasterState::Recovering;
+  bool offline = false;
+  for (int remote = FirstMobile; remote <= RackCount; ++remote) {
+    controlAck[remote] = controlState[remote] = controlDone[remote] = false;
+    auto* peer = peerFor(remote);
+    if (!peer) { offline = true; continue; }
+    makeId(controlIds[remote], sizeof(controlIds[remote]));
+    if (!command(*peer, controlIds[remote], action)) offline = true;
+  }
+  if (offline) fail("SLAVE_OFFLINE");
+}
+
+void updateLighting() {
+  Position positions[MaxRacks + 1]{};
+  Plan check;
+  const bool uncertain = recoveryRequired() || active.id[0] || groupState(positions) ||
+                         planEndpoints(positions, RackCount, MasterRack, false, check);
+  for (int aisle = 0; aisle < AisleCount; ++aisle) {
+    if (AislePins[aisle] < 0) continue;
+    const int left = aisle + MasterRack;
+    const bool open = positions[left] != Position::Opened && positions[left + 1] == Position::Opened;
+    digitalWrite(AislePins[aisle], uncertain || open ? HIGH : LOW);
   }
 }
 
-// =====================================================
-// 11. DHT11 AND TELEMETRY
-// =====================================================
-void updateSensorsAndTelemetry() {
-  unsigned long now = millis();
-
-  // Sample telemetry on a fixed interval regardless of cabinet motion state so
-  // the IPC always receives the latest environment packet.
-  if (now - sensorRead >= DHT_SAMPLE_MS) {
-    sensorRead = now;
-
-    const float rawHumidity = dht.readHumidity();
-    const float rawTemperature = dht.readTemperature();
-
-    dhtValid = !isnan(rawTemperature) && !isnan(rawHumidity);
-
-    if (!dhtValid) {
-      temperature = 0.0f;
-      humidity = 0.0f;
-      Serial.printf(
-        "{\"type\":\"telemetry\","
-        "\"rack_id\":%d,"
-        "\"temperature\":0.0,"
-        "\"humidity\":0.0,"
-        "\"gas\":%d,"
-        "\"gas_alert\":%s,"
-        "\"infrared_detected\":%s,"
-        "\"dht_valid\":false}\n",
-        LOCAL_RACK,
-        mq2,
-        mq2 >= MQ2_THRESHOLD ? "true" : "false",
-        digitalRead(IR_PIN) == IR_ACTIVE_LEVEL ? "true" : "false"
-      );
-      return;
-    }
-
-    temperature = rawTemperature;
-    humidity = rawHumidity;
-
-    Serial.printf(
-      "{\"type\":\"telemetry\","
-      "\"rack_id\":%d,"
-      "\"temperature\":%.1f,"
-      "\"humidity\":%.1f,"
-      "\"gas\":%d,"
-      "\"gas_alert\":%s,"
-      "\"infrared_detected\":%s,"
-      "\"dht_valid\":true}\n",
-      LOCAL_RACK,
-      temperature,
-      humidity,
-      mq2,
-      mq2 >= MQ2_THRESHOLD ? "true" : "false",
-      digitalRead(IR_PIN) == IR_ACTIVE_LEVEL ? "true" : "false"
-    );
+void telemetry(uint32_t now) {
+  if (active.id[0] || output.count >= 24 || !elapsed(now, dhtAt, DhtPeriod)) return;
+  dhtAt = now;
+  const float humidity = dht.readHumidity();
+  const float temperature = dht.readTemperature();
+  const bool valid = std::isfinite(humidity) && std::isfinite(temperature);
+  const bool dhtWarning = valid && (temperature >= DhtTemperatureWarning || humidity >= DhtHumidityWarning);
+  char tempText[24] = "null", humidityText[24] = "null";
+  if (valid) {
+    snprintf(tempText, sizeof(tempText), "%.1f", temperature);
+    snprintf(humidityText, sizeof(humidityText), "%.1f", humidity);
   }
+  output.emit("{\"type\":\"telemetry\",\"rack_id\":1,\"temperature\":%s,\"humidity\":%s,"
+              "\"gas\":%d,\"gas_alert\":%s,\"infrared_detected\":%s,\"dht_valid\":%s,\"dht_warning\":%s}\n",
+              tempText, humidityText, gasValue,
+              gasValue >= GasThreshold ? "true" : "false",
+              digitalRead(Ir) == LOW ? "true" : "false", valid ? "true" : "false", dhtWarning ? "true" : "false");
 }
 
-// =====================================================
-// 12. SETUP
-// =====================================================
 void setup() {
-  Serial.begin(115200);
-  MasterNet::begin();
-
-  Serial.printf(
-    "BOOT reset_reason=%s code=%d\n",
-    resetReasonText(esp_reset_reason()),
-    (int)esp_reset_reason()
-  );
-
-  pinMode(LIMIT_OPEN, INPUT_PULLUP);
-  pinMode(LIMIT_CLOSE, INPUT_PULLUP);
-
-  pinMode(LED_RED, OUTPUT);
-  pinMode(BUZZER_PIN, OUTPUT);
-  pinMode(MQ2_PIN, INPUT);
-  pinMode(IR_PIN, INPUT_PULLUP);
-
-  digitalWrite(LED_RED, LOW);
-  digitalWrite(BUZZER_PIN, LOW);
-
+  Serial.begin(115200, SERIAL_8N1);
+  pinMode(Led, OUTPUT);
+  if (EstopPin >= 0) pinMode(EstopPin, INPUT_PULLUP);
+  if (MotionLedPin >= 0) pinMode(MotionLedPin, OUTPUT);
+  for (int aisle = 0; aisle < AisleCount; ++aisle) {
+    if (AislePins[aisle] >= 0) pinMode(AislePins[aisle], OUTPUT);
+  }
+  pinMode(Buzzer, OUTPUT);
+  pinMode(Gas, INPUT);
+  pinMode(Ir, INPUT_PULLUP);
   analogReadResolution(12);
-
-  // Servo initialization
-  servo.setPeriodHertz(50);
-  servo.attach(SERVO_PIN, 500, 2500);
-  stopServo();
-
-  // Sensors (LCD removed)
+  gasValue = analogRead(Gas);
   dht.begin();
-
-  state = positionState();
-  sensorRead = millis() - DHT_SAMPLE_MS;
-
-  // Initial safety check with a fresh MQ-2 reading.
-  checkSafety(true);
-
-  emitState();
-
-  Serial.println("READY");
-  Serial.println("IR interlock enabled on GPIO23");
+  MasterNet::begin();
+  masterState = MasterState::RecoveryRequired;
 }
 
-// =====================================================
-// 13. MAIN LOOP
-// =====================================================
 void loop() {
+  updateSafety();
   MasterNet::loop();
-  checkSafety();
-  updateMotion();
-
-  handleSerial();
-
-  checkSafety();
-  updateMotion();
-
-  updateSensorsAndTelemetry();
-  checkSequenceTimeout();
+  for (int budget = 0; budget < RxBudget && Serial.available(); ++budget)
+    serialReader.push(Serial.read(), handleSerial);
+  updateSafety();
+  runSequence(millis());
+  updateLighting();
+  telemetry(millis());
+  output.flush();
 }

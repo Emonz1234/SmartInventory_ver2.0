@@ -170,3 +170,25 @@ Các test replay hiện có đã kiểm tra mất ACK, gửi lại cùng transac
 thực thi lại lệnh vật lý; không xóa dữ liệu pending khi Server từ chối đối soát. Kết quả fixture không chứng minh
 độ trễ mạng thật hoặc thu hồi tức thời offline. Các giới hạn về thứ tự HTTP/MQTT, persistence RAM,
 feedback cho role hẹp và quyết định an toàn ở trên vẫn được giữ rõ.
+
+## Bằng chứng từ lượt rà soát trước triển khai
+
+Không mở kết nối Serial/MQTT thật, không gọi API tạo/sửa account thật, không đọc token/password thật,
+không chạy launcher hay restart container/IPC. Không sửa schema/migration/seed/cấu hình kết nối.
+
+| Lệnh / phạm vi | Kết quả |
+|---|---|
+| `.venv/Scripts/python.exe -m pytest tests/test_operator_rbac.py tests/test_edge.py tests/test_fault_occurrences.py -q` | 66 passed; fixture SQLite tạm và mock. |
+| `.venv/Scripts/python.exe -m pytest tests/test_esp32_adapter.py tests/test_esp32_commands.py tests/test_esp32_workflow.py -q` | 53 passed; Serial mock, kiểm tra packet/ACK/endpoint/STOP, không mở COM thật. |
+| `SERVER_TEST_SQLITE=1` với Django test `test_rbac test_roles test_accounts test_offline --noinput` | 65 tests OK; Server DB SQLite in-memory và edge DB tạm. Không dùng PostgreSQL triển khai. |
+| `node tests/ipc_session_checks.cjs` | PASS. |
+| `npm.cmd run build --prefix IPCSIM/frontend` | PASS TypeScript + Vite; còn cảnh báo chunk > 500 kB. |
+| `node tests/local_roles_browser.cjs` | PASS menu/route ba nhóm, API bị mock toàn bộ. |
+| `node tests/ipc_session_browser.cjs` | PASS session/cache/switch/revocation; không phát POST vận hành. |
+| `node tests/esp32_ui_browser.cjs` | PASS nút OPEN gửi đúng API/payload và theo dõi hoàn tất từ phản hồi mock; tài khoản chỉ xem không thấy nút điều khiển. Mọi API đều bị intercept, không nối IPC thật. |
+| `git diff --check` trên các file liên quan | Không có lỗi whitespace. |
+
+Đã kiểm tra luồng allowed giữ nguyên payload/kết quả trên mock; kiểm tra quyền vừa đổi ở Server bằng
+test role/signed grant hiện có, inactive bằng test đồng bộ offline và invalidation local bằng mock API.
+Chưa kiểm chứng end-to-end qua broker/IPC/ESP32 thật; không tuyên bố độ trễ thu hồi thực tế hoặc an toàn
+vận hành thiết bị thật từ kết quả fixture. Các hạng mục A/B/C chưa được triển khai.

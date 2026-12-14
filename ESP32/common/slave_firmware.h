@@ -1,306 +1,179 @@
 #pragma once
+#include "motion_controller.h"
+#include "tcp_transport.h"
 
-#include <Arduino.h>
-#include <ESP32Servo.h>
-#include <WiFi.h>
-#include <cstring>
-#include <cstdlib>
-
-#ifndef WIFI_SSID
-#define WIFI_SSID "SmartInventory"
-#endif
-#ifndef WIFI_PASSWORD
-#define WIFI_PASSWORD "12345678"
-#endif
-#ifndef LOCAL_RACK
-#error "Set LOCAL_RACK to 2 or 3 in the PlatformIO environment"
-#endif
+static_assert(LOCAL_RACK >= 2 && LOCAL_RACK <= Firmware::MaxRacks, "Invalid Slave address");
 
 namespace SlaveFW {
-constexpr uint8_t SERVO_PIN = 13;
-constexpr uint8_t LIMIT_OPEN = 32;
-constexpr uint8_t LIMIT_CLOSE = 33;
-constexpr int OPEN_ANGLE = 100;
-constexpr int CLOSE_ANGLE = 10;
-constexpr uint32_t MOVE_TIMEOUT_MS = 7000;
-constexpr uint32_t HEARTBEAT_TIMEOUT_MS = 6000;
-constexpr uint32_t RECONNECT_INTERVAL_MS = 3000;
-constexpr size_t MAX_FRAME_LEN = 160;
-
+using namespace Firmware;
 WiFiClient client;
-Servo servo;
+MotionController motor;
+LineReader reader;
+History<12> history;
+Request active;
+char session[IdSize]{};
+uint32_t lastHeartbeat = 0, reconnectAt = 0;
+bool requiresReset = true;
 
-enum State : uint8_t {
-  UNKNOWN,
-  CLOSED,
-  OPENING,
-  OPENED,
-  CLOSING,
-  STOPPED,
-  ERROR
-};
-
-State state = UNKNOWN;
-const char* fault = nullptr;
-uint32_t moveAt = 0;
-uint32_t lastMasterAt = 0;
-uint32_t lastReconnectAt = 0;
-char rx[MAX_FRAME_LEN];
-size_t rxLen = 0;
-bool rxOverflow = false;
-char lastId[40] = "";
-char motionId[40] = "";
-char lastReply[MAX_FRAME_LEN] = "";
-
-const char* name(State s) {
-  static const char* names[] = {
-    "UNKNOWN", "CLOSED", "OPENING", "OPENED", "CLOSING", "STOPPED", "ERROR"
-  };
-  return names[(uint8_t)s];
+void emit(const char* kind, const char* id, const char* value) {
+  if (!session[0] || !client.connected()) return;
+  char line[FrameSize];
+  snprintf(line, sizeof(line), "%s %s %s %d %s\n", kind, session, id, LOCAL_RACK, value);
+  sendTcp(client, line);
 }
 
-bool openOn() { return digitalRead(LIMIT_OPEN) == LOW; }
-bool closeOn() { return digitalRead(LIMIT_CLOSE) == LOW; }
-
-void stopServo() {
-  if (servo.attached()) servo.detach();
+bool personDetected() {
+  return SlaveIrPin >= 0 && digitalRead(SlaveIrPin) == LOW;
 }
 
-void sendLine(const char* line) {
-  if (client && client.connected()) {
-    client.print(line);
-    client.print('\n');
-  }
+void state(const char* id) {
+  char value[64];
+  snprintf(value, sizeof(value), "%s,%s,%s,%s", positionName(motor.limits.stable),
+           motionName(motor.motion), motor.fault ? motor.fault : "-",
+           SlaveIrPin < 0 ? "UNKNOWN" : personDetected() ? "DETECTED" : "CLEAR");
+  emit("STATE", id, value);
 }
 
-void emitState(const char* id) {
-  char out[MAX_FRAME_LEN];
-  snprintf(out, sizeof(out), "STATE %s %d %s", id, LOCAL_RACK, name(state));
-  sendLine(out);
+void reply(const Request& request) {
+  if (request.accepted) emit("ACK", request.id, request.action);
+  if (request.error) emit("ERROR", request.id, request.error);
+  if (!request.result || eq(request.result, "SUCCESS")) state(request.id);
+  if (request.result) emit("RESULT", request.id, request.result);
 }
 
-void sendError(const char* id, const char* code) {
-  char out[MAX_FRAME_LEN];
-  snprintf(out, sizeof(out), "ERROR %s %d %s", id, LOCAL_RACK, code);
-  sendLine(out);
+void finishActive(const char* result, const char* error) {
+  active.result = result;
+  active.error = error;
+  history.save(active);
+  if (error) emit("ERROR", active.id, error);
+  state(active.id);
+  emit("RESULT", active.id, result);
+  active = Request{};
 }
 
-void latch(const char* code, const char* id) {
-  const bool changed = state != ERROR || fault == nullptr || strcmp(fault, code) != 0;
-  stopServo();
-  fault = code;
-  state = ERROR;
-  if (changed) {
-    sendError(id, code);
-    emitState(id);
-  }
-}
-
-State physical() {
-  if (openOn() && closeOn()) return ERROR;
-  if (openOn()) return OPENED;
-  if (closeOn()) return CLOSED;
-  return UNKNOWN;
-}
-
-void updateMotion() {
-  const char* activeId = motionId[0] ? motionId : (lastId[0] ? lastId : "0");
-  if (openOn() && closeOn()) {
-    latch("LIMIT_CONFLICT", activeId);
+void handle(char* line) {
+  const char* fields[5];
+  if (!split(line, fields, 5) || !validId(fields[1]) ||
+      !validId(fields[2]) || rackNumber(fields[3]) != LOCAL_RACK) {
+    emit("ERROR", "-", "INVALID_FRAME");
     return;
   }
-  if (state != OPENING && state != CLOSING) return;
-
-  if (state == OPENING && openOn()) {
-    stopServo();
-    state = OPENED;
-    emitState(activeId);
-    motionId[0] = '\0';
-    return;
-  }
-  if (state == CLOSING && closeOn()) {
-    stopServo();
-    state = CLOSED;
-    emitState(activeId);
-    motionId[0] = '\0';
-    return;
-  }
-
-  if (millis() - moveAt >= MOVE_TIMEOUT_MS) {
-    latch(state == OPENING ? "OPEN_TIMEOUT" : "CLOSE_TIMEOUT", activeId);
-  }
-}
-
-void rememberReply(const char* id, const char* reply) {
-  snprintf(lastId, sizeof(lastId), "%s", id);
-  snprintf(lastReply, sizeof(lastReply), "%s", reply);
-}
-
-void acknowledge(const char* id, const char* action) {
-  char out[MAX_FRAME_LEN];
-  snprintf(out, sizeof(out), "ACK %s %d %s", id, LOCAL_RACK, action);
-  rememberReply(id, out);
-  sendLine(out);
-}
-
-void handle(const char* line) {
-  char id[40], action[20], extra;
-  int rack = 0;
-  if (sscanf(line, "CMD %39s %d %19s %c", id, &rack, action, &extra) != 3 || rack != LOCAL_RACK) {
-    sendError("0", "INVALID_COMMAND");
-    return;
-  }
-
-  lastMasterAt = millis();
-  if (strcmp(action, "PING") == 0) {
-    char out[32];
-    snprintf(out, sizeof(out), "PONG %d", LOCAL_RACK);
-    sendLine(out);
-    return;
-  }
-
-  // Duplicate command IDs are idempotent: never start the same movement twice.
-  if (strcmp(id, lastId) == 0 && lastReply[0]) {
-    sendLine(lastReply);
-    return;
-  }
-
-  if (strcmp(action, "STATUS") == 0) {
-    if (openOn() && closeOn()) {
-      latch("LIMIT_CONFLICT", id);
-    } else if (state != OPENING && state != CLOSING && state != ERROR) {
-      state = physical();
+  const char* id = fields[2];
+  const char* action = fields[4];
+  if (!session[0]) {
+    if (eq(fields[0], "HELLO_ACK") && eq(action, "V2")) {
+      snprintf(session, sizeof(session), "%s", fields[1]);
+      lastHeartbeat = millis();
+      history = History<12>{};
     }
-    char out[MAX_FRAME_LEN];
-    snprintf(out, sizeof(out), "STATE %s %d %s", id, LOCAL_RACK, name(state));
-    rememberReply(id, out);
-    sendLine(out);
     return;
   }
-
-  if (strcmp(action, "STOP") == 0) {
-    stopServo();
-    motionId[0] = '\0';
-    if (state != ERROR) state = STOPPED;
-    acknowledge(id, "STOP");
-    emitState(id);
+  if (!eq(fields[0], "CMD") || !eq(fields[1], session)) return;
+  if (eq(action, "PING")) {
+    lastHeartbeat = millis();
+    emit("PONG", id, "V2");
     return;
   }
-
-  if (strcmp(action, "RESET") == 0) {
-    stopServo();
-    motionId[0] = '\0';
-    if (openOn() && closeOn()) {
-      latch("LIMIT_CONFLICT", id);
-      return;
+  if (eq(action, "STATUS")) {
+    state(id);
+    return;
+  }
+  const Request* prior = eq(active.id, id) ? &active : history.find(id);
+  if (prior) {
+    if (prior->matches(LOCAL_RACK, action)) reply(*prior);
+    else {
+      emit("ERROR", id, "DUPLICATE_ID_CONFLICT");
+      emit("RESULT", id, "REJECTED");
     }
-    fault = nullptr;
-    state = physical();
-    acknowledge(id, "RESET");
-    emitState(id);
+    if (eq(action, "STOP") && !requiresReset) {
+      motor.stop();
+      requiresReset = true;
+      if (active.id[0]) finishActive("ABORTED", "STOPPED");
+    }
     return;
   }
-
-  const bool opening = strcmp(action, "OPEN") == 0;
-  const bool closing = strcmp(action, "CLOSE") == 0;
-  if (!opening && !closing) {
-    sendError(id, "INVALID_COMMAND");
+  Request request;
+  request.assign(id, LOCAL_RACK, action);
+  const uint32_t now = millis();
+  motor.tick(now);
+  if (eq(action, "STOP")) {
+    motor.stop();
+    requiresReset = true;
+    if (active.id[0]) finishActive("ABORTED", "STOPPED");
+  } else if (eq(action, "RESET")) {
+    if (personDetected()) request.error = "PERSON_DETECTED";
+    else if (active.id[0] || !motor.reset())
+      request.error = motor.fault ? motor.fault : "RECOVERY_REQUIRED";
+    else requiresReset = false;
+  } else if (eq(action, "OPEN") || eq(action, "CLOSE")) {
+    request.error = active.id[0] ? "BUSY" :
+                    requiresReset ? "RECOVERY_REQUIRED" :
+                    personDetected() ? "PERSON_DETECTED" : motor.start(eq(action, "OPEN"), now);
+  } else {
+    request.error = "UNSUPPORTED_ACTION";
+  }
+  if (!request.error && moving(motor.motion)) {
+    active = request;
+    active.accepted = true;
+    reply(active);
     return;
   }
-
-  if (openOn() && closeOn()) {
-    latch("LIMIT_CONFLICT", id);
-    return;
-  }
-  if (fault != nullptr || state == ERROR) {
-    sendError(id, fault ? fault : "RACK_ERROR");
-    return;
-  }
-  if (state == OPENING || state == CLOSING) {
-    sendError(id, "BUSY");
-    return;
-  }
-
-  if ((opening && openOn()) || (closing && closeOn())) {
-    state = opening ? OPENED : CLOSED;
-    acknowledge(id, action);
-    emitState(id);
-    return;
-  }
-
-  acknowledge(id, action);
-  snprintf(motionId, sizeof(motionId), "%s", id);
-  state = opening ? OPENING : CLOSING;
-  moveAt = millis();
-  emitState(id);
-  servo.setPeriodHertz(50);
-  servo.attach(SERVO_PIN, 500, 2400);
-  servo.write(opening ? OPEN_ANGLE : CLOSE_ANGLE);
+  request.accepted = !request.error;
+  request.result = request.error ? "REJECTED" : "SUCCESS";
+  history.save(request);
+  reply(request);
 }
 
 void setup() {
-  pinMode(LIMIT_OPEN, INPUT_PULLUP);
-  pinMode(LIMIT_CLOSE, INPUT_PULLUP);
-  state = physical();
-
+  motor.begin();
+  if (SlaveIrPin >= 0) pinMode(SlaveIrPin, INPUT_PULLUP);
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
   WiFi.setAutoReconnect(true);
   WiFi.persistent(false);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  lastReconnectAt = millis();
+  reconnectAt = millis() - ReconnectPeriod;
 }
 
 void loop() {
   const uint32_t now = millis();
-  updateMotion();
-
-  // Detect a lost heartbeat even when the TCP client has already disconnected.
-  if ((state == OPENING || state == CLOSING) &&
-      now - lastMasterAt > HEARTBEAT_TIMEOUT_MS) {
-    latch("COMMUNICATION_LOST", motionId[0] ? motionId : (lastId[0] ? lastId : "0"));
-  }
-
-  if (!client.connected()) {
+  const char* oldFault = motor.fault;
+  const bool connected = client.connected();
+  if (!connected || elapsed(now, lastHeartbeat, LinkTimeout)) {
+    if (active.id[0]) motor.latch(connected ? "HEARTBEAT_TIMEOUT" : "COMMUNICATION_LOST");
+    requiresReset = true;
     client.stop();
-    if (now - lastReconnectAt >= RECONNECT_INTERVAL_MS) {
-      lastReconnectAt = now;
-      if (WiFi.status() == WL_CONNECTED) {
-        IPAddress masterIP(192, 168, 4, 1);
-        if (client.connect(masterIP, 3333, 500)) {
-          client.setNoDelay(true);
-          lastMasterAt = now;
-          char hello[40];
-          snprintf(hello, sizeof(hello), "HELLO %d", LOCAL_RACK);
-          sendLine(hello);
-        }
-      } else {
-        WiFi.reconnect();
-      }
-    }
-  } else {
-    while (client.available()) {
-      const char c = (char)client.read();
-      if (c == '\n') {
-        if (rxOverflow) {
-          sendError("0", "INVALID_COMMAND");
-        } else {
-          rx[rxLen] = '\0';
-          handle(rx);
-        }
-        rxLen = 0;
-        rxOverflow = false;
-      } else if (c != '\r' && rxLen < MAX_FRAME_LEN - 1 && !rxOverflow) {
-        rx[rxLen++] = c;
-      } else {
-        rxOverflow = true;
-      }
-    }
+    session[0] = 0;
+    reader.reset();
   }
-
-  delay(1);
+  if (moving(motor.motion) && personDetected()) {
+    motor.latch("PERSON_DETECTED");
+    requiresReset = true;
+  }
+  motor.tick(now);
+  if (active.id[0] && !moving(motor.motion))
+    finishActive(motor.fault ? "FAILED" : "SUCCESS", motor.fault);
+  else if (motor.fault && oldFault != motor.fault) {
+    emit("ERROR", "-", motor.fault);
+    state("-");
+  }
+  if (!client.connected()) {
+    if (elapsed(now, reconnectAt, ReconnectPeriod) && WiFi.status() == WL_CONNECTED) {
+      reconnectAt = now;
+      if (client.connect(IPAddress(MasterIp[0], MasterIp[1], MasterIp[2], MasterIp[3]), Port, ConnectTimeout)) {
+        client.setNoDelay(true);
+        lastHeartbeat = millis();
+        char hello[24];
+        snprintf(hello, sizeof(hello), "HELLO %d V2\n", LOCAL_RACK);
+        sendTcp(client, hello);
+      }
+    }
+    return;
+  }
+  for (int budget = 0; budget < RxBudget && client.available(); ++budget)
+    reader.push(client.read(), handle);
 }
-} // namespace SlaveFW
+}
 
 void setup() { SlaveFW::setup(); }
 void loop() { SlaveFW::loop(); }

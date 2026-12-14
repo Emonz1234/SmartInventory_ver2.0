@@ -33,7 +33,7 @@ def test_invalid_hardware_frames_are_rejected(frame):
 
 
 def test_enabled_hardware_connects_and_writes_commands_without_claiming_completion():
-    with patch.object(settings, 'DEVICE_TYPE', 'IPC'), patch.object(settings, 'HARDWARE_ENABLED', True), patch.object(settings, 'SERIAL_BAUDRATE', 115200):
+    with patch.object(settings, 'DEVICE_TYPE', 'IPC'), patch.object(settings, 'HARDWARE_ENABLED', True), patch.object(settings, 'SERIAL_BAUDRATE', 115200), patch.object(settings, 'HARDWARE_RACK_COUNT', 3):
         manager = SerialManager('COM9')
         with patch('ipc_core.app.serial.serial_manager.serial.serial_for_url') as connect:
             connect.return_value.write.side_effect = len
@@ -41,7 +41,19 @@ def test_enabled_hardware_connects_and_writes_commands_without_claiming_completi
             connect.assert_called_once_with('COM9', baudrate=115200, timeout=0.2, write_timeout=1)
         manager.serial = Mock(is_open=True)
         manager.serial.write.side_effect = len
-        manager.send_domain({'address': 1, 'action': 'OPEN'})
-        manager.serial.write.assert_called_once_with(b'OPEN 1\n')
-        assert 1 in manager.pending
+        with pytest.raises(ValueError, match='capability'):
+            manager.send_domain({'address': 1, 'action': 'OPEN', 'command_id': 'op'})
+        manager.observe(manager.adapter.parse('CAP V2 3 PROTOTYPE 0123456789abcdef READY'))
+        manager.send_domain({'address': 1, 'action': 'OPEN', 'command_id': 'op'})
+        manager.serial.write.assert_called_once_with(b'CMD op 1 OPEN\n')
+        assert 'op' in manager.pending
         assert manager.rack_states == {}
+
+
+def test_invalid_dht_is_not_forwarded_as_a_measurement():
+    message = HardwareAdapter().parse(
+        '{"rack_id":1,"temperature":0,"humidity":0,"dht_valid":false,"gas":2100,"gas_alert":true}')
+    assert 'temperature' not in message.payload
+    assert 'humidity' not in message.payload
+    assert message.payload['gas'] == 2100
+    assert message.payload['smoke'] == 1

@@ -1,6 +1,6 @@
 # Cấu hình lần đầu — Smart Inventory System
 
-Cho máy Windows mới, dùng PowerShell. Kiến trúc: **Server ↔ IPC/IPCSIM ↔ Hardware/Simulation**. Chạy command từ root repository, trừ nơi ghi rõ. Các lần sau dùng [START_UP.md](START_UP.md).
+Cho máy Windows mới, dùng PowerShell. Kiến trúc: **Server ↔ IPC/IPCSIM ↔ Hardware/Simulation**. Chạy command từ root repository, trừ nơi ghi rõ. Các lần sau dùng [start_up_roles.md](start_up_roles.md).
 
 ## 1. Prerequisites
 
@@ -202,11 +202,7 @@ Chỉ khai báo group thực sự đã có cặp COM; group không khai báo coi
 
 Map edge dùng group 1–22; chọn COM đối diện trong từng group GUI. Chỉ vận hành group đã kết nối. Address = `(cabinet_index - 1) * 6 + rack_index`. Không thêm bridge TCP/MySQL cũ.
 
-**IPC:** mặc định HARDWARE_ENABLED=false. Nhận ESP32 hiện tại: HARDWARE_ENABLED=true, SERIAL_PORT là USB COM thực tế, baud 115200; đóng Serial Monitor. Firmware phát JSON newline qua **USB Serial**, UART2 RX16/TX17 chưa phát telemetry. RACK_ID=1 cần assignment address 1 trên Server; address chưa gán không tạo rack/snapshot giả.
-
-ESP32 gửi DHT11 temperature/humidity, MQ2 ADC gas 0–4095 và gas_alert khi gas >= 2000. Smoke là cờ cảnh báo tương thích, không phải phép đo khói riêng. Firmware hiện nhận OPEN/CLOSE/STOP/STATUS/RESET/PING và trả ACK/STATE/STATUS qua USB Serial. Vận hành REAL cần HARDWARE_ENABLED=1 ở Server và true ở IPC, cùng các interlock/endpoint/timeout hợp lệ. Firmware hiện chỉ điều khiển address 1, chưa hỗ trợ VENTILATE/LIGHT. Xem [ESP32_USB_SERIAL.md](ESP32_USB_SERIAL.md) và [start_up_roles.md](start_up_roles.md).
-
-Nạp firmware nếu cần: mở `esp32_master_serial/` bằng PlatformIO, chọn esp32dev/USB port thực tế. Không sửa protocol để thử Simulation.
+**IPC REAL** dùng USB Serial V2. Xem [cấu hình IPC và ESP32](../ESP32/README.md#4-kiểm-tra-và-vận-hành) để chọn COM, baud và số Rack theo CAP.
 
 ## 9. Simulation
 
@@ -230,7 +226,7 @@ Fault giữ cơ khí/journal. Clear fault đưa RECOVERING; UI quyết định R
 
 ## 10. Verification
 
-Khởi chạy theo [START_UP.md](START_UP.md):
+Khởi chạy theo [start_up_roles.md](start_up_roles.md):
 
 - [ ] PostgreSQL connected: pg_isready accepting connections.
 - [ ] Migration successful: migrate exit 0.

@@ -136,13 +136,20 @@ def health():
     routes = {str(row['data']['id']): (links.get((int(row['data']['rack_code'])-1)//RACKS_PER_GROUP+1).connected
               if (int(row['data']['rack_code'])-1)//RACKS_PER_GROUP+1 in links else False)
               for row in runtime.store.records() if row['kind'] == 'rack'} if links else {}
+    capability = getattr(serial_manager, 'capability', None) if settings.DEVICE_TYPE == 'IPC' else None
     if settings.DEVICE_TYPE == 'IPC':
-        routes = {str(row['data']['id']): serial_manager.connected and
-                  getattr(serial_manager, 'rack_states', {}).get(int(row['data']['rack_code']), {}).get('hardware_error') != 'INVALID_RACK'
+        routes = {str(row['data']['id']): bool(serial_manager.connected and capability and
+                  1 <= int(row['data']['rack_code']) <= capability['rack_count'])
                   for row in runtime.store.records() if row['kind'] == 'rack'}
     local_state = runtime.sync.repo.state()
     hardware_status = 'ONLINE' if serial_manager.connected else 'OFFLINE'
     fault_reasons = []
+    if settings.DEVICE_TYPE == 'IPC':
+        if not capability:
+            hardware_status = 'OFFLINE'
+        elif capability['recovery_required']:
+            hardware_status = 'FAULT'
+            fault_reasons.append({'error_code': 'RECOVERY_REQUIRED', 'rack_id': 1})
     simulation_states = runtime.recovery.states() if runtime.recovery else []
     any_simulation_online = serial_manager.connected and any(state.get('online') for state in simulation_states)
     def report_state_fault(state):
@@ -179,7 +186,8 @@ def health():
             fault_reasons.append({'error_code': 'HARDWARE_FAULT'})
     if any(report_state_fault(s) for s in simulation_states):
         hardware_status = 'FAULT'
-    available = initialized and has_auth and hardware_status == 'ONLINE' and serial_manager.adapter.supports_commands
+    movement_supported = settings.DEVICE_TYPE != 'IPC' or bool(capability and capability['profile'] == 'PROTOTYPE')
+    available = initialized and has_auth and hardware_status == 'ONLINE' and movement_supported and serial_manager.adapter.supports_commands
     return {**local_state, 'hardware_status': hardware_status,
             'simulation_states': simulation_states, 'fault_reasons': fault_reasons,
             'server_connection_status': ('CONNECTED' if runtime.synced else 'SYNCING') if runtime.online else 'DISCONNECTED',
@@ -189,7 +197,8 @@ def health():
             "hardware_enabled": settings.DEVICE_TYPE != "IPC" or settings.HARDWARE_ENABLED,
             "hardware_commands_supported": serial_manager.adapter.supports_commands,
             "hardware_racks": getattr(serial_manager, 'rack_states', {}),
-            "hardware_pending": list(getattr(serial_manager, 'pending', {})),
+            "hardware_capability": {key: capability[key] for key in ('profile', 'rack_count', 'recovery_required')} if capability else None,
+            "hardware_pending": getattr(serial_manager, 'pending_addresses', []),
             "database_healthy": True, "server_synced": runtime.synced,
             "serial_groups": serial_status()['groups'],
             "serial_routes": routes,

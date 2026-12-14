@@ -41,7 +41,6 @@ class Runtime:
         self.connected = False
         self.hardware_fault = False
         self.hardware_fault_details = {}
-        self._infrared_active = set()
         self.remote_revision = None
         self._reported_server_online = None
         self._reported_synced = None
@@ -263,7 +262,7 @@ class Runtime:
             self.recovery.guard(body['address'])
         with self.store.transaction() as db:
             active = self.transactions.repo.active(db)
-            if active and active['transaction_id'] != body.get('transaction_id') and body['action'] != 'STOP':
+            if active and active['transaction_id'] != body.get('transaction_id') and body['action'] not in ({'STOP', 'RESET', 'STATUS'} if self.settings.DEVICE_TYPE == 'IPC' else {'STOP'}):
                 raise ValueError('A local physical transaction owns the hardware')
         # Preserve the existing physical breakdown interlock for open/close.
         if body["action"] in {"OPEN", "CLOSE", "VENTILATE"}:
@@ -272,13 +271,18 @@ class Runtime:
             with self.store.transaction() as db:
                 exists = db.execute("SELECT 1 FROM sqlite_master WHERE name='breakdown_snapshots'").fetchone()
                 row = db.execute("SELECT * FROM breakdown_snapshots WHERE rack_id=? ORDER BY id DESC LIMIT 1", (body["rack_id"],)).fetchone() if exists else None
-                if row and any(row[k] for k in ("is_obstructed", "is_skewed", "is_overload_motor")):
+                if self.settings.DEVICE_TYPE != 'IPC' and row and any(row[k] for k in ("is_obstructed", "is_skewed", "is_overload_motor")):
                     raise ValueError("Active hardware breakdown; wait for an explicit clear snapshot")
         if self.recovery:
             self.recovery.send((int(body['address'])-1)//6+1, 'EXECUTE',
                                address=body['address'], action=body['action'],
                                command_id=body.get('command_id') or body.get('transaction_id') or str(__import__('uuid').uuid4()))
         else:
+            if self.settings.DEVICE_TYPE == 'IPC' and body['action'] in {'STOP', 'RESET'}:
+                profile = getattr(self.serial, 'capability', None)
+                if profile and not 1 <= body['address'] <= profile['rack_count']:
+                    raise ValueError('Rack outside firmware capability')
+                body = {**body, 'address': 1}
             self.serial.send_domain(body)
 
     def receive(self, route, raw):
@@ -399,14 +403,6 @@ class Runtime:
                     'sensors': {'faults': {}},
                     'racks': {}, 'active_command_id': None,
                 })
-                if detected and int(address) not in self._infrared_active:
-                    self._infrared_active.add(int(address))
-                    try:
-                        self.serial.send_domain({'address': int(address), 'action': 'STOP'})
-                    except Exception as exc:
-                        log.error('emergency stop failed rack=%s error=%s', address, exc)
-                elif not detected:
-                    self._infrared_active.discard(int(address))
                 self.serial.rack_states.setdefault(address, {})['infrared_detected'] = detected
             cached = self.serial.rack_states.get(address)
             if cached:
@@ -437,15 +433,19 @@ class Runtime:
         locked = self.recovery and any(s['cabinet_index'] == (int(message.payload.get('rack_id', 1))-1)//6+1 and
                                       s['system_state'] in {'ERROR', 'RECOVERING', 'STOPPED', 'COMMUNICATION_LOST'} for s in self.recovery.states())
         if not self.recovery and not locked:
-            self.transactions.observe(message.payload)
+            if self.settings.DEVICE_TYPE == 'IPC':
+                self.transactions.observe_hardware(message.payload)
+            else:
+                self.transactions.observe(message.payload)
         fault_keys = ('is_obstructed', 'is_skewed', 'is_overload_motor')
         if any(key in message.payload for key in fault_keys):
             self.hardware_fault = any(message.payload.get(key) for key in fault_keys)
             self.hardware_fault_details = dict(message.payload) if self.hardware_fault else {}
-            if self.settings.DEVICE_TYPE == 'IPC':
-                faults = [p for p in self.serial.rack_states.values() if p.get('hardware_state') == 'ERROR' or p.get('hardware_error') not in {None, 'INVALID_RACK', 'INVALID_COMMAND', 'BUSY'}]
-                self.hardware_fault = bool(faults)
-                self.hardware_fault_details = dict(faults[0]) if faults else {}
+        if self.settings.DEVICE_TYPE == 'IPC':
+            faults = [{**rack, 'rack_id': address} for address, rack in self.serial.rack_states.copy().items()
+                      if rack.get('hardware_state') == 'ERROR' or rack.get('infrared_detected')]
+            self.hardware_fault = bool(faults)
+            self.hardware_fault_details = faults[0] if faults else {}
         kind = "telemetry.sample" if message.msg_type == "telemetry" else "events.serial"
         channel = kind.split(".")[0]
         outgoing = envelope(self.settings.DEVICE_ID, self.settings.DEVICE_TYPE, kind, message.payload)
@@ -461,12 +461,14 @@ class Runtime:
         command_id = payload.get('command_id')
         if not command_id:
             return
-        state, action = payload.get('hardware_state'), payload.get('hardware_command')
+        result_status = payload.get('hardware_result')
+        state = payload.get('hardware_state')
         error = payload.get('hardware_error')
-        execution = ('fault' if error or state == 'ERROR' else
-                     'completed' if (action, state) in {('OPEN','OPENED'),('CLOSE','CLOSED'),('STOP','STOPPED')} or (action == 'RESET' and state in {'UNKNOWN','OPENED','CLOSED'}) else
-                     'moving' if state in {'OPENING','CLOSING'} else None)
-        if not execution:
+        if result_status:
+            execution = 'completed' if result_status == 'SUCCESS' else 'fault'
+        elif state in {'OPENING', 'CLOSING'}:
+            execution = 'moving'
+        else:
             return
         timestamp = datetime.now(timezone.utc).isoformat()
         result = {'execution_state': execution, 'hardware_state': state, 'error': error, 'evidence': payload}

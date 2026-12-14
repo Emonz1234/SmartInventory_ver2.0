@@ -1,0 +1,14 @@
+flowchart TD
+  A["Master checkSafety"] --> B{"Limit conflict / smoke / IR?"}
+  B -->|Có| C["Stop servo local; latch ERROR; LED + buzzer"]
+  B -->|Không| D["Tiếp tục loop"]
+  C --> E{"Sequence active?"}
+  E -->|Có| F["failSequence; STOP nếu bước remote"]
+  E -->|Không| G["Giữ fault tới RESET"]
+  F --> G
+  G --> H{"RESET, hazard đã hết?"}
+  H -->|Có| I["Xóa fault, đọc limit"]
+  H -->|Không| G
+  K["Slave updateMotion + heartbeat"] --> L{"Hai limit / timeout / mất heartbeat khi chạy?"}
+  L -->|Có| M["Detach servo, latch lỗi"]
+  L -->|Không| N["Tiếp tục loop"]

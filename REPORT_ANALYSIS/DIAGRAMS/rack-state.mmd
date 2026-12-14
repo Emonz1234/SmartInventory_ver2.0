@@ -1,0 +1,20 @@
+stateDiagram-v2
+  [*] --> UNKNOWN: Không limit khi boot
+  [*] --> CLOSED: Close limit khi boot
+  [*] --> OPENED: Open limit khi boot
+  [*] --> ERROR: Hai limit khi boot
+  UNKNOWN --> OPENING: OPEN hợp lệ
+  CLOSED --> OPENING: OPEN hợp lệ
+  STOPPED --> OPENING: OPEN hợp lệ
+  OPENING --> OPENED: Open limit
+  UNKNOWN --> CLOSING: CLOSE hợp lệ
+  OPENED --> CLOSING: CLOSE hợp lệ
+  STOPPED --> CLOSING: CLOSE hợp lệ
+  CLOSING --> CLOSED: Close limit
+  OPENING --> STOPPED: STOP
+  CLOSING --> STOPPED: STOP
+  OPENING --> ERROR: Timeout hoặc liên động
+  CLOSING --> ERROR: Timeout hoặc liên động
+  ERROR --> UNKNOWN: RESET an toàn, không limit
+  ERROR --> CLOSED: RESET an toàn, close limit
+  ERROR --> OPENED: RESET an toàn, open limit

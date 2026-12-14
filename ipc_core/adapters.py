@@ -1,6 +1,9 @@
 """Existing wire formats, normalized to the same SerialMessage domain."""
 import json
 import math
+import re
+
+from ipc_core.protocol import valid_id
 
 
 class SimulationAdapter:
@@ -23,19 +26,25 @@ class SimulationAdapter:
 
 
 class HardwareAdapter:
-    """ESP32 newline commands/state plus backward compatible JSON telemetry."""
+    """V2 ESP32 text protocol and JSON telemetry."""
     supports_commands = True
+    actions = {'OPEN', 'CLOSE', 'STOP', 'STATUS', 'RESET'}
 
     def encode(self, command):
         action = command['action']
         if action == 'PING':
             return 'PING'
-        if action not in {'OPEN', 'CLOSE', 'STOP', 'STATUS', 'RESET'}:
+        if action not in self.actions:
             raise ValueError(f'ESP32 does not support {action}')
         address = command['address']
-        if type(address) is not int or not 1 <= address <= 65535:
+        command_id = command.get('command_id')
+        if type(address) is not int or not 1 <= address <= 6:
             raise ValueError('Invalid Serial rack address')
-        return f'{action} {address}'
+        if action in {'STOP', 'RESET'} and address != 1:
+            raise ValueError(f'{action} requires the cabinet Master address (1)')
+        if command_id == "-" or not valid_id(command_id):
+            raise ValueError('Invalid hardware command ID')
+        return f'CMD {command_id} {address} {action}'
 
     def parse(self, raw):
         from ipc_core.app.serial.protocol.parser import ProtocolParser
@@ -51,8 +60,13 @@ class HardwareAdapter:
         if data.get("type", "telemetry") != "telemetry":
             raise ValueError("Current ESP32 firmware supports telemetry only")
         address = data.get("rack_id")
-        if isinstance(address, bool) or not isinstance(address, int) or address < 1:
-            raise ValueError("ESP32 rack_id must be a positive integer Serial address")
+        if isinstance(address, bool) or not isinstance(address, int) or not 1 <= address <= 6:
+            raise ValueError("ESP32 rack_id must be a Serial address from 1 to 6")
+        if "dht_valid" in data and type(data["dht_valid"]) is not bool:
+            raise ValueError("ESP32 dht_valid must be a boolean")
+        if data.get("dht_valid") is False:
+            data.pop("temperature", None)
+            data.pop("humidity", None)
         for key in ("temperature", "humidity", "gas"):
             if key in data and (isinstance(data[key], bool) or not isinstance(data[key], (int, float)) or not math.isfinite(data[key])):
                 raise ValueError(f"ESP32 {key} must be a finite number")
@@ -78,39 +92,42 @@ class HardwareAdapter:
         parts = raw.split()
         if parts == ['PONG']:
             return SerialMessage(msg_type='ack', payload={'command': 'PING'})
-        if len(parts) == 3 and parts[0] == 'ACK' and parts[1] in {'OPEN','CLOSE','STOP','RESET','STATUS'}:
-            address = int(parts[2])
-            if not 1 <= address <= 65535:
-                raise ValueError('Invalid ACK address')
-            return SerialMessage(msg_type='ack', payload={'command': parts[1], 'rack_id': address})
-        if len(parts) == 3 and parts[0] == 'ERROR':
-            address = int(parts[1])
-            if not 0 <= address <= 65535:
-                raise ValueError('Invalid error address')
-            payload = {'rack_id': address, 'hardware_error': parts[2]}
-            if parts[2] == 'PERSON_DETECTED':
+        if (len(parts) == 6 and parts[:2] == ['CAP', 'V2'] and
+                (parts[2:4] == ['3', 'PROTOTYPE'] or
+                 (parts[2] in {'2', '3', '4', '5', '6'} and parts[3] in {'MONITOR', 'CABINET'})) and
+                re.fullmatch(r'[0-9a-f]{16}', parts[4]) and parts[5] in {'READY', 'RECOVERY_REQUIRED'}):
+            return SerialMessage(msg_type='capability', payload={
+                'rack_count': int(parts[2]), 'profile': parts[3], 'boot_id': parts[4],
+                'recovery_required': parts[5] == 'RECOVERY_REQUIRED'})
+        if len(parts) != 4 or not re.fullmatch(r'[0-6]', parts[2]):
+            raise ValueError('Invalid ESP32 frame')
+        kind, command_id, rack, value = parts
+        address = int(rack)
+        if (command_id == '-' and kind not in {'STATE', 'ERROR'}) or not valid_id(command_id):
+            raise ValueError('Invalid ESP32 command ID')
+        if address == 0 and kind not in {'ERROR', 'RESULT'}:
+            raise ValueError('Invalid ESP32 frame address')
+        payload = {'rack_id': address, 'frame_command_id': command_id,
+                   'hardware_frame': kind}
+        if kind == 'ACK' and value in self.actions:
+            payload['command'] = value
+            return SerialMessage(msg_type='ack', payload=payload)
+        if kind == 'RESULT' and value in {'SUCCESS', 'FAILED', 'REJECTED', 'ABORTED'}:
+            payload['hardware_result'] = value
+            return SerialMessage(msg_type='event', payload=payload)
+        if kind == 'ERROR' and re.fullmatch(r'[A-Z][A-Z_0-9]{0,31}', value):
+            payload['hardware_error'] = value
+            if value == 'PERSON_DETECTED':
                 payload['infrared_detected'] = True
             return SerialMessage(msg_type='event', payload=payload)
-        if parts and parts[0] in {'STATE','STATUS'} and len(parts) == (3 if parts[0] == 'STATE' else 6):
-            address, state = int(parts[1]), parts[2]
-            if not 1 <= address <= 65535 or state not in {'UNKNOWN','CLOSED','OPENING','OPENED','CLOSING','STOPPED','ERROR'}:
-                raise ValueError('Invalid rack state')
-            payload = {'rack_id': address, 'hardware_state': state,
-                       'hardware_frame': parts[0],
-                       'state': {'OPENING':1,'CLOSING':2,'OPENED':-1,'CLOSED':-1}.get(state,0),
-                       'movement_speed': int(state in {'OPENING','CLOSING'}),
-                       'is_endpoint': int(state in {'OPENED','CLOSED'}),
-                       'is_hard_locked': 0}
-            if state in {'OPENED','CLOSED'}:
-                # Logical endpoint marker, not a measured travel distance.
-                payload['displacement'] = 1 if state == 'OPENED' else 0
-            if parts[0] == 'STATUS':
-                opened, closed, gas = map(int, parts[3:])
-                if opened not in (0,1) or closed not in (0,1) or not 0 <= gas <= 4095:
-                    raise ValueError('Invalid STATUS sensors')
-                if (state == 'OPENED' and (opened,closed) != (1,0)) or (state == 'CLOSED' and (opened,closed) != (0,1)):
-                    raise ValueError('STATUS endpoint contradicts limits')
-                payload.update(open_limit=opened, close_limit=closed, gas=gas)
+        states = {'OPENING': 1, 'CLOSING': 2, 'OPENED': -1, 'CLOSED': -1,
+                  'UNKNOWN': 0, 'STOPPED': 0, 'ERROR': 0}
+        if kind == 'STATE' and value in states:
+            payload.update(hardware_state=value, state=states[value],
+                           movement_speed=int(value in {'OPENING', 'CLOSING'}),
+                           is_endpoint=int(value in {'OPENED', 'CLOSED'}), is_hard_locked=0)
+            if payload['is_endpoint']:
+                payload['displacement'] = int(value == 'OPENED')
             return SerialMessage(msg_type='event', payload=payload)
         raise ValueError('Invalid ESP32 frame')
 

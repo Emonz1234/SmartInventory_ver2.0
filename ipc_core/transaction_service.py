@@ -1,8 +1,8 @@
 """One local PUT/PICK state machine for both Serial adapters.
 
-Legacy Serial has no transaction ID: require a movement followed by its endpoint
-for OPEN, operator quantity confirmation, then CLOSE movement and endpoint.
-No automatic re-execution after a crash or an ambiguous serial write.
+Hardware confirms motion through cabinet results. Simulation supplies state
+and recovery evidence. The inventory journal keeps physical quantity
+confirmation separate from command delivery.
 """
 import json
 from uuid import uuid4
@@ -52,7 +52,9 @@ class TransactionService:
             if shelf['rack_id'] != data['rack_id'] or not item.get('is_active', True):
                 raise ValueError('Invalid product or device location')
             inventory_service.validate(db, item['id'], location['id'], qty if kind=='PUT' else -qty, location.get('capacity', 0))
-            open_rack = db.execute('SELECT evidence FROM local_rack_state WHERE rack_id=?', (rack['id'],)).fetchone()
+            open_rack = None
+            if self.store.device_type != 'IPC':
+                open_rack = db.execute('SELECT evidence FROM local_rack_state WHERE rack_id=?', (rack['id'],)).fetchone()
             previous_open = None
             if self.recovery:
                 states = simulation_states
@@ -107,6 +109,8 @@ class TransactionService:
                 return
             address = row['motion_address'] if phase == 'CLOSE_PREVIOUS' else row['address']
             command_id = f'{tid}:{phase}' if self.recovery else tid
+            if self.store.device_type == 'IPC':
+                command_id = f'{tid}-{phase}'
             db.execute("UPDATE local_transactions SET operation_status='EXECUTING',phase=?,moving=0,motion_address=?,motion_command_id=?,motion_sent=0 WHERE transaction_id=?", (phase, address, command_id, tid))
         try:
             action = ('HOME' if self.recovery else 'CLOSE') if phase == 'CLOSE_PREVIOUS' else phase
@@ -147,7 +151,14 @@ class TransactionService:
                 if not state or not self._safe(state) or state.get('active_rack') != row['address']:
                     raise ValueError('Wait for the target rack to be safely open before confirmation')
             evidence = json.loads(row['evidence'])
-            if evidence.get('state') != -1 or evidence.get('is_endpoint') != 1 or evidence.get('displacement', 0) <= 0:
+            if self.store.device_type == 'IPC':
+                valid_open = (evidence.get('hardware_result') == 'SUCCESS' and
+                              evidence.get('hardware_command') == 'OPEN' and
+                              evidence.get('command_id') == row['motion_command_id'])
+            else:
+                valid_open = (evidence.get('state') == -1 and evidence.get('is_endpoint') == 1 and
+                              evidence.get('displacement', 0) > 0)
+            if not valid_open:
                 raise ValueError('Successful OPEN evidence is required')
             self._apply_inventory(db, row)
             db.execute("UPDATE local_transactions SET operation_status='CONFIRMED',phase='DECISION',operation_confirmed=1,inventory_applied=1,note=? WHERE transaction_id=?", (note, tid))
@@ -254,6 +265,43 @@ class TransactionService:
         if not row:
             raise ValueError('Unknown local transaction')
         return dict(row)
+
+    def observe_hardware(self, payload):
+        """Advance the inventory journal from a correlated cabinet result."""
+        result = payload.get('hardware_result')
+        command_id = payload.get('command_id')
+        with self.store.transaction() as db:
+            row = self.repo.active(db)
+            if not row:
+                return
+            tid = row['transaction_id']
+            if row['operation_status'] == 'AWAITING_CONFIRMATION' and (
+                    payload.get('hardware_link_lost') or
+                    payload.get('hardware_error') in {'PERSON_DETECTED', 'GAS_ALERT', 'LIMIT_CONFLICT',
+                                                     'HEARTBEAT_TIMEOUT', 'COMMUNICATION_LOST'} or
+                    (payload.get('hardware_command') == 'STOP' and result == 'SUCCESS') or
+                    (payload.get('rack_id') == row['address'] and
+                     payload.get('hardware_state') in {'UNKNOWN', 'STOPPED', 'ERROR', 'CLOSED'})):
+                db.execute("UPDATE local_transactions SET operation_status='UNCERTAIN',evidence=? WHERE transaction_id=?",
+                           (json.dumps(payload), tid))
+                return
+            if (not result or not command_id or row['operation_status'] != 'EXECUTING' or
+                    command_id != row['motion_command_id'] or payload.get('rack_id') != row['motion_address'] or
+                    payload.get('hardware_command') != row['phase']):
+                return
+            evidence = json.dumps(payload)
+            if result != 'SUCCESS':
+                status = 'UNCERTAIN' if result == 'UNKNOWN' else 'FAILED'
+                db.execute("UPDATE local_transactions SET operation_status=?,moving=0,evidence=? WHERE transaction_id=?",
+                           (status, evidence, tid))
+            elif row['phase'] == 'OPEN':
+                db.execute("UPDATE local_transactions SET operation_status='AWAITING_CONFIRMATION',moving=0,evidence=? WHERE transaction_id=?",
+                           (evidence, tid))
+            elif row['phase'] == 'CLOSE':
+                db.execute('DELETE FROM local_rack_state WHERE rack_id=?', (row['rack_id'],))
+                self._apply_inventory(db, row)
+                db.execute("UPDATE local_transactions SET operation_status='COMPLETED',moving=0,completed_at=?,evidence=?,sync_status='PENDING' WHERE transaction_id=?",
+                           (now(), evidence, tid))
 
     def observe(self, payload):
         with self.store.transaction() as db:

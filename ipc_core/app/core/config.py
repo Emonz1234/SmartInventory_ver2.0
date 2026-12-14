@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     SERIAL_GROUP_PORTS: dict[int, str] = {}
     SERIAL_BAUDRATE: int = 9600
     SERIAL_ENABLED: bool = True
-    SERIAL_COMMAND_TIMEOUT: float = Field(default=8, gt=0)
+    SERIAL_COMMAND_TIMEOUT: float = Field(default=70, gt=0)
     SERIAL_RECONNECT_INTERVAL: float = Field(default=3, gt=0)
 
     MQTT_HOST: str = ""
@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     EDGE_API_PORT: int = 8000
     SERVER_URL: str = ""
     HARDWARE_ENABLED: bool = False
+    HARDWARE_RACK_COUNT: int = Field(default=6, ge=2, le=6)
     REPEATED_FAULT_THRESHOLD: int = Field(default=3, ge=1)
     REPEATED_FAULT_WINDOW_MINUTES: int = Field(default=30, ge=1)
 
