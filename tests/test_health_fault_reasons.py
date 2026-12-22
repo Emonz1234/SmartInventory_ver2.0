@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+import pytest
 from test_inventory_workflow import Workflow
 import ipc_core.api as api
 
@@ -55,3 +56,21 @@ def test_partial_disconnect_is_not_global_fault(tmp_path, monkeypatch):
     result = api.health()
     assert result['hardware_status'] == 'FAULT'
     assert [r['error_code'] for r in result['fault_reasons']] == ['OBSTRUCTED']
+
+
+@pytest.mark.parametrize('profile,available', [('CABINET', True), ('PROTOTYPE', True), ('MONITOR', False)])
+def test_ipc_operation_availability_follows_firmware_profile(tmp_path, monkeypatch, profile, available):
+    w = Workflow(tmp_path)
+    w.runtime.recovery = None
+    with w.runtime.store.transaction() as db:
+        db.execute("INSERT INTO edge_records VALUES('inventory-sim','auth:1','{}')")
+    capability = {'profile': profile, 'rack_count': 3, 'boot_id': '0123456789abcdef', 'recovery_required': False}
+    monkeypatch.setattr(api.app.state, 'runtime', w.runtime, raising=False)
+    monkeypatch.setattr(api.settings, 'DEVICE_TYPE', 'IPC')
+    monkeypatch.setattr(api, 'serial_manager', SimpleNamespace(connected=True, links={}, capability=capability,
+                                                               adapter=SimpleNamespace(supports_commands=True)))
+    monkeypatch.setattr(api, 'serial_status', lambda: {'groups': {}})
+    monkeypatch.setattr(w.runtime.store, 'records', lambda: [])
+    result = api.health()
+    assert result['hardware_status'] == 'ONLINE'
+    assert result['local_operation_available'] is available

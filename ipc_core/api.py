@@ -186,7 +186,7 @@ def health():
             fault_reasons.append({'error_code': 'HARDWARE_FAULT'})
     if any(report_state_fault(s) for s in simulation_states):
         hardware_status = 'FAULT'
-    movement_supported = settings.DEVICE_TYPE != 'IPC' or bool(capability and capability['profile'] == 'PROTOTYPE')
+    movement_supported = settings.DEVICE_TYPE != 'IPC' or bool(capability and capability['profile'] in {'PROTOTYPE', 'CABINET'})
     available = initialized and has_auth and hardware_status == 'ONLINE' and movement_supported and serial_manager.adapter.supports_commands
     return {**local_state, 'hardware_status': hardware_status,
             'simulation_states': simulation_states, 'fault_reasons': fault_reasons,
