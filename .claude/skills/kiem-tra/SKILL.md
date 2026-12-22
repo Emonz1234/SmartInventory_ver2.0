@@ -1,0 +1,83 @@
+---
+name: kiem-tra
+description: Chọn và chạy test theo phần mã vừa sửa của Smart Inventory, so với kết quả nền và chỉ ra test nào mới lỗi. Dùng sau khi sửa mã, trước khi commit hoặc khi được yêu cầu kiểm tra.
+---
+
+# Kiểm tra thay đổi
+
+1. Xem file đã đổi bằng `git status --short` và `git diff --name-only`. Nếu thay đổi đã commit, so với nhánh gốc.
+2. Chọn nhóm test ở bảng dưới. Chạy test sát phần đã sửa trước, rồi mới chạy cả nhóm.
+3. Các nhóm độc lập: gọi song song trong cùng một lượt, mỗi nhóm một lệnh. Tối đa 3 tiến trình nặng để máy không thiếu bộ nhớ.
+4. So với kết quả nền. Báo ba phần: **lỗi mới**, **lỗi có từ trước**, **test nền trước lỗi nay đạt**. Không gộp lỗi mới vào lỗi nền.
+
+## Chọn nhóm
+
+| File đã sửa | Nhóm cần chạy |
+|---|---|
+| `ipc_core/**`, `IPC/**`, `IPCSIM/*.py` | E1, E2, S1 |
+| `Simulation/**` | E2 |
+| `Server/**/*.py` | S1, S2, S3 |
+| `IPCSIM/frontend/**` | U1, L; kèm test Node liên quan |
+| `Server/frontend/**` | U2, L; kèm test Node liên quan |
+| `ESP32/**` | F; đổi khung Serial thì thêm E1 |
+| Chỉ tài liệu hoặc `.claude/**` | Không cần test; kiểm tra tên file, tên hàm và liên kết |
+
+S1 chạy cả khi chỉ sửa `ipc_core`, vì `test_offline` dùng mã edge thật để đối soát với Server.
+
+## Lệnh
+
+PowerShell, tại thư mục gốc. Thay `<tạm>` bằng thư mục tạm ngoài repo, mỗi lệnh một thư mục riêng.
+
+```powershell
+# E1: lõi edge
+$sim = (Get-ChildItem tests -Filter "test_*.py" | Where-Object Name -Match "^test_(simulation|gap_|ventilation|fault_occ|crash)").FullName
+$edge = (Get-ChildItem tests -Filter "test_*.py").FullName | Where-Object { $_ -notin $sim }
+.venv\Scripts\python.exe -m pytest $edge IPCSIM/tests -q -p no:cacheprovider --basetemp <tạm>\e1
+
+# E2: Simulation (dùng lại $sim ở trên)
+.venv\Scripts\python.exe -m pytest $sim -q -p no:cacheprovider --basetemp <tạm>\e2
+
+# S1, S2, S3: Server; đặt biến này trong từng lệnh
+$env:SERVER_TEST_SQLITE = "1"
+.venv\Scripts\python.exe Server/manage.py test Server.inventory.test_offline Server.inventory.test_operator_session Server.inventory.test_rbac --noinput
+.venv\Scripts\python.exe Server/manage.py test Server.inventory.tests Server.inventory.test_console Server.inventory.test_accounts Server.inventory.test_roles Server.inventory.test_ui_locale --noinput
+.venv\Scripts\python.exe Server/manage.py test Server.inventory.test_simulation_slots Server.inventory.test_bootstrap Server.inventory.test_location Server.inventory.test_overview Server.inventory.test_server_commands Server.inventory.test_concurrency Server.inventory.test_location_migration Server.inventory.test_migration Server.inventory.test_mqtt_backpressure Server.inventory.test_mqtt_integration Server.inventory.test_process_integration --noinput
+
+# U1, U2: chạy trong từng thư mục frontend; không ghi đè dist
+npx tsc --noEmit                                  # chỉ IPCSIM/frontend
+npx vite build --outDir <tạm>\ui --emptyOutDir
+
+# L: ngôn ngữ
+node tools/check-i18n.cjs; node tools/test-i18n.mjs
+
+# F: firmware, chỉ build
+pio run -d ESP32/master_serial_01 -e master_test -e master
+pio run -d ESP32/slave_wifi_02 -e slave_2 -e slave_3
+```
+
+Thêm file `Server/inventory/test_*.py` mới thì đưa vào S1, S2 hoặc S3; ba nhóm phải phủ đủ các module.
+
+Thời gian khi chạy song song: E1 khoảng 30 giây; E2, S1, S2, S3 khoảng 1 phút mỗi nhóm; F khoảng 1 phút mỗi env. Số test: E1 218, E2 221, S1 59, S2 52, S3 45.
+
+Test Node: `node tests/<tên>.cjs`. Tệp `*_browser.cjs` cần Playwright trong `.tools/ui` và phần lớn đọc `dist/` có sẵn, nên phải build lại trước thì kết quả mới phản ánh mã vừa sửa. Báo trước khi ghi đè `dist/`.
+
+## Kết quả nền
+
+Windows, 22/12/2026, commit `6f497ad6`. Các lỗi dưới đây có từ trước:
+
+| Nhóm | Kết quả | Test lỗi |
+|---|---|---|
+| E1 + E2 | 437 đạt, 2 lỗi | `test_api.py::test_both_launchers_use_shared_api_and_database`; `test_simulation_i18n.py::test_catalog_has_both_languages_and_matching_placeholders` |
+| S1 + S2 + S3 | 156 test, 11 không đạt, 6 bỏ qua | 10 test trong `OfflineHardwareWorkflowTests` (`Successful OPEN evidence is required`); `test_ui_locale` … `test_api_password_validation_remains_stable_under_both_cookies` |
+| U1 | Không build được | Dấu xung đột trong `RackOperationPanel.tsx`, `Dashboard.tsx` |
+| U2 | Đạt | |
+| L | `check-i18n.cjs` lỗi | Khóa `productFilter.count` |
+| F | Đạt | |
+| Node | 20/28 tệp đạt | `esp32_ui_browser` (dấu xung đột); `ipc_session_browser`, `local_roles_browser` (chạy với `dist` cũ); `server_business_pages_browser`, `server_device_tree_browser`, `server_layout_browser`, `server_navigation_browser`, `server_operator_ui_browser` (chưa rõ nguyên nhân) |
+
+Một test sửa xong thì cập nhật bảng này trong cùng commit.
+
+## Không chạy
+
+- Khởi chạy IPC, IPCSIM hoặc Simulation thật để thay cho test: chúng mở cổng COM và dùng SQLite đang có dữ liệu.
+- `pio run -t upload`, `tools/reset_development.ps1`, test MQTT opt-in khi chưa được yêu cầu.
