@@ -248,7 +248,10 @@ export const InventoryWorkspace = ({ session, permissions, onSessionExpired }: I
     const plan: any[] = []
     for (const location of candidates) {
       const current = stockByItemBin.get(`${operationItem.id}:${location.bin.id}`) || 0
-      const available = operationKind === 'PICK' ? current : Math.max(Number(location.bin.capacity || operationQuantity) - current, 0)
+      const occupied = stocks.reduce((sum, stock) => Number(stock.bin_id) === Number(location.bin.id) ? sum + Number(stock.quantity || 0) : sum, 0)
+      const capacity = Number(location.bin.capacity || 0)
+      // Every product counts against the bin; no configured capacity means unlimited, as in the edge service.
+      const available = operationKind === 'PICK' ? current : capacity ? Math.max(capacity - occupied, 0) : remaining
       const amount = Math.min(remaining, available)
       if (amount <= 0) continue
       plan.push({ location, quantity: amount, current, after: operationKind === 'PICK' ? current - amount : current + amount })
