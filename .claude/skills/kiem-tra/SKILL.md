@@ -57,9 +57,9 @@ pio run -d ESP32/slave_wifi_02 -e slave_2 -e slave_3
 
 Thêm file `Server/inventory/test_*.py` mới thì đưa vào S1, S2 hoặc S3; ba nhóm phải phủ đủ các module.
 
-Thời gian khi chạy song song: E1 khoảng 30 giây; E2, S1, S2, S3 khoảng 1 phút mỗi nhóm; F khoảng 1 phút mỗi env. Số test: E1 219, E2 221, S1 59, S2 52, S3 45.
+Thời gian khi chạy song song: E1 khoảng 30 giây; E2, S1, S2, S3 khoảng 1 phút mỗi nhóm; F khoảng 1 phút mỗi env. Số test: E1 222, E2 221, S1 59, S2 52, S3 45.
 
-Test Node: `node tests/<tên>.cjs`. Tệp `*_browser.cjs` cần Playwright trong `.tools/ui` và phần lớn đọc `dist/` có sẵn, nên phải build lại trước thì kết quả mới phản ánh mã vừa sửa. Báo trước khi ghi đè `dist/`.
+Test Node: `node tests/<tên>.cjs`. `ipcsim_inventory_workflow_browser` cần đặt `TEST_PYTHON=.venv\Scripts\python.exe` và `PYTHONPATH` là thư mục gốc. Tệp `*_browser.cjs` cần Playwright trong `.tools/ui` và phần lớn đọc `dist/` có sẵn, nên phải build lại trước thì kết quả mới phản ánh mã vừa sửa. Báo trước khi ghi đè `dist/`.
 
 ## Kết quả nền
 
@@ -67,13 +67,13 @@ Windows, 22/12/2026, đo tại commit `6f497ad6`, cập nhật sau khi giao di�
 
 | Nhóm | Kết quả | Test lỗi |
 |---|---|---|
-| E1 + E2 | 438 đạt, 2 lỗi | `test_api.py::test_both_launchers_use_shared_api_and_database`; `test_simulation_i18n.py::test_catalog_has_both_languages_and_matching_placeholders` |
+| E1 + E2 | 441 đạt, 2 lỗi | `test_api.py::test_both_launchers_use_shared_api_and_database`; `test_simulation_i18n.py::test_catalog_has_both_languages_and_matching_placeholders` |
 | S1 + S2 + S3 | 156 test, 11 không đạt, 6 bỏ qua | 10 test trong `OfflineHardwareWorkflowTests` (`Successful OPEN evidence is required`); `test_ui_locale` … `test_api_password_validation_remains_stable_under_both_cookies` |
 | U1 | Đạt | |
 | U2 | Đạt | |
 | L | `check-i18n.cjs` lỗi | Khóa `productFilter.count` |
 | F | Đạt | |
-| Node | 23/28 tệp đạt | `server_business_pages_browser`, `server_device_tree_browser`, `server_layout_browser`, `server_navigation_browser`, `server_operator_ui_browser` (chưa rõ nguyên nhân) |
+| Node | 25/30 tệp đạt | `server_business_pages_browser`, `server_device_tree_browser`, `server_layout_browser`, `server_navigation_browser`, `server_operator_ui_browser` (chưa rõ nguyên nhân) |
 
 `language_sync_browser` và các test `server_*_browser` đọc `Server/frontend/dist`. Với `dist` cũ, `language_sync_browser` lỗi dù mã đúng; build lại giao diện Server trước khi kết luận.
 

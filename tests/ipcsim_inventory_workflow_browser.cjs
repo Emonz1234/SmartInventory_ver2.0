@@ -34,6 +34,7 @@ const readline = require('node:readline');
     await page.route('**/api/**',async route=>{
       const request=route.request(),pathname=new URL(request.url()).pathname;let json={};
       if(pathname.endsWith('/operator/session'))json={id:1,username:'Fixture operator',authenticated:true,roles:[stockOnly?'Storekeeper':'Admin'],permissions:stockOnly?['inventory.view','inventory.move','environment.view']:['inventory.view','inventory.move','cabinet.view','cabinet.control','ipc.view','environment.view']};
+      else if(pathname.endsWith('/operator/command-approvals'))json=[];
       else if(pathname.endsWith('/system/health'))json=health();
       else if(pathname.endsWith('/device/snapshot'))json={records:data.records,health:health()};
       else if(pathname.endsWith('/cabinets'))json=data.records.filter(r=>r.kind==='cabinet').map(r=>({...r.data,status:connectionDown||partialDisconnect&&r.data.cabinet_index===2?'INACTIVE':'ACTIVE',mechanical:health().simulation_states.find(state=>state.cabinet_index===r.data.cabinet_index)}));
