@@ -28,12 +28,12 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
       const req = route.request(), url = new URL(req.url()).pathname;
       if (req.method() !== 'GET') writes.push(url);
       let json = {};
-      if (url.endsWith('/operator/session')) json = {username: 'Operator', permissions: ['inventory.add_operation', 'cabinet.control']};
+      if (url.endsWith('/operator/session')) json = {id: 7, username: 'Operator', authenticated: true, roles: ['Operator'], permissions: ['inventory.view', 'cabinet.view', 'cabinet.control', 'ipc.view', 'environment.view']};
       else if (url.endsWith('/system/health')) json = health;
       else if (url.endsWith('/cabinets')) json = [cabinet];
       else if (url.endsWith('/cabinets/47/racks')) json = racks;
       else if (url.includes('/telemetry/') || url.endsWith('/environment/history')) json = {data: []};
-      else if (url.endsWith('/operator/operations')) json = [];
+      else if (url.endsWith('/operator/operations') || url.endsWith('/operator/command-approvals')) json = [];
       else if (url.endsWith('/faults/overview')) json = {summary: {}, active_faults: [], maintenance_warnings: [], history: []};
       await route.fulfill({json});
     });

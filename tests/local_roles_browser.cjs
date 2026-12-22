@@ -34,7 +34,7 @@ const roles = { Admin: [...common, ...technical, ...stock], Operator: [...common
         let json = {};
         if (name === 'operator/session') json = { id: 7, username: role, permissions, roles: [role], authenticated: true };
         else if (name === 'system/health') json = health;
-        else if (name === 'cabinets' || name === 'operator/operations') json = [];
+        else if (name === 'cabinets' || name === 'operator/operations' || name === 'operator/command-approvals') json = [];
         else if (name === 'device/snapshot') json = { records: [], health, operation_history: [], runtime_events: [] };
         else if (name === 'faults/overview') json = { summary: {}, history: [], active_faults: [], maintenance_warnings: [] };
         else if (name.includes('telemetry/') || name === 'environment/history') json = { data: [] };

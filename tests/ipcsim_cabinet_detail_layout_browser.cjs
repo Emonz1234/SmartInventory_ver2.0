@@ -24,7 +24,8 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
       if(request.method()!=='GET')writes.push(pathname);
       if(fail && ['/dashboard/summary','/environment/history','/faults/overview'].some(end=>pathname.endsWith(end))){await route.fulfill({status:503,json:{detail:'unavailable'}});return;}
       const now=new Date().toISOString();let json={};
-      if(pathname.endsWith('/operator/session'))json={username:'Operator',permissions:['inventory.add_operation']};
+      if(pathname.endsWith('/operator/session'))json={id:7,username:'Operator',authenticated:true,roles:['Operator'],permissions:['inventory.view','cabinet.view','cabinet.control','ipc.view','environment.view']};
+      else if(pathname.endsWith('/operator/command-approvals'))json=[];
       else if(pathname.endsWith('/telemetry/operation'))json={data:[]};
       else if(pathname.endsWith('/system/health'))json=health;
       else if(pathname.endsWith('/cabinets'))json=[...cabinets].reverse();

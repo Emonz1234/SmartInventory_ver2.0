@@ -42,7 +42,7 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
       const health = { device_id: 'fixture', device_type: 'IPC', serial_connected: false, simulation_states: [], database_healthy: true };
       let json = {};
       if (name === 'system/health') json = health;
-      else if (name === 'cabinets' || name === 'operator/operations') json = [];
+      else if (name === 'cabinets' || name === 'operator/operations' || name === 'operator/command-approvals') json = [];
       else if (name === 'device/snapshot') json = { records: [], health };
       else if (name.includes('environment')) json = { data: [] };
       await route.fulfill({ json });
