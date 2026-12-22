@@ -61,8 +61,9 @@ const wait = milliseconds => new Promise(resolve => setTimeout(resolve, millisec
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path.includes('/src/api/')) return route.continue();
+    if (path.endsWith('/operator/command-approvals')) return route.fulfill({ json: [] });
     if (path.endsWith('/operator/session')) {
-      return route.fulfill({ json: { username: 'UI Test', permissions: ['inventory.add_operation'] } });
+      return route.fulfill({ json: { id: 7, username: 'Operator', authenticated: true, roles: ['Operator'], permissions: ['inventory.view', 'cabinet.view', 'cabinet.control', 'ipc.view', 'environment.view', 'alarm.view'] } });
     }
     if (path.endsWith('/system/health')) return route.fulfill({ json: health });
     if (path.endsWith('/cabinets')) return route.fulfill({ json: [{ id: 1, cabinet_index: 1, status: 'ACTIVE' }] });

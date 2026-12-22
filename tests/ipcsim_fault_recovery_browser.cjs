@@ -43,7 +43,8 @@ const readline = require('node:readline');
     await page.route('**/api/**', async route => {
       const request = route.request(), pathname = new URL(request.url()).pathname;
       let json = {};
-      if (pathname.endsWith('/operator/session')) json = { username: 'Operator', permissions: ['inventory.add_operation', 'cabinet.control'] };
+      if (pathname.endsWith('/operator/session')) json = { id: 7, username: 'Operator', authenticated: true, roles: ['Operator'], permissions: ['inventory.view', 'cabinet.view', 'cabinet.control', 'ipc.view', 'environment.view', 'alarm.view'] };
+      else if (pathname.endsWith('/operator/command-approvals')) json = [];
       else if (pathname.endsWith('/system/health')) json = { device_type: 'IPCSIM', serial_connected: serialOnline, simulation_online: serialOnline, simulation_states: [snapshot, ...extraStates] };
       else if (pathname.endsWith('/cabinets')) json = [{ id: 1, cabinet_index: 1, status: 'ACTIVE', cabinet_name: 'Test cabinet', rack_count: 6 }];
       else if (pathname.endsWith('/cabinets/1/racks')) json = racks;
