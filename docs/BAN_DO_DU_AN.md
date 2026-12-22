@@ -2,15 +2,9 @@
 
 Tài liệu tra nhanh: lệnh đi qua những hàm nào, trạng thái đổi ở đâu, bản tin nào do ai gửi và ai xử lý. Tên file và tên hàm được dẫn trực tiếp; không dẫn số dòng vì số dòng thay đổi theo từng commit.
 
-Đối chiếu với mã tại commit `6f497ad6`. Sửa luồng, trạng thái hoặc bản tin thì cập nhật file này trong cùng commit.
+Sửa luồng, trạng thái hoặc bản tin thì cập nhật file này trong cùng commit.
 
-Tài liệu chi tiết hơn:
-
-- Kiến trúc: [server_architecture_overview.md](server_architecture_overview.md)
-- Sơ đồ tuần tự nghiệp vụ Server: [server_business_sequence_diagrams.md](server_business_sequence_diagrams.md)
-- Vai trò và quyền: [RBAC.md](RBAC.md)
-- Đồng bộ MQTT: [04_MQTT_AND_SYNCHRONIZATION.md](../REPORT_ANALYSIS/04_MQTT_AND_SYNCHRONIZATION.md)
-- Giao thức Serial, đấu nối và firmware: [ESP32/README.md](../ESP32/README.md)
+Nguyên tắc, dữ liệu, thông số: [THIET_KE.md](THIET_KE.md). Lỗi đã biết: [TRANG_THAI.md](TRANG_THAI.md). Quyền: [RBAC.md](RBAC.md). Giao thức Serial và firmware: [ESP32/README.md](../ESP32/README.md). Sơ đồ tuần tự của Server: [server_business_sequence_diagrams.md](server_business_sequence_diagrams.md).
 
 ## 1. Lệnh từ Server đến Slave
 
@@ -55,7 +49,7 @@ Firmware đang đặt `AutomaticMovementEnabled = false` nên bước 10 từ ch
 
 Sau 8b, đóng giá là một lệnh CLOSE riêng: `close_after_operation`.
 
-**Giới hạn hiện tại:** ở bước 7, Server chỉ chấp nhận `execution_state` khi thiết bị là IPCSIM. Bản tin từ ESP32 bị từ chối, nên lệnh Server tới IPC chưa chuyển sang `moving` hoặc `completed`.
+**Giới hạn hiện tại:** `events.command_result` từ ESP32 thiếu `state` nên Server từ chối ở bước 7. Server đang suy kết quả từ `STATE` trong `events.serial`, có thể sai: xem [TRANG_THAI.md](TRANG_THAI.md).
 
 ## 3. Nhập, xuất tại edge
 

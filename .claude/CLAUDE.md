@@ -26,13 +26,28 @@ Trình duyệt -> Server (Django, PostgreSQL, console React)
 | `IPC/`, `IPCSIM/` | Tệp khởi chạy và `.env`; `IPCSIM/frontend/` là UI dùng chung cho cả hai |
 | `Simulation/` | Mô phỏng giá di động |
 | `ESP32/` | Firmware Master, Slave và mã chung `common/` |
-| `tests/` | Test lõi edge, Simulation và kiểm tra giao diện bằng Node |
+| `tests/` | Test lõi edge, Simulation và giao diện |
 | `deploy/`, `tools/` | Docker Compose, chứng chỉ, công cụ cấu hình |
-| `docs/`, `REPORT_ANALYSIS/` | Hướng dẫn; khảo sát tại các commit cũ |
+| `docs/` | Kiến thức lâu dài và hướng dẫn |
+
+## Đọc gì trước khi dò mã
+
+Không đọc lại toàn bộ dự án. Mở đúng một tài liệu theo nhu cầu, rồi mở file trong bảng ở mục sau.
+
+| Cần biết | Đọc |
+|---|---|
+| Lỗi đã biết, quyết định đã chốt, phần chưa làm | `docs/TRANG_THAI.md` (đọc khi bắt đầu một việc) |
+| Hàm, trạng thái, bản tin MQTT, khung Serial | `docs/BAN_DO_DU_AN.md` |
+| Nguyên tắc, dữ liệu, đồng bộ, thông số | `docs/THIET_KE.md` |
+| Cài đặt, chạy, sự cố | `docs/VAN_HANH.md` |
+| Quyền | `docs/RBAC.md` |
+| Firmware, đấu nối | `ESP32/README.md` |
+
+Ba file `docs/server_*` là tài liệu tham khảo dài của phần Server, chỉ mở khi cần sơ đồ hoặc lược đồ SQL.
+
+Mã khác tài liệu thì tin mã, và sửa tài liệu trong cùng commit. Không tạo thêm file báo cáo hoặc hướng dẫn mới; bổ sung vào các file trên.
 
 ## Muốn sửa gì thì mở file nào
-
-Luồng lệnh, máy trạng thái, bản tin MQTT và Serial: đọc `docs/BAN_DO_DU_AN.md` trước khi dò mã.
 
 | Muốn sửa | Mở | Test |
 |---|---|---|
@@ -54,12 +69,11 @@ Tên dễ nhầm:
 
 - Có hai `TransactionService`. Bản nghiệp vụ là `ipc_core/transaction_service.py`; `ipc_core/app/services/inventory/transaction_service.py` là lớp cũ, chỉ `ipc_core/app/api/inventory.py` dùng.
 - `ESP32/slave_wifi_02` và `slave_wifi_03` cùng mã trong `ESP32/common/`, chỉ khác env mặc định.
-- `legacy/` và `IPCSIM/scripts/` không thuộc luồng chạy. `IPCSIM/test_serial.py` không phải test pytest.
 - Dữ liệu trong `dist/` là bản build, không sửa tay.
 
 ## Lệnh chạy và kiểm tra
 
-Khởi động hệ thống: `docs/start_up_roles.md` (hằng ngày), `docs/FIRST_TIME_CONFIG.md` (lần đầu).
+Cài đặt và khởi động hệ thống: `docs/VAN_HANH.md`.
 
 Chạy PowerShell tại thư mục gốc:
 

@@ -59,7 +59,9 @@ Thêm file `Server/inventory/test_*.py` mới thì đưa vào S1, S2 hoặc S3; 
 
 Thời gian khi chạy song song: E1 khoảng 30 giây; E2, S1, S2, S3 khoảng 1 phút mỗi nhóm; F khoảng 1 phút mỗi env. Số test: E1 222, E2 221, S1 59, S2 52, S3 45.
 
-Test Node: `node tests/<tên>.cjs`. `ipcsim_inventory_workflow_browser` cần đặt `TEST_PYTHON=.venv\Scripts\python.exe` và `PYTHONPATH` là thư mục gốc. Tệp `*_browser.cjs` cần Playwright trong `.tools/ui` và phần lớn đọc `dist/` có sẵn, nên phải build lại trước thì kết quả mới phản ánh mã vừa sửa. Báo trước khi ghi đè `dist/`.
+Test Node: `node tests/<tên>.cjs`. `ipcsim_inventory_workflow_browser` và `ipcsim_fault_recovery_browser` cần đặt `TEST_PYTHON=.venv\Scripts\python.exe` và `PYTHONPATH` là thư mục gốc. Tệp `*_browser.cjs` cần Playwright trong `.tools/ui` và phần lớn đọc `dist/` có sẵn, nên phải build lại trước thì kết quả mới phản ánh mã vừa sửa. Báo trước khi ghi đè `dist/`. `ipcsim_ventilation_browser` cần chạy trước `npx vite preview --port 3001 --host 127.0.0.1` trong `IPCSIM/frontend`. `edge_browser`, `server_browser`, `mqtt_broker` do test tích hợp của Server gọi, không chạy riêng.
+
+Test giao diện chỉ để bảo vệ quyền, gửi lệnh, nhập xuất và khóa an toàn. Không thêm test bố cục, màu sắc.
 
 ## Kết quả nền
 
@@ -73,9 +75,9 @@ Windows, 22/12/2026, đo tại commit `6f497ad6`, cập nhật sau khi giao di�
 | U2 | Đạt | |
 | L | `check-i18n.cjs` lỗi | Khóa `productFilter.count` |
 | F | Đạt | |
-| Node | 25/30 tệp đạt | `server_business_pages_browser`, `server_device_tree_browser`, `server_layout_browser`, `server_navigation_browser`, `server_operator_ui_browser` (chưa rõ nguyên nhân) |
+| Node | 16/16 tệp chạy độc lập đạt (Linux, Chrome) | |
 
-`language_sync_browser` và các test `server_*_browser` đọc `Server/frontend/dist`. Với `dist` cũ, `language_sync_browser` lỗi dù mã đúng; build lại giao diện Server trước khi kết luận.
+Các test `server_*_browser` đọc `Server/frontend/dist`; build lại giao diện Server trước khi kết luận.
 
 Một test sửa xong thì cập nhật bảng này trong cùng commit.
 

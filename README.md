@@ -1,26 +1,22 @@
-# Smart Inventory System
+# Smart Inventory
 
-Architecture: **Server ↔ IPC/IPCSIM ↔ Hardware/Simulation**.
+Phần mềm điều khiển và giám sát hệ thống lưu trữ thông minh: **Server ↔ IPC/IPCSIM ↔ ESP32/Simulation**. Server giữ tồn kho chính thức. IPC và IPCSIM giữ cơ sở dữ liệu cục bộ, đồng bộ qua MQTT và giao tiếp thiết bị qua Serial.
 
-Server quản lý kho tập trung; IPC/IPCSIM đồng bộ qua MQTT, giữ database cục bộ và giao tiếp thiết bị qua Serial. Dữ liệu REAL và SIMULATION được phân biệt trong hệ thống.
+| Thư mục | Nội dung |
+|---|---|
+| `Server/` | Django, PostgreSQL, console React, MQTT worker |
+| `ipc_core/` | Lõi chung của IPC và IPCSIM |
+| `IPC/`, `IPCSIM/` | Tệp khởi chạy; `IPCSIM/frontend/` là giao diện dùng chung |
+| `Simulation/` | Mô phỏng 22 nhóm × 6 giá |
+| `ESP32/` | Firmware Master, Slave |
+| `deploy/`, `tools/` | Docker Compose, chứng chỉ, công cụ cấu hình |
+| `tests/` | Test lõi, mô phỏng và giao diện |
 
-## First installation
-
-Xem [docs/FIRST_TIME_CONFIG.md](docs/FIRST_TIME_CONFIG.md).
-
-## Normal startup
-
-Xem [docs/start_up_roles.md](docs/start_up_roles.md).
-
-## Main components
-
-Luồng lệnh, trạng thái và bản tin: [bản đồ dự án](docs/BAN_DO_DU_AN.md).
-
-- `Server/`: Django/PostgreSQL, React console, MQTT worker.
-- `ipc_core/`: runtime, SQLite, API, offline/sync và Serial dùng chung.
-- `IPC/`: launcher cho Hardware; `IPCSIM/`: launcher và React UI cho edge.
-- `Simulation/`: PyQt simulator, 22 nhóm × 6 rack.
-- `ESP32/`: firmware Master, Slave. Cấu hình và cách nạp nằm trong [hướng dẫn ESP32](ESP32/README.md); bộ chuyển đổi khung Serial phía IPC ở `ipc_core/adapters.py`.
-- `deploy/`: Docker Compose, Nginx, Mosquitto ACL/TLS.
-
-ESP32 dùng USB Serial V2. Hai build `master_test` và `master` giữ khóa chuyển động `MONITOR` trong quá trình xác minh phần cứng.
+| Cần gì | Đọc |
+|---|---|
+| Cài đặt, chạy, xử lý sự cố | [docs/VAN_HANH.md](docs/VAN_HANH.md) |
+| Nguyên tắc thiết kế, dữ liệu, thông số | [docs/THIET_KE.md](docs/THIET_KE.md) |
+| Hàm, trạng thái, bản tin của từng luồng | [docs/BAN_DO_DU_AN.md](docs/BAN_DO_DU_AN.md) |
+| Đã xong gì, còn lỗi gì, đã quyết định gì | [docs/TRANG_THAI.md](docs/TRANG_THAI.md) |
+| Vai trò và quyền | [docs/RBAC.md](docs/RBAC.md) |
+| Firmware, đấu nối, giao thức Serial | [ESP32/README.md](ESP32/README.md) |
