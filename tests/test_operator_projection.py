@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from ipc_core.auth_service import AuthService
 from ipc_core.operator_api import sessions
-from ipc_core.operator_projection import Scope, project
+from ipc_core.operator_projection import Scope, health_projection, project
 
 
 @pytest.fixture
@@ -220,3 +220,11 @@ def test_environment_summary_filters_before_selecting_latest():
         db.commit()
         assert get_environment_summary(db, {11})['temperature'] == 24
     engine.dispose()
+
+
+def test_firmware_capability_reaches_only_users_with_device_access():
+    capability = {'profile': 'MONITOR', 'rack_count': 3, 'recovery_required': True}
+    scope = SimpleNamespace(groups={1}, addresses={'1'}, racks={101})
+    data = {'device_type': 'IPC', 'hardware_capability': capability}
+    assert health_projection(data, {'ipc.view'}, scope)['hardware_capability'] == capability
+    assert 'hardware_capability' not in health_projection(data, {'inventory.view'}, scope)

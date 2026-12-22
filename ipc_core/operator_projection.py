@@ -109,7 +109,7 @@ def health_projection(data, permissions, scope):
         result.update(pick(data, 'serial_connected hardware_status server_online server_synced offline_mode local_operation_available database_healthy pending_transactions'))
         result['inventory_blocked'] = bool(inventory_blocked(states))
     if 'ipc.view' in permissions:
-        result.update(pick(data, 'serial_connected hardware_status server_online server_synced offline_mode local_operation_available database_healthy hardware_enabled hardware_commands_supported simulation_online revision server_connection_status last_successful_sync pending_transactions'))
+        result.update(pick(data, 'serial_connected hardware_status server_online server_synced offline_mode local_operation_available database_healthy hardware_enabled hardware_commands_supported hardware_capability simulation_online revision server_connection_status last_successful_sync pending_transactions'))
         result['simulation_states'] = [mechanical_projection(s, scope) for s in states]
         result['hardware_racks'] = {k: pick(v, 'hardware_state hardware_error position_stale last_confirmed_state open_limit close_limit state movement_speed displacement is_endpoint is_obstructed is_skewed is_overload_motor') for k, v in data.get('hardware_racks', {}).items() if str(k) in scope.addresses}
         result['hardware_pending'] = [a for a in data.get('hardware_pending', []) if str(a) in scope.addresses]

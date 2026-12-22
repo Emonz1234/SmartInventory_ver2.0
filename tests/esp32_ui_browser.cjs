@@ -23,12 +23,8 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
     });
     const cabinet = {id: 47, cabinet_index: 1, cabinet_code: 'IPC01-C01', cabinet_name: 'IPC cabinet', rack_count: 6, status: 'ACTIVE'};
     const racks = Array.from({length: 6}, (_, i) => ({id: 101 + i, cabinet_id: 47, cabinet_index: 1, rack_index: i + 1, rack_code: String(i + 1), status: 'Unknown'}));
-<<<<<<< Updated upstream
-    const health = {device_id: 'IPC01', device_type: 'IPC', serial_connected: true, hardware_status: 'ONLINE', hardware_commands_supported: true, hardware_enabled: true, hardware_pending: [], hardware_racks: {1: {hardware_state: "CLOSED"}}, simulation_online: false, server_online: true, server_synced: true, database_healthy: true, simulation_states: []};
+    const health = {device_id: 'IPC01', device_type: 'IPC', serial_connected: true, hardware_status: 'ONLINE', hardware_commands_supported: true, hardware_enabled: true, hardware_pending: [], hardware_capability: {profile: "CABINET", rack_count: 3, recovery_required: false}, hardware_racks: {1: {hardware_state: "UNKNOWN"}, 2: {hardware_state: "CLOSED"}, 3: {hardware_state: "CLOSED"}}, simulation_online: false, server_online: true, server_synced: true, database_healthy: true, simulation_states: []};
     let permissions = ['cabinet.view', 'cabinet.control', 'ipc.view', 'inventory.view', 'environment.view'];
-=======
-    const health = {device_id: 'IPC01', device_type: 'IPC', serial_connected: true, hardware_status: 'ONLINE', hardware_commands_supported: true, hardware_enabled: true, hardware_pending: [], hardware_racks: {1: {hardware_state: "CLOSED"}, 2: {hardware_state: "CLOSED"}, 3: {hardware_state: "CLOSED"}}, simulation_online: false, server_online: true, server_synced: true, database_healthy: true, simulation_states: []};
->>>>>>> Stashed changes
     await page.route('**/api/**', async route => {
       const req = route.request(), url = new URL(req.url()).pathname;
       if (req.method() !== 'GET') {
@@ -38,7 +34,7 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
           assert.equal(command.rack_id, 101);
           assert.equal(req.headers()['x-operator-session'], 'test');
           if (command.kind === 'OPEN') { commandId = command.request_key; commandHistory = [{id: commandId, execution_state: 'moving'}]; health.hardware_pending = [1]; health.hardware_racks[3] = {hardware_state: 'OPENING'}; }
-          if (command.kind === 'RESET') { health.hardware_pending = []; health.hardware_racks[1] = {hardware_state: 'CLOSED'}; }
+          if (command.kind === 'RESET') { health.hardware_pending = []; }
           await route.fulfill({json: {state: 'local_sent'}}); return;
         }
       }
@@ -49,7 +45,7 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
       else if (url.endsWith('/cabinets')) json = [cabinet];
       else if (url.endsWith('/cabinets/47/racks')) json = racks;
       else if (url.includes('/telemetry/') || url.endsWith('/environment/history')) json = {data: []};
-      else if (url.endsWith('/operator/operations')) json = [];
+      else if (url.endsWith('/operator/operations') || url.endsWith('/operator/command-approvals')) json = [];
       else if (url.endsWith('/faults/overview')) json = {summary: {}, active_faults: [], maintenance_warnings: [], history: []};
       await route.fulfill({json});
     });
@@ -60,15 +56,25 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
     for (let i = 4; i <= 6; i++) assert(await page.getByRole('button', {name: `Open R${i}`, exact:true}).isDisabled());
     const open = page.getByRole('button', {name: 'Open R1', exact:true});
     await open.click();
-    await page.getByText(/ESP32 Master will operate racks in order: R3 → R2 → R1/).waitFor();
+    await page.getByText(/ESP32 Master will operate racks in order: R3 → R2\./).waitFor();
     await page.getByRole('button', {name: /Confirm.*Open Rack/}).click();
     await page.waitForFunction(() => document.body.innerText.includes('Waiting for the next ESP32 rack confirmation'));
     assert(commandId, 'Original Open R1 control sends OPEN to the existing API');
     assert.equal(writes.filter(url => url.endsWith('/operator/device-commands')).length, 1);
     assert.equal(await page.getByRole('button', {name: 'RESET', exact:true}).count(), 0, 'No replacement hardware button layout');
-    health.hardware_pending = []; health.hardware_racks[1] = {hardware_state: 'OPENED'}; health.hardware_racks[2] = {hardware_state: 'OPENED'}; health.hardware_racks[3] = {hardware_state: 'OPENED'};
+    health.hardware_pending = []; health.hardware_racks[2] = {hardware_state: 'OPENED'}; health.hardware_racks[3] = {hardware_state: 'OPENED'};
     commandHistory = [{id: commandId, execution_state: 'completed'}];
     await page.getByText('Rack 1 opened successfully', {exact:true}).waitFor();
+    const home = page.getByRole('button', {name: /Return Home · GAP right of R3/});
+    await page.getByRole('button', {name: 'Done', exact:true}).click();
+    assert(await home.isEnabled(), 'HOME is available while mobile racks are open');
+    health.hardware_racks[2] = {hardware_state: 'UNKNOWN'};
+    await page.getByText(/Waiting for ESP32 status from R2\./).waitFor();
+    assert(await home.isDisabled(), 'HOME is locked while a mobile rack has no confirmed position');
+    assert(await page.getByRole('button', {name: 'Open R3', exact:true}).isDisabled());
+    health.hardware_racks[2] = {hardware_state: 'CLOSED'}; health.hardware_racks[3] = {hardware_state: 'CLOSED'};
+    await page.getByLabel(/Current access gap: HOME · right of R3/).waitFor();
+    assert(await home.isDisabled(), 'closed mobile racks count as HOME although Rack 1 reports UNKNOWN');
     for (const width of [1366, 390]) {
       await page.setViewportSize({width, height: 844});
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no horizontal overflow');
@@ -78,23 +84,6 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
     assert.equal(await page.locator('[data-testid="ipc-rack-overview"] a').count(), 6);
     assert.equal(await page.locator('[data-testid="connectivity-Simulation"]').count(), 0);
     assert.equal(await page.locator('[data-testid="connectivity-Hardware"]').count(), 1);
-<<<<<<< Updated upstream
-=======
-    assert.equal(await page.getByTestId('overview-cabinet').count(), 0);
-    await page.getByText('Cabinet overview', {exact:true}).waitFor();
-    const rackOne = page.getByTestId('ipc-rack-1');
-    await rackOne.getByText('Connected', {exact:true}).waitFor();
-    assert.equal(await page.getByTestId('ipc-rack-1').getAttribute('data-status'), 'Open');
-    assert(await page.getByTestId('ipc-rack-2').getByText('Connected', {exact:true}).isVisible());
-    health.hardware_racks[1] = {hardware_state:'CLOSED', last_confirmed_state:'CLOSED', position_stale:false};
-    await page.waitForFunction(() => document.querySelector('[data-testid="ipc-rack-1"]')?.getAttribute('data-status') === 'Normal');
-    health.serial_connected = false;
-    health.hardware_racks[1] = {hardware_state:'UNKNOWN', last_confirmed_state:'CLOSED', position_stale:true};
-    await rackOne.getByText('Disconnected', {exact:true}).waitFor();
-    await rackOne.getByText('Last confirmed position', {exact:true}).waitFor();
-    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'dashboard fits mobile width');
-    health.serial_connected = true;
->>>>>>> Stashed changes
     cabinet.rack_count = 5;
     await page.goto(base + 'cabinets');
     await page.getByText('IPC requires exactly one cabinet and six racks. Check the Server catalog.', {exact: true}).waitFor();

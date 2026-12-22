@@ -145,30 +145,6 @@ export const Dashboard = () => {
           {cabinetList.map(cabinet=>{const status=cabinetStatus(cabinet), Icon=statusIcon(status), emphasized=['Fault','Warning','Moving'].includes(status), online=healthKnown && mechanical(cabinet)?.online === true;return <Tooltip key={cabinet.id} title={`${cabinetLabel(cabinet)} / ${cabinet.cabinet_name || cabinet.cabinet_code} / ${t(status)}`}><ListItemButton data-testid="overview-cabinet" data-status={status} aria-label={`${cabinetLabel(cabinet)} / ${t(status)}`} onClick={()=>setSelectedId(Number(cabinet.id))} sx={{justifyContent:'space-between',gap:0.5,px:1,py:0.75,minHeight:40,border:'1px solid',borderColor:emphasized ? tones[status] : online ? 'success.main' : 'divider',borderRadius:2,bgcolor:emphasized ? `${tones[status]}14` : status==='Normal' ? '#f4f9f8' : '#f8fafb',color:emphasized ? tones[status] : status==='Normal' ? 'text.primary' : 'text.secondary',minWidth:0,'&:hover':{bgcolor:`${tones[status]}22`}}}>
             <Typography fontSize={15} fontWeight={emphasized ? 750 : 650}>{String(cabinetIndex(cabinet)).padStart(2,'0')}</Typography><Icon sx={{fontSize:18,color:tones[status],flexShrink:0}} />
           </ListItemButton></Tooltip>})}
-<<<<<<< Updated upstream
-=======
-        </Box>)}
-        {isIPC && <Box data-testid="ipc-rack-overview" sx={{display:'grid',gridTemplateColumns:{xs:'repeat(2,minmax(0,1fr))',sm:'repeat(3,minmax(0,1fr))'},gap:1.25}}>
-          {[...rackList].sort((a,b)=>Number(a.rack_index)-Number(b.rack_index)).slice(0, 6).map(rack => {
-            const cabinet = cabinetList.find(row=>Number(row.id)===Number(rack.cabinet_id))
-            const status = cabinet ? statusOf(cabinet,rack) : 'Unknown'
-            const hardware = hardwareRack(rack)
-            const online = rackOnline(rack)
-            const saved = !!hardware?.last_confirmed_state && (hardware.position_stale || !online)
-            const position = saved ? hardware.last_confirmed_state : hardware?.hardware_state || status
-            return <Button data-testid={`ipc-rack-${rack.rack_code}`} data-status={status} key={rack.id} component={RouterLink} to="/cabinets" variant="outlined" sx={{display:'block',textAlign:'left',minWidth:0,p:1.5,borderRadius:2.5,borderColor:online ? '#b9dcd8' : 'divider',bgcolor:online ? '#f7fbfa' : '#fafbfc',color:'text.primary',textTransform:'none','&:hover':{borderColor:'primary.main',bgcolor:'#f0f7f6'}}}>
-              <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={0.5} sx={{mb:1.5}}>
-                <Typography fontSize={16} fontWeight={750}>Rack {String(rack.rack_index || rack.rack_code).padStart(2,'0')}</Typography>
-                <Tooltip title={t(online ? 'Connected' : 'Disconnected')}><Box sx={{width:8,height:8,borderRadius:'50%',bgcolor:online ? 'success.main' : '#b6c1c8',flexShrink:0}} /></Tooltip>
-              </Stack>
-              <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={0.5} sx={{minHeight:26}}>
-                <Typography variant="caption" color={online ? 'success.main' : 'text.secondary'}>{t(online ? 'Connected' : 'Disconnected')}</Typography>
-                <Chip size="small" label={t(position)} color={chipTone(status)} variant="outlined" sx={{height:24,fontSize:12,fontWeight:600,borderColor:online ? undefined : 'divider'}} />
-              </Stack>
-              <Typography variant="caption" color="text.secondary" sx={{display:'block',mt:0.75,minHeight:18,fontSize:11,lineHeight:'18px'}}>{saved ? copy('Trạng thái gần nhất', 'Last confirmed position') : '\u00a0'}</Typography>
-            </Button>
-          })}
->>>>>>> Stashed changes
         </Box>}
         {isIPC && <Box data-testid="ipc-rack-overview" sx={{display:'grid',gridTemplateColumns:{xs:'repeat(2,minmax(0,1fr))',sm:'repeat(3,minmax(0,1fr))'},gap:1,mt:1.25}}>{[...rackList].sort((a,b)=>Number(a.rack_index)-Number(b.rack_index)).map(rack => {const cabinet=cabinetList.find(row=>Number(row.id)===Number(rack.cabinet_id)); const status=cabinet ? statusOf(cabinet,rack) : 'Unknown'; return <Button key={rack.id} component={RouterLink} to="/cabinets" variant="outlined" sx={{justifyContent:'space-between',minHeight:56}}><Typography fontWeight={700}>{localeText("Rack")}{" "}{String(rack.rack_index || rack.rack_code).padStart(2,'0')}</Typography><Chip size="small" label={t(status)} color={chipTone(status)} /></Button>})}</Box>}
       </Card></Grid>
