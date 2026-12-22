@@ -84,7 +84,8 @@ vai trò mới và vai trò đã đổi tên.
   được kiểm tra `cabinet.control`; nhập/xuất local cần `inventory.move`.
   Nút vận hành tủ local dùng quyền điều khiển thay cho alias quyền tạo nghiệp vụ.
   Thuật toán thông gió tự động không bị thay đổi.
-- Firmware REAL hiện chỉ xử lý rack address 1 và chưa hỗ trợ VENTILATE/LIGHT.
+- Firmware REAL nhận 3 hoặc 6 rack theo bản build, không hỗ trợ VENTILATE/LIGHT.
+  OPEN/CLOSE đang bị khóa ở profile `MONITOR` (`AutomaticMovementEnabled=false`).
   Server từ chối hai lệnh này cho IPC trước khi tạo outbox, kể cả với Admin;
   panel Server chỉ hiển thị OPEN/CLOSE cho REAL. Quyền không thay thế capability
   firmware hoặc các interlock. Thông gió hiện thực hiện trên Simulation.

@@ -191,4 +191,5 @@ không chạy launcher hay restart container/IPC. Không sửa schema/migration/
 Đã kiểm tra luồng allowed giữ nguyên payload/kết quả trên mock; kiểm tra quyền vừa đổi ở Server bằng
 test role/signed grant hiện có, inactive bằng test đồng bộ offline và invalidation local bằng mock API.
 Chưa kiểm chứng end-to-end qua broker/IPC/ESP32 thật; không tuyên bố độ trễ thu hồi thực tế hoặc an toàn
-vận hành thiết bị thật từ kết quả fixture. Các hạng mục A/B/C chưa được triển khai.
+vận hành thiết bị thật từ kết quả fixture. Tại lượt rà soát ban đầu, các hạng mục A/B/C chưa được triển khai;
+trạng thái hiện tại xem các mục phía trên.

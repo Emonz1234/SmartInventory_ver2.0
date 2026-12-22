@@ -230,7 +230,8 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm migrate
 ```
 
 Chờ `accepting connections`; migration phải exit 0, gồm `0004_category_active`
-và `0005_fixed_rbac_roles`, `0006_roledefinition`. Migration giữ tài khoản/mật khẩu/dữ liệu kho, chuẩn
+và `0005_fixed_rbac_roles`, `0006_roledefinition`, `0007_device_simulation_groups`,
+`0008_device_simulation_faults`. Migration giữ tài khoản/mật khẩu/dữ liệu kho, chuẩn
 hóa quyền ba role và giữ phạm vi nguồn hẹp đã có cho quyền hợp lệ.
 
 Với repository mới, đăng ký topology và assignment mặc định:
@@ -239,8 +240,8 @@ Với repository mới, đăng ký topology và assignment mặc định:
 docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm --no-deps server python Server/manage.py bootstrap_inventory
 ```
 
-Bootstrap tạo IPC01 (1 tủ × 6 rack) và IPCSIM01 (22 tủ × 6 rack), không tạo tồn
-kho hoặc tài khoản. Có thể chỉ khởi tạo Simulation bằng `bootstrap_inventory --sim-only`.
+Bootstrap tạo IPC01 (1 tủ × 6 rack), IPCSIM01 (tủ 1–11) và IPCSIM02 (tủ 12–22),
+mỗi tủ 6 rack; không tạo tồn kho hoặc tài khoản. Có thể chỉ khởi tạo Simulation bằng `bootstrap_inventory --sim-only`.
 Với database hiện có, có thể kiểm tra trước bằng `bootstrap_inventory --dry-run`;
 mapping xung đột sẽ bị từ chối, không tự reassign thiết bị.
 
@@ -388,7 +389,9 @@ Server. Khi replay hàng hóa, Server kiểm tra quyền hiện tại của tài
 - IPCSIM: vào **Tủ & rack**, chọn tủ hoạt động, dùng panel điều khiển; các thao
   tác phục hồi yêu cầu snapshot mới, loại lỗi phù hợp và xác nhận.
 - IPC REAL: dùng lệnh firmware hỗ trợ; bật Hardware cả Server và IPC, USB/baud
-  đúng. Bản firmware hiện chỉ xử lý rack 1; không thử rack chưa có phần cứng.
+  đúng. Firmware nhận 3 rack (`master_test`) hoặc 6 rack (`master`); đặt
+  `HARDWARE_RACK_COUNT` trong `IPC/.env` khớp với bản đã nạp. OPEN/CLOSE đang bị
+  khóa ở profile `MONITOR`. Không thử rack chưa có phần cứng.
 - Thông gió chủ động chỉ khả dụng với Simulation hiện có. Auto ventilation
   không bị thay đổi bởi RBAC.
 

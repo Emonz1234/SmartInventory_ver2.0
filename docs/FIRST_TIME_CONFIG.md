@@ -32,7 +32,7 @@ openssl version
 ## 2. Clone project
 
 ```powershell
-git clone --branch version/latest-full https://github.com/Emonz1234/SmartInventory_ver2.0.git
+git clone --branch LD-version https://github.com/Emonz1234/SmartInventory_ver2.0.git
 cd SmartInventory_ver2.0
 ```
 
