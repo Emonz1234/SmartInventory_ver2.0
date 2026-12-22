@@ -1,5 +1,7 @@
 # Tổng quan dự án
 
+> **Tài liệu lịch sử.** Khảo sát tại commit `fb0982e4`, trước firmware V2. Mục tiêu 21 nhóm × 6 giá = 126 giá đã được thay bằng 22 nhóm × 6 giá = 132 giá trên Simulation. Hiện trạng: [bản đồ dự án](../docs/BAN_DO_DU_AN.md).
+
 Đề tài **Thiết kế phần mềm điều khiển, giám sát hệ thống lưu trữ thông minh**, ngành Kỹ thuật điều khiển và Tự động hóa, Đại học Bách khoa Hà Nội. Mục tiêu 21 nhóm × 6 giá = 126 giá là yêu cầu thiết kế.
 
 ## Cơ sở khảo sát

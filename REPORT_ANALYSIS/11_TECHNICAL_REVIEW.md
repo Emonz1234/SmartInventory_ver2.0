@@ -1,5 +1,7 @@
 # Phản biện kỹ thuật
 
+> **Tài liệu lịch sử.** Phát hiện ghi tại commit `fb0982e4`; một số mục có thể đã được xử lý. Đối chiếu với mã trước khi dùng. Hiện trạng: [bản đồ dự án](../docs/BAN_DO_DU_AN.md).
+
 Khảo sát hệ thống ở revision nêu trong [tổng quan](00_PROJECT_OVERVIEW.md). Các phát hiện firmware trước V2 đã được thay bằng [tài liệu firmware hiện hành](../ESP32/README.md). Độ trễ I/O, quãng dừng, vùng IR và độ ổn định khi mất liên kết vẫn cần đo trên mô hình.
 
 | Mức bằng chứng | Phát hiện và tác động | Hướng xử lý hoặc xác minh |

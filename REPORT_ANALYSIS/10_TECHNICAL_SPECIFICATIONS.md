@@ -1,5 +1,7 @@
 # Thông số kỹ thuật
 
+> **Tài liệu lịch sử.** Khảo sát tại commit `fb0982e4`. Mục tiêu 126 giá / 21 nhóm đã được thay bằng 132 giá / 22 nhóm trên Simulation. Thông số firmware hiện hành: [ESP32/README.md](../ESP32/README.md).
+
 Các giá trị dưới đây là mặc định khai báo hoặc cấu hình thiết kế. Không có giá trị đã đo trong lần khảo sát.
 
 | Thông số | Giá trị và đơn vị | Căn cứ |

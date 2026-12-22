@@ -1,5 +1,7 @@
 # Danh mục chương trình và testcase
 
+> **Tài liệu lịch sử.** Liệt kê tại commit `fb0982e4`. Các test ESP32 đã được viết lại cho giao thức V2 nên một số tên và số dòng không còn đúng. Danh sách hiện hành: `.venv\Scripts\python.exe -m pytest tests --collect-only -q`.
+
 Test Python liệt kê các hàm khai báo. Kiểm thử JavaScript liệt kê tệp và điểm assertion hoặc entrypoint nếu có. Danh mục không phải kết quả chạy.
 
 - [IPCSIM/test_serial.py:1](../IPCSIM/test_serial.py#L1) · `test_serial_connection` ([19](../IPCSIM/test_serial.py#L19)), `test_protocol_parser` ([36](../IPCSIM/test_serial.py#L36)), `test_read_serial` ([55](../IPCSIM/test_serial.py#L55)), `test_database` ([79](../IPCSIM/test_serial.py#L79))
