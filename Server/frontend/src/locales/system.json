@@ -1787,10 +1787,6 @@
     "IPC sẽ mở rack. Kiểm tra hàng thực tế trước khi xác nhận giao dịch; tồn kho chưa thay đổi khi chỉ gửi lệnh.",
     "IPC will open the rack. Verify the physical goods before confirming; sending the command does not change stock."
   ],
-  "Cabinet view permission is required to track device execution. Ask your administrator for access.": [
-    "Cần quyền xem tủ để theo dõi lệnh thiết bị. Nhờ người quản trị cấp quyền phù hợp.",
-    "Cabinet view permission is required to track device execution. Ask your administrator for access."
-  ],
   "Back": [
     "Quay lại",
     "Back"

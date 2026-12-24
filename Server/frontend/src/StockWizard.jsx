@@ -295,8 +295,7 @@ export default function StockWizard({
       inFlight.current ||
       !product ||
       !location ||
-      !can("inventory.move", product.source_type) ||
-      !can("cabinet.view", product.source_type)
+      !can("inventory.move", product.source_type)
     )
       return;
     inFlight.current = true;
@@ -594,14 +593,6 @@ export default function StockWizard({
                   "IPC will open the rack. Verify the physical goods before confirming; sending the command does not change stock.",
                 )}
               </p>
-              {!can("cabinet.view", product?.source_type) && (
-                <p className="notice">
-                  {text(
-                    "Cần quyền xem tủ để theo dõi lệnh thiết bị. Nhờ người quản trị cấp quyền phù hợp.",
-                    "Cabinet view permission is required to track device execution. Ask your administrator for access.",
-                  )}
-                </p>
-              )}
             </>
           )}
           <div className="wizard-actions">
@@ -620,9 +611,7 @@ export default function StockWizard({
                 (workflow.step === 1 &&
                   (!Number.isInteger(Number(workflow.quantity)) ||
                     Number(workflow.quantity) < 1)) ||
-                (workflow.step >= 2 && !location) ||
-                (workflow.step === 3 &&
-                  !can("cabinet.view", product?.source_type))
+                (workflow.step >= 2 && !location)
               }
               onClick={() =>
                 workflow.step === 3
