@@ -128,14 +128,16 @@ W->S: Xử lý awaiting_approval, sent và kết quả thực thi
 S->DB: Lưu trạng thái operation và sự kiện
 UI->S: GET /api/operations để lấy trạng thái
 S-->UI: Trạng thái lệnh và execution_state
-UI->S: Người dùng kiểm hàng; POST confirm kèm kết quả và ghi chú
+E->B: Người vận hành kiểm hàng tại edge; events.operation_confirm
+B->W: Chuyển kết quả hàng hóa kèm grant
+W->S: confirm_from_edge kiểm tra tài khoản, quyền, thiết bị
 alt Xác nhận thành công và tồn/sức chứa còn hợp lệ
 S->DB: Cập nhật tồn, Ledger, InventoryTransaction, confirmed và audit
 else Xác nhận không thành công
 S->DB: Ghi failed và audit; giữ nguyên tồn
 end
 S->DB: Ghi command.finalize; refresh dữ liệu đồng bộ
-S-->UI: Kết quả xác nhận
+UI->S: GET /api/operations thấy kết quả đã chốt
 W->DB: Đọc command.finalize
 W->B: Publish command.finalize
 B->E: Chuyển kết quả nghiệp vụ chính thức
@@ -148,9 +150,9 @@ Sơ đồ dài hơn mức gợi ý để giữ đủ hai chiều MQTT và thời
 
 PUT cộng số lượng và tạo `INBOUND` với vị trí đích; PICK trừ số lượng và tạo `OUTBOUND` với vị trí nguồn. Lệnh vật lý của cả hai là `OPEN`. Kiểm tra tồn/sức chứa diễn ra lúc tạo và lúc xác nhận; lỗi validation khi confirm trả lỗi và rollback, không đi tiếp finalize như nhánh xác nhận hợp lệ ở trên. Khóa yêu cầu giống nhau và nội dung giống nhau trả operation cũ; đổi nội dung với cùng khóa bị từ chối.
 
-**Giới hạn kiểm tra thực tế:** UI StockWizard chỉ cho xác nhận thành công khi `execution_state=completed`, state `sent/uncertain` và người dùng đã kiểm hàng. Backend `confirm_operation` không bắt buộc `execution_state=completed`; nó kiểm tra state `sent/uncertain/expired`, cấm xác nhận thành công khi expired, yêu cầu ghi chú và kiểm tra tồn. Vì vậy không được khẳng định API tự bảo đảm hoàn tất vật lý chỉ từ điều kiện của UI.
+**Giới hạn kiểm tra thực tế:** UI StockWizard chỉ theo dõi; việc xác nhận diễn ra tại IPC khi `execution_state=completed`. `confirm_from_edge` cũng bắt buộc `execution_state=completed`. API confirm của Server chỉ dùng khi IPC không xác nhận được; `confirm_operation` mà API gọi không bắt buộc `execution_state=completed`; nó kiểm tra state `sent/uncertain/expired`, cấm xác nhận thành công khi expired, yêu cầu ghi chú và kiểm tra tồn. Vì vậy không được khẳng định API tự bảo đảm hoàn tất vật lý chỉ từ điều kiện của UI.
 
-Lỗi thiết bị (`fault`) không tự trừ/cộng tồn. Lệnh chưa chạy bị edge từ chối với `not_executed` có thể tự failed; các trường hợp timeout có quy tắc riêng và không thay đổi tồn. Sau xác nhận, tùy lựa chọn UI có thể gọi `/close`: đây là CLOSE riêng, có thể phải chờ ACK revision mới; đóng rack thất bại không rollback giao dịch hàng đã xác nhận. IPC thật không áp dụng bước duyệt riêng của IPCSIM và còn bị chặn bởi `HARDWARE_ENABLED`.
+Lỗi thiết bị (`fault`) không tự trừ/cộng tồn. Lệnh chưa chạy bị edge từ chối với `not_executed` có thể tự failed; các trường hợp timeout có quy tắc riêng và không thay đổi tồn. Sau xác nhận, tùy lựa chọn UI có thể gọi `/close`: đây là CLOSE riêng, có thể phải chờ ACK revision mới; đóng rack thất bại không rollback giao dịch hàng đã xác nhận. IPC thật dùng cùng bước duyệt và xác nhận, và còn bị chặn bởi `HARDWARE_ENABLED`.
 
 **Căn cứ:** [views.py](../Server/inventory/views.py), `operations/confirm/close_cabinet` dòng 212–269; [services.py](../Server/inventory/services.py), `command_payload` dòng 299, `create_operation` dòng 315, `confirm_operation` dòng 383, `close_after_operation` dòng 429, `expire_operations` dòng 266; [mqtt.py](../Server/inventory/mqtt.py), xử lý result dòng 92–139, dispatch dòng 178; [StockWizard.jsx](../Server/frontend/src/StockWizard.jsx), polling dòng 105, điều kiện ready dòng 239, tạo lệnh dòng 319, confirm/close dòng 342–376; [runtime.py](../ipc_core/runtime.py), `needs_approval/hold_command` dòng 167–188, `decide_approval` dòng 228, finalize dòng 319; [models.py](../Server/inventory/models.py), `Operation/Ledger` dòng 129–153.
 

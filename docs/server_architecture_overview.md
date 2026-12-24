@@ -159,7 +159,7 @@ flowchart LR
 3. Server tạo `Operation`, ghi `AuditLog`, rồi enqueue `command.execute` vào PostgreSQL Outbox.
 4. MQTT worker publish command qua broker tới đúng IPC/IPCSIM. Edge có thể giữ lệnh để operator xác nhận trước khi tới Serial.
 5. Edge gửi command result/telemetry/ACK về `up`; worker cập nhật execution state và lưu `RuntimeEvent`.
-6. Người dùng xác nhận kết quả bằng API. Khi thành công, Server cập nhật `Stock`, tạo `Ledger`/`InventoryTransaction`, rồi enqueue `command.finalize`. Server không cập nhật inventory chỉ vì đã publish command.
+6. Người vận hành xác nhận kết quả hàng hóa tại IPC (`events.operation_confirm`); API confirm của Server dành cho trường hợp IPC không xác nhận được. Khi thành công, Server cập nhật `Stock`, tạo `Ledger`/`InventoryTransaction`, rồi enqueue `command.finalize`. Server không cập nhật inventory chỉ vì đã publish command.
 
 ### 5.3 Nhận dữ liệu môi trường và cảnh báo
 
