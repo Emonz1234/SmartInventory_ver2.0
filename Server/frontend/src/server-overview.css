@@ -19,7 +19,7 @@
 }
 .kpi-strip {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 10px;
 }
 .operator-navigation .kpi {
@@ -83,7 +83,6 @@
 .operator-navigation .activity-scroll :is(th, td) { padding: 6px 8px; }
 .operator-navigation .activity-scroll td button.link { min-height: 0; padding: 0; }
 @media (max-width: 1100px) {
-  .kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 800px) {
   .operator-navigation .operations-dashboard { grid-template-columns: minmax(0, 1fr); }
