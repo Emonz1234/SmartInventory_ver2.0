@@ -192,6 +192,7 @@ def run_worker(stop=None):
     if os.environ.get("MQTT_TLS", "1") == "1":
         client.tls_set(ca_certs=os.environ.get("MQTT_CA") or None)
     client.reconnect_delay_set(1, 30)
+    client.max_inflight_messages_set(100)  # one outbox batch
     reconnect_needed = threading.Event()
     def connected(c, userdata, flags, reason, properties):
         if not reason.is_failure:
@@ -252,14 +253,22 @@ def run_worker(stop=None):
                 log.exception("Database unavailable; retaining outbox and retrying")
                 time.sleep(2)
                 continue
-            batch_started = time.monotonic()
+            # PUBACKs share the network thread with incoming telemetry: send the
+            # whole batch first, then wait, instead of one round trip per message.
+            batch = []
             for out in rows:
                 try:
                     # A command may reach the edge without a PUBACK. Persist the
                     # attempt first so expiry never treats it as unsent.
                     Outbox.objects.filter(pk=out.pk).update(attempts=F('attempts')+1)
-                    info = client.publish(topic(out.device_id, "down", out.channel), encode(out.body), qos=1)
-                    info.wait_for_publish(timeout=3)
+                    batch.append((out, client.publish(topic(out.device_id, "down", out.channel), encode(out.body), qos=1)))
+                except Exception:
+                    log.exception("Outbox publish failed; retrying")
+                    break
+            deadline = time.monotonic()+3
+            for out, info in batch:
+                try:
+                    info.wait_for_publish(timeout=max(0, deadline-time.monotonic()))
                     if info.is_published():
                         if out.body['message_type'] == 'command.execute':
                             log.info('command.publish device=%s command=%s attempt=%s', out.device_id, out.body['command_id'], out.attempts+1)
@@ -271,8 +280,6 @@ def run_worker(stop=None):
                         # An application ACK may race ahead of this PUBACK update.
                         # Never reset an already acknowledged durable message.
                         Outbox.objects.filter(pk=out.pk).update(**update)
-                    if time.monotonic()-batch_started >= 2:
-                        break
                 except Exception:
                     log.exception("Outbox publish failed; retrying")
                     break

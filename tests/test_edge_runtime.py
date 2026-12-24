@@ -97,6 +97,21 @@ def test_pump_sends_fresh_heartbeat_before_backlog_and_keeps_unpublished_event(t
         assert db.execute("SELECT attempts FROM edge_outbox WHERE channel='status'").fetchone()[0] == 1
 
 
+def test_repeated_clear_fault_frames_are_sent_once_but_faults_always(tmp_path):
+    settings = SimpleNamespace(DB_PATH=str(tmp_path / 'faults.db'), DEVICE_ID='sim-a', DEVICE_TYPE='IPCSIM')
+    runtime = Runtime(settings, SimpleNamespace(connected=True))
+    runtime.store.apply(snapshot(records=[
+        {'key': 'rack:1', 'kind': 'rack', 'domain': 'IPCSIM', 'data': {'id': 1, 'rack_code': '1'}}]))
+
+    def sent(frame):
+        runtime.record_serial(SimulationAdapter().parse(frame))
+        with runtime.store.transaction() as db:
+            return db.execute("SELECT count(*) FROM edge_outbox WHERE channel='events'").fetchone()[0]
+
+    clear, fault = 'BRKSTT|1|0|0|0', 'BRKSTT|1|1|0|0'
+    assert [sent(frame) for frame in (clear, clear, fault, fault, clear, clear)] == [1, 1, 2, 3, 4, 4]
+
+
 def test_server_status_logs_follow_lease_and_sync_revision(tmp_path, capsys):
     settings = SimpleNamespace(DB_PATH=str(tmp_path / "runtime.db"), DEVICE_ID="sim-a", DEVICE_TYPE="IPCSIM")
     runtime = Runtime(settings, SimpleNamespace(connected=False))

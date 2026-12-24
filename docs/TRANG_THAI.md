@@ -14,13 +14,16 @@ Cập nhật 24/12/2026, nhánh `main`. Sửa file này mỗi khi xong một vi�
 - Giao diện IPC build được; số giá lấy từ khung `CAP` của firmware.
 - Firmware build được cho 3 và 6 giá.
 
-Chưa kiểm chứng: OPEN và CLOSE trên ESP32 thật; hai IPCSIM chạy cùng lúc đủ 22 nhóm.
+- Hai IPCSIM và Simulation chạy cùng lúc đủ 22 nhóm với Server thật: mọi nhóm trực tuyến, bản tin đến Server trung vị 2,8 giây. Sau một đợt dồn hàng nghìn bản tin, cần khoảng 5 phút để về mức này.
+
+Chưa kiểm chứng: OPEN và CLOSE trên ESP32 thật; gửi lệnh trong lúc đủ 22 nhóm đang chạy.
 
 ## Lỗi đã biết
 
 | Lỗi | Ảnh hưởng | Vị trí |
 |---|---|---|
 | Test `test_process_integration` (chỉ chạy khi bật `MQTT_INTEGRATION=1` với PostgreSQL) viết theo luồng cũ, thao tác tại IPC đi qua lệnh Server | Test không đạt; phần mềm không bị ảnh hưởng | `Server/inventory/test_process_integration.py` |
+| `Outbox`, `Receipt`, `RuntimeEvent`, `EnvironmentStatus` không có bước dọn dữ liệu cũ; đủ 22 nhóm thì mỗi bảng thêm khoảng 13 dòng mỗi giây | Cơ sở dữ liệu lớn dần khi chạy nhiều ngày | `Server/inventory/mqtt.py`, `monitoring.py` |
 
 ## Quyết định đã chốt
 

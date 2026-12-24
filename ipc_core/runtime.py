@@ -41,6 +41,7 @@ class Runtime:
         self.connected = False
         self.hardware_fault = False
         self.hardware_fault_details = {}
+        self.reported_clear = {}
         self.remote_revision = None
         self._reported_server_online = None
         self._reported_synced = None
@@ -498,8 +499,12 @@ class Runtime:
             address = message.payload.get("rack_id")
             assigned = any(r.get("kind") == "rack" and str(r["data"]["rack_code"]) == str(address)
                            for r in (json.loads(row[0]) for row in db.execute("SELECT body FROM edge_records")))
-            if assigned:
+            # Simulation repeats fault flags every cycle; the Server needs "no fault" only once.
+            clear = message.payload.keys() == {'rack_id', *fault_keys} and not any(message.payload[key] for key in fault_keys)
+            if assigned and not (clear and self.reported_clear.get(address)):
                 self.store.enqueue(db, channel, outgoing)
+            if any(key in message.payload for key in fault_keys):
+                self.reported_clear[address] = assigned and clear
 
     def report_hardware_command(self, payload):
         command_id = payload.get('command_id')
