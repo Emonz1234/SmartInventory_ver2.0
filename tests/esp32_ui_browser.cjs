@@ -14,7 +14,7 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
   try {
     browser = await chromium.launch({channel: 'chrome', headless: true});
     const page = await browser.newPage({viewport: {width: 1366, height: 768}});
-    const errors = [], writes = []; let commandId; let commandHistory = []; let approvals = [];
+    const errors = [], writes = []; let commandId; let commandHistory = []; let approvals = []; const outcomes = [];
     page.on('pageerror', error => errors.push(String(error)));
     await page.addInitScript(() => {
       localStorage.setItem('smartInventory.language', 'en');
@@ -36,6 +36,11 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
           if (command.kind === 'OPEN') { commandId = command.request_key; commandHistory = [{id: commandId, execution_state: 'moving'}]; health.hardware_pending = [1]; health.hardware_racks[3] = {hardware_state: 'OPENING'}; }
           if (command.kind === 'RESET') { health.hardware_pending = []; }
           await route.fulfill({json: {state: 'local_sent'}}); return;
+        }
+        if (url.endsWith('/operator/command-approvals/srv-4/confirm')) {
+          outcomes.push(req.postDataJSON());
+          approvals = [{...approvals[0], confirmation: {state: 'sending', success: outcomes.at(-1).success, error: null}}];
+          await route.fulfill({json: {state: 'sending'}}); return;
         }
         if (url.includes('/operator/command-approvals/')) {
           const {approve} = req.postDataJSON();
@@ -65,7 +70,7 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
     await open.click();
     await page.getByText(/ESP32 Master will operate racks in order: R3 → R2\./).waitFor();
     await page.getByRole('button', {name: /Confirm.*Open Rack/}).click();
-    await page.waitForFunction(() => document.body.innerText.includes('Waiting for the next ESP32 rack confirmation'));
+    await page.waitForFunction(() => /Waiting for the next ESP32 rack confirmation|Moving Rack/.test(document.body.innerText));
     // The panel shows this text while the command is still queued, before the request leaves.
     for (let i = 0; !commandId && i < 50; i++) await page.waitForTimeout(100);
     assert(commandId, 'Original Open R1 control sends OPEN to the existing API');
@@ -120,6 +125,28 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
     await dialog.getByText('Open rack', {exact: true}).waitFor();
     await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
     await dialog.waitFor({state: 'hidden'});
+    // Goods outcome: stays open until the Server records it, and can be reported again after a rejection.
+    permissions = [...permissions, 'inventory.move'];
+    const goods = {id: 'srv-4', state: 'approved', kind: 'PICK', action: 'OPEN', address: 2, quantity: 1, execution: 'completed', finished: true,
+      awaiting_confirmation: true, confirmation: null, device: {online: true, system_state: 'OPENED', is_moving: false}};
+    approvals = [goods];
+    await page.goto(base);
+    const success = dialog.getByRole('button', {name: 'Counted, successful', exact: true});
+    const failure = dialog.getByRole('button', {name: 'Unsuccessful', exact: true});
+    await success.waitFor();
+    assert(await failure.isDisabled(), 'a failure needs a note');
+    await success.click();
+    await dialog.getByText(/waits for the Server/).waitFor();
+    assert.equal(await success.count(), 0);
+    approvals = [{...goods, confirmation: {state: 'rejected', success: true, error: 'Bin capacity exceeded'}}];
+    await dialog.getByText(/The Server rejected the outcome/).waitFor();
+    await dialog.getByRole('textbox').fill('Damaged');
+    await failure.click();
+    await dialog.getByText(/waits for the Server/).waitFor();
+    assert.deepEqual(outcomes, [{success: true, note: 'Counted at the IPC.'}, {success: false, note: 'Damaged'}]);
+    approvals = [];
+    await dialog.waitFor({state: 'hidden'});
+    permissions = permissions.filter(permission => permission !== 'inventory.move');
     cabinet.rack_count = 5;
     await page.goto(base + 'cabinets');
     await page.getByText('IPC requires exactly one cabinet and six racks. Check the Server catalog.', {exact: true}).waitFor();

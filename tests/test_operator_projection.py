@@ -256,3 +256,11 @@ def test_command_approval_permission_depends_on_the_command(http_fixture, permis
         response = w.client.post(f'/api/operator/command-approvals/{command_id}', json={'approve': True}, headers=w.headers)
         assert response.status_code == (200 if command_id in allowed else 403)
         assert w.runtime.decide_approval.called == (command_id in allowed)
+    # The goods outcome always needs inventory.move, and a boolean plus a note.
+    w.runtime.confirm_goods = Mock(return_value='sending')
+    for command_id, body, ok in (('goods', {'success': True, 'note': 'Counted'}, 200), ('goods', {'success': 'yes', 'note': ''}, 400),
+                                 ('foreign', {'success': True, 'note': 'Counted'}, 403)):
+        w.permit(*permissions)
+        response = w.client.post(f'/api/operator/command-approvals/{command_id}/confirm', json=body, headers=w.headers)
+        assert response.status_code == (ok if 'inventory.move' in permissions else 403)
+    assert w.runtime.confirm_goods.call_count == ('inventory.move' in permissions)

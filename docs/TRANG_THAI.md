@@ -7,6 +7,7 @@ Cập nhật 24/12/2026, nhánh `fix/dong-bo-bao-cao`. Sửa file này mỗi khi
 - Nhập, xuất, phê duyệt, phục hồi lỗi và làm việc khi mất kết nối trên IPCSIM và Simulation, theo test tự động.
 - Phê duyệt tại IPC cho mọi lệnh OPEN, CLOSE từ Server, theo test với Serial giả lập.
 - Server nhận tiến trình và kết quả lệnh OPEN, CLOSE từ ESP32 (đang chạy, hoàn tất, lỗi), theo test với Serial giả lập.
+- Người vận hành xác nhận kết quả hàng hóa của lệnh Server ngay tại IPC và IPCSIM; Server kiểm tra rồi mới cập nhật tồn kho, theo test nối hai phía bằng bản tin thật.
 - Đối soát giao dịch từ ESP32, kể cả khi đóng giá lỗi, mất Serial hoặc IPC khởi động lại sau khi đã xác nhận hàng, theo test với Serial giả lập.
 - Giao diện IPC build được; số giá lấy từ khung `CAP` của firmware.
 - Firmware build được cho 3 và 6 giá.
@@ -26,6 +27,8 @@ Chưa kiểm chứng: OPEN và CLOSE trên ESP32 thật; hai IPCSIM chạy cùng
 - Phần cứng thật gồm 1 Master và 2 Slave, dùng servo và công tắc hành trình để giả lập đóng, mở. Thiết kế cho 6 giá, thử thật 3 giá.
 - IPC và IPCSIM dùng chung một luồng: Server gửi yêu cầu → người tại IPC phê duyệt → chuyển động → người tại IPC xác nhận hàng hóa → Server cập nhật tồn kho.
 - Với IPC, phê duyệt cả OPEN và CLOSE từ Server. Lệnh thủ công cần `cabinet.control` hoặc `inventory.move`; lệnh hàng hóa cần `inventory.move`.
+- Lệnh hàng hóa từ Server được xác nhận tại IPC (`events.operation_confirm`). Giao diện nhập, xuất của Server chỉ theo dõi; người có quyền chỉ kết luận trên Server khi IPC không xác nhận được (trang thao tác thiết bị, Chi tiết lỗi).
+- Người yêu cầu hoặc người xác nhận lệnh nhập, xuất được đóng giá sau đó mà không cần `cabinet.control`.
 - Kết quả hàng hóa đã xác nhận phải được giữ và gửi về Server, kể cả khi đóng giá lỗi. Lỗi đóng giá ghi riêng.
 - Lệnh Server quá hạn: chắc chắn chưa gửi thì ghi thất bại; đã gửi thì chuyển sang chưa xác định, chờ kết quả đến muộn hoặc người có quyền kết luận. Trong lúc đó thiết bị không nhận lệnh mới từ Server.
 - E-Stop dùng tiếp điểm thường đóng và cắt trực tiếp nguồn servo. Chưa đấu nối.

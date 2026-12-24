@@ -468,4 +468,6 @@ def test_confirmed_command_stays_visible_until_simulation_finishes(tmp_path):
     assert progress('sent', {'state': 'sent', 'execution_state': 'completed'}) == [('approved', 'completed', True)]
     with runtime.store.transaction() as db:
         db.execute("UPDATE edge_operation_times SET updated_at=?", ((datetime.now(timezone.utc) - timedelta(seconds=10)).isoformat(),))
-    assert runtime.pending_approvals() == []
+    # Moved goods stay listed until the Server records the operator's outcome.
+    assert [r['awaiting_confirmation'] for r in runtime.pending_approvals()] == [True]
+    assert progress('confirmed', {'state': 'sent', 'execution_state': 'completed'}) == []

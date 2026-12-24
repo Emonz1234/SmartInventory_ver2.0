@@ -194,9 +194,11 @@ class Runtime:
     def pending_approvals(self):
         """Held commands plus confirmed ones the device has not finished yet."""
         with self.store.transaction() as db:
-            rows = db.execute("""SELECT a.*, o.state AS operation_state, o.result, t.created_at AS sent_at, t.updated_at
+            rows = db.execute("""SELECT a.*, o.state AS operation_state, o.result, t.created_at AS sent_at, t.updated_at,
+                c.state AS confirmation_state, c.success, c.error AS confirmation_error
                 FROM edge_command_approvals a LEFT JOIN edge_operations o ON o.id=a.id
                 LEFT JOIN edge_operation_times t ON t.id=a.id
+                LEFT JOIN edge_operation_confirmations c ON c.id=a.id
                 WHERE a.state IN ('pending','approved') ORDER BY a.received_at""").fetchall()
         states = {s['cabinet_index']: s for s in self.recovery.states()} if self.recovery else {}
         now = datetime.now(timezone.utc)
@@ -211,11 +213,18 @@ class Runtime:
                             {'uncertain': 'sending', 'sent': 'sent'}.get(row['operation_state'], 'failed'))
                 finished = execution in {'completed', 'fault', 'paused', 'failed'}
                 since = row['updated_at'] if finished else row['sent_at']
-                if not since or (now - datetime.fromisoformat(since)).total_seconds() > (
-                        self.APPROVAL_LINGER if finished else self.APPROVAL_TRACK_LIMIT):
+                # Moved goods stay listed until the Server records the operator's outcome.
+                awaiting = bool(body.get('kind')) and execution == 'completed' and row['operation_state'] in {'sent', 'uncertain'}
+                if body.get('kind') and row['operation_state'] in {'confirmed', 'failed'}:
+                    continue
+                if not awaiting and (not since or (now - datetime.fromisoformat(since)).total_seconds() > (
+                        self.APPROVAL_LINGER if finished else self.APPROVAL_TRACK_LIMIT)):
                     continue
                 address = body.get('address')
-                entry.update(execution=execution, finished=finished, error=outcome.get('error'))
+                entry.update(execution=execution, finished=finished, error=outcome.get('error'),
+                             awaiting_confirmation=awaiting,
+                             confirmation=row['confirmation_state'] and {'state': row['confirmation_state'],
+                                 'success': bool(row['success']), 'error': row['confirmation_error']})
                 if not self.recovery:
                     state = self.serial.rack_states.get(address, {}).get('hardware_state')
                     entry['device'] = {'online': self.serial.connected, 'system_state': state,
@@ -263,6 +272,32 @@ class Runtime:
                 db.execute("UPDATE edge_command_approvals SET state='approved' WHERE id=?", (command_id,))
             self.report_command(command_id, state)
             return state
+
+    def confirm_goods(self, user_id, command_id, success, note):
+        """Queue the operator's goods outcome. Only the Server changes stock, then finalizes the command."""
+        with self.operation_lock:
+            grant = self.auth.authorize(user_id, 'inventory.move').get('grant')
+            if not note.strip():
+                raise ValueError('Record operator evidence of actual business outcome')
+            with self.store.transaction() as db:
+                row = db.execute("""SELECT o.body, o.state, o.result, c.state AS confirmation, c.success
+                    FROM edge_command_approvals a JOIN edge_operations o ON o.id=a.id
+                    LEFT JOIN edge_operation_confirmations c ON c.id=a.id
+                    WHERE a.id=? AND a.state='approved'""", (command_id,)).fetchone()
+                if (not row or not json.loads(row['body']).get('kind') or row['state'] not in {'sent', 'uncertain'}
+                        or json.loads(row['result'] or '{}').get('execution_state') != 'completed'):
+                    raise ValueError('Command is not awaiting a goods confirmation')
+                if row['confirmation'] == 'sending':
+                    if bool(row['success']) != success:
+                        raise ValueError('Another outcome was already sent to the Server')
+                    return 'sending'
+                message = envelope(self.settings.DEVICE_ID, self.settings.DEVICE_TYPE, 'events.operation_confirm',
+                                   {'operation_id': command_id, 'success': success, 'note': note.strip(),
+                                    'user_id': user_id, 'grant': grant}, command_id=command_id)
+                db.execute("INSERT OR REPLACE INTO edge_operation_confirmations VALUES(?,?,?,?,'sending',NULL)",
+                           (command_id, message['message_id'], success, note.strip()))
+                self.store.enqueue(db, 'events', message)
+            return 'sending'
 
     def send_checked(self, body):
         if self.recovery:
@@ -314,6 +349,8 @@ class Runtime:
             with self.store.transaction() as db:
                 db.execute("INSERT INTO edge_runtime(body) VALUES(?)", (json.dumps(message),))
                 db.execute("DELETE FROM edge_outbox WHERE id=?", (message["correlation_id"],))
+                db.execute("UPDATE edge_operation_confirmations SET state='rejected', error=? WHERE message_id=?",
+                           (message['payload'].get('reason', 'Rejected'), message["correlation_id"]))
         elif kind == "status.lease":
             until = datetime.fromisoformat(message["payload"]["expires_at"]).timestamp()
             self.lease_until = min(until, time.time()+35)

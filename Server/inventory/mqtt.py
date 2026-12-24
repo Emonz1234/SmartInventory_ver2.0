@@ -17,8 +17,11 @@ def receive(route, raw):
     parts = route.split("/")
     if len(parts) != 5:
         raise ValueError("Invalid route")
-    device = Device.objects.select_for_update().get(pk=parts[2], enabled=True)
     message = decode(raw)
+    if message.get("message_type") == "events.operation_confirm":
+        # confirm_operation locks every device in pk order; taking this one first could deadlock.
+        list(Device.objects.select_for_update().order_by("pk"))
+    device = Device.objects.select_for_update().get(pk=parts[2], enabled=True)
     validate(route, message, device.pk, device.device_type, "up")
     kind, payload = message["message_type"], message["payload"]
     if kind == 'status.hello':
@@ -135,6 +138,9 @@ def receive(route, raw):
             RuntimeEvent.objects.create(device=device, message_id=message['message_id'], payload={**payload, 'command_id': str(op.pk)})
             log.info('command.result device=%s command=%s state=%s execution=%s', device.pk, op.pk, state, op.execution_state)
             Outbox.objects.filter(device=device, channel="command", body__message_type="command.execute", body__command_id=str(op.pk)).update(acknowledged=True)
+        elif kind == "events.operation_confirm":
+            from .services import confirm_from_edge
+            confirm_from_edge(device, message["command_id"], payload)
         elif kind in {"telemetry.sample", "events.serial"}:
             address = payload.get("rack_id")
             if address is not None and not device.cabinet_set.filter(rack__address=address).exists():

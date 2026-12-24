@@ -50,7 +50,7 @@ IPC và IPCSIM chạy cùng mã, phân biệt bằng `DEVICE_TYPE`. Dữ liệu 
 | Bảng | Nội dung |
 |---|---|
 | `edge_records`, `edge_revision`, `edge_staging` | Bản sao dữ liệu Server, có thể bị thay toàn bộ |
-| `edge_operations`, `edge_command_approvals`, `edge_outbox` | Lệnh, lệnh chờ phê duyệt, bản tin chờ gửi |
+| `edge_operations`, `edge_command_approvals`, `edge_operation_confirmations`, `edge_outbox` | Lệnh, lệnh chờ phê duyệt, kết quả hàng hóa chờ Server ghi nhận, bản tin chờ gửi |
 | `local_transactions` | Nhật ký nhập, xuất tại chỗ. Không xóa, không ghi đè khi đồng bộ |
 | `hardware_rack_state`, `simulation_state`, `simulation_history` | Trạng thái giá gần nhất |
 | `fault_occurrences`, `maintenance_acknowledgements` | Lịch sử lỗi và cảnh báo bảo trì |

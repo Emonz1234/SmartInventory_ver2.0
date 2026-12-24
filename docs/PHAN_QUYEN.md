@@ -17,7 +17,8 @@ Khai báo tại `Server/inventory/permissions.py`. Mỗi tài khoản có đúng
 
 - Mỗi quyền có phạm vi `REAL`, `SIMULATION` hoặc `ALL`. IPC dùng REAL, IPCSIM dùng SIMULATION.
 - Có thể tạo vai trò mới dựa trên nhóm Operator hoặc Storekeeper, nhưng không vượt quyền của nhóm đó. Không sửa được vai trò Admin.
-- Storekeeper không có quyền điều khiển tủ. Ngoại lệ duy nhất: đóng giá sau giao dịch của chính mình (`close_after_operation`).
+- Storekeeper không có quyền điều khiển tủ. Ngoại lệ duy nhất: đóng giá sau giao dịch do chính mình yêu cầu hoặc xác nhận (`close_after_operation`).
+- Xác nhận kết quả hàng hóa tại IPC cần `inventory.move`. Server kiểm tra lại tài khoản và quyền tại lúc nhận bản tin.
 - Yêu cầu nhập, xuất không được kèm `action`, `address` hoặc lệnh thô.
 - Tạo, sửa, xóa tài khoản hoặc sửa vai trò cần nhập lại mật khẩu Admin. Không xóa được tài khoản đã có dữ liệu nghiệp vụ, không khóa được Admin hoạt động cuối cùng.
 - Quyền mới có hiệu lực ngay ở Server. IPC nhận khi kết nối; đang mất kết nối thì dùng quyền cũ.

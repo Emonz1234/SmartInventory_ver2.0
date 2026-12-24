@@ -26,6 +26,7 @@ class Store:
                 CREATE TABLE IF NOT EXISTS edge_operations(id TEXT PRIMARY KEY, body TEXT, state TEXT, result TEXT);
                 CREATE TABLE IF NOT EXISTS edge_operation_times(id TEXT PRIMARY KEY,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,completed_at TEXT);
                 CREATE TABLE IF NOT EXISTS edge_command_approvals(id TEXT PRIMARY KEY, message TEXT NOT NULL, received_at TEXT NOT NULL, state TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS edge_operation_confirmations(id TEXT PRIMARY KEY, message_id TEXT NOT NULL, success INTEGER NOT NULL, note TEXT NOT NULL, state TEXT NOT NULL, error TEXT);
                 CREATE TABLE IF NOT EXISTS edge_runtime(id INTEGER PRIMARY KEY, body TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS hardware_rack_state(address INTEGER PRIMARY KEY, body TEXT NOT NULL);
                 INSERT OR IGNORE INTO edge_migrations VALUES(1);
@@ -92,8 +93,12 @@ class Store:
 
     def pending(self):
         with self.transaction() as db:
+            # A goods confirmation waits for the execution result it depends on, even when that one is being resent.
             return [dict(row) for row in db.execute('''SELECT * FROM edge_outbox
-                WHERE sent_at IS NULL OR sent_at <= ?
+                WHERE (sent_at IS NULL OR sent_at <= ?)
+                AND NOT (json_extract(body,'$.message_type')='events.operation_confirm' AND EXISTS(
+                    SELECT 1 FROM edge_outbox r WHERE json_extract(r.body,'$.message_type')='events.command_result'
+                    AND json_extract(r.body,'$.command_id')=json_extract(edge_outbox.body,'$.command_id')))
                 ORDER BY CASE channel WHEN 'status' THEN 0 WHEN 'ack' THEN 1
                     WHEN 'sync' THEN 2 ELSE 3 END, COALESCE(sent_at,0), rowid LIMIT 100''',
                 (time.time()-15,))]

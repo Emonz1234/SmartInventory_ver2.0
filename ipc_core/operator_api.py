@@ -347,3 +347,23 @@ def decide_command_approval(command_id: str, request: Request, data: dict):
             return {'id': command_id, 'state': runtime.decide_approval(command_id, data['approve'])}
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from None
+
+
+@router.post('/command-approvals/{command_id}/confirm')
+def confirm_command_goods(command_id: str, request: Request, data: dict):
+    """Goods outcome of a Server command; official stock changes only on the Server."""
+    identity = session(request)['identity']
+    runtime = request.app.state.runtime
+    from ipc_core.operator_projection import Scope
+    with runtime.operation_lock:
+        authorize(request, identity, 'inventory.move', force=True)
+        if type(data.get('success')) is not bool or not isinstance(data.get('note'), str):
+            raise HTTPException(400, 'success must be true or false and note must be text')
+        held = next((r for r in runtime.pending_approvals() if r['id'] == command_id), None)
+        if held and str(held.get('address')) not in Scope(runtime).addresses:
+            raise HTTPException(403, 'Command outside local assignment')
+        try:
+            with operator_authority(session(request)['identity'] if session(request).get('verified_online') else None):
+                return {'id': command_id, 'state': runtime.confirm_goods(identity['id'], command_id, data['success'], data['note'])}
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from None

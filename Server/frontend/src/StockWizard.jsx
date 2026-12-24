@@ -47,7 +47,6 @@ export default function StockWizard({
     [error, setError] = useState(null),
     [busy, setBusy] = useState(false),
     [operation, setOperation] = useState(null),
-    [checked, setChecked] = useState(false),
     [inspected, setInspected] = useState(false),
     [showSuccess, setShowSuccess] = useState(false),
     [askClose, setAskClose] = useState(false),
@@ -156,10 +155,9 @@ export default function StockWizard({
       dirty:
         workflow.step > 0 ||
         Number(workflow.quantity) !== 1 ||
-        !!workflow.locationId ||
-        checked,
+        !!workflow.locationId,
     });
-  }, [workflow, busy, checked, onWorkflowState]);
+  }, [workflow, busy, onWorkflowState]);
   useEffect(() => {
     if (
       embedded &&
@@ -285,7 +283,6 @@ export default function StockWizard({
       }));
       setOperation(null);
       setInspected(false);
-      setChecked(false);
     } catch (e) {
       setError(e);
     } finally {
@@ -339,64 +336,32 @@ export default function StockWizard({
       setBusy(false);
     }
   }
-  async function confirm({ closeCabinet = false } = {}) {
-    if (inFlight.current || !ready || !checked) return;
+  async function closeRack() {
+    if (inFlight.current) return;
     inFlight.current = true;
-    setBusy(true);
-    setError(null);
+    setClosing(true);
     setCloseResult(null);
-    try {
-      const result = await api(
-        `operations/${workflow.commandId}/confirm`,
-        "POST",
-        {
-          success: true,
-          note: text(
-            "Người vận hành xác nhận thao tác hàng hóa hoàn tất.",
-            "Operator confirmed the physical operation was completed.",
-          ),
-        },
-      );
-      if (result.state !== "confirmed")
-        throw new Error(
-          text(
-            "Kết quả chưa được xác nhận.",
-            "Outcome has not been confirmed.",
-          ),
-        );
-      if (closeCabinet) {
-        // The transaction is already confirmed; a failed CLOSE is reported
-        // separately so the operator can close the rack from the devices page.
-        // Confirming changed stock, so the Server rejects the CLOSE until the IPC
-        // acknowledges the new revision. The request is idempotent per
-        // operation, so retrying while it synchronizes is safe.
-        setClosing(true);
-        for (let attempt = 0; ; attempt++) {
-          try {
-            await api(`operations/${workflow.commandId}/close`, "POST", {});
-            setCloseResult({ sent: true });
-            break;
-          } catch (e) {
-            const syncing = String(
-              e?.response?.data?.error || e?.message || "",
-            ).includes("synchronized");
-            if (!syncing || attempt >= 10) {
-              setCloseResult({ error: e });
-              break;
-            }
-            await new Promise((resolve) => setTimeout(resolve, 2000));
-          }
+    // Confirming changed stock, so the Server rejects the CLOSE until the IPC
+    // acknowledges the new revision. The request is idempotent per operation,
+    // so retrying while it synchronizes is safe.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await api(`operations/${workflow.commandId}/close`, "POST", {});
+        setCloseResult({ sent: true });
+        break;
+      } catch (e) {
+        const syncing = String(
+          e?.response?.data?.error || e?.message || "",
+        ).includes("synchronized");
+        if (!syncing || attempt >= 10) {
+          setCloseResult({ error: e });
+          break;
         }
-        setClosing(false);
+        await new Promise((resolve) => setTimeout(resolve, 2000));
       }
-      update({ step: 5, completedAt: new Date().toISOString() });
-      setShowSuccess(true);
-    } catch (e) {
-      setError(e);
-    } finally {
-      inFlight.current = false;
-      setBusy(false);
     }
+    setClosing(false);
+    inFlight.current = false;
   }
   function finish() {
     setShowSuccess(false);
@@ -410,7 +375,6 @@ export default function StockWizard({
       source,
     });
     setOperation(null);
-    setChecked(false);
     if (embedded) onFinish?.();
     else navigate("Transactions");
   }
@@ -684,13 +648,18 @@ export default function StockWizard({
           <p>
             {ready
               ? text(
-                  "Rack đã mở. Thực hiện nhập/xuất, kiểm đếm rồi xác nhận kết quả.",
-                  "Rack is open. Receive/issue the goods, count them and confirm the outcome.",
+                  "Rack đã mở. Đang chờ người vận hành kiểm đếm và xác nhận kết quả tại IPC.",
+                  "Rack is open. Waiting for the IPC operator to count the goods and confirm the outcome.",
+                )
+              : operation?.state === "failed"
+              ? text(
+                  "Thao tác được ghi nhận không thành công. Tồn kho không thay đổi.",
+                  "The operation was recorded as unsuccessful. Stock is unchanged.",
                 )
               : operation?.execution_state === "awaiting_operator"
               ? text(
-                  "IPC đã nhận đủ lệnh. Đang chờ người vận hành tại IPC xác nhận gửi lệnh xuống Simulation.",
-                  "The IPC received the command and is waiting for its operator to confirm sending it to the Simulation.",
+                  "IPC đã nhận đủ lệnh. Đang chờ người vận hành tại IPC xác nhận gửi lệnh xuống thiết bị.",
+                  "The IPC received the command and is waiting for its operator to confirm sending it to the device.",
                 )
               : text(
                   "Đang chờ kết quả thật từ IPC. Không gửi lại lệnh hoặc xác nhận khi chưa kiểm tra thiết bị.",
@@ -699,44 +668,6 @@ export default function StockWizard({
           </p>
           {operation?.error && (
             <ErrorState>{errorText(operation.error)}</ErrorState>
-          )}
-          {ready && (
-            <>
-              <label className="check-label">
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={(e) => setChecked(e.target.checked)}
-                />
-                {text(
-                  "Đã kiểm đếm và hoàn thành thao tác hàng hóa",
-                  "I counted the goods and completed the physical operation",
-                )}
-              </label>
-              <div className="wizard-complete">
-                <button
-                  className="success-action"
-                  disabled={busy || !checked}
-                  onClick={() => setAskClose(true)}
-                >
-                  {closing
-                    ? text("Đang gửi lệnh đóng tủ…", "Sending close command…")
-                    : busy
-                    ? text("Đang xác nhận…", "Confirming…")
-                    : text("Thao tác hoàn tất", "Operation complete")}
-                </button>
-              </div>
-              {askClose && (
-                <CloseCabinetDialog
-                  text={text}
-                  onCancel={() => setAskClose(false)}
-                  onClose={() => {
-                    setAskClose(false);
-                    void confirm({ closeCabinet: true });
-                  }}
-                />
-              )}
-            </>
           )}
           {canReturn && (
             <div className="wizard-return">
@@ -872,9 +803,26 @@ export default function StockWizard({
             </ErrorState>
           )}
           <div className="actions">
-            <button className="success-action" onClick={finish}>{text("Xong", "Done")}</button>
+            {!closeResult?.sent && (
+              <button className="secondary" disabled={closing} onClick={() => setAskClose(true)}>
+                {closing
+                  ? text("Đang gửi lệnh đóng tủ…", "Sending close command…")
+                  : text("Đóng tủ", "Close cabinet")}
+              </button>
+            )}
+            <button className="success-action" disabled={closing} onClick={finish}>{text("Xong", "Done")}</button>
           </div>
         </SuccessContainer>
+      )}
+      {askClose && (
+        <CloseCabinetDialog
+          text={text}
+          onCancel={() => setAskClose(false)}
+          onClose={() => {
+            setAskClose(false);
+            void closeRack();
+          }}
+        />
       )}
     </section>
   );

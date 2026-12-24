@@ -4,6 +4,7 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+from uuid import uuid4
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from sqlalchemy import create_engine
@@ -14,7 +15,7 @@ from ipc_core.protocol import envelope, encode, topic, checksum
 from ipc_core.snapshot_tables import project
 from ipc_core.sync_service import transaction_payload
 from .models import Device, Cabinet, Rack, Shelf, Bin, Item, Stock, Outbox, PhysicalTransaction, Ledger
-from .services import refresh, full_snapshot
+from .services import refresh, full_snapshot, queue
 from .mqtt import receive
 from Simulation.virtual_serial.virtual_master_controller import MasterCom
 from ipc_core.adapters import SimulationAdapter
@@ -102,6 +103,144 @@ class OfflineWorkflowTests(TestCase):
         auth_record = next(record for record in self.device.snapshot if record['key'] == f'auth:{viewer.pk}')
         self.assertEqual(auth_record['data']['username'], 'viewer')
         self.assertEqual(auth_record['data']['permissions'], [])
+
+    def server_command(self, kind, **data):
+        """Server command approved on the IPC and written to the (fake) Serial link."""
+        import time
+        from django.utils import timezone
+        from .services import create_operation
+        self.device.refresh_from_db()
+        Device.objects.filter(pk=self.device.pk).update(last_seen=timezone.now(), serial_connected=True,
+                                                        acknowledged_revision=self.device.revision)
+        self.edge.connected, self.edge.lease_until = True, time.time() + 30
+        with self.settings(HARDWARE_ENABLED=True):
+            op = create_operation(self.user, dict(device_id=self.device.pk, rack_id=self.rack.pk, kind=kind, request_key=f'server-{kind}', **data))
+        self.down(Outbox.objects.get(body__message_type='command.execute', body__command_id=str(op.pk)).body)
+        self.deliver_up()
+        op.refresh_from_db()
+        self.assertEqual(op.execution_state, 'awaiting_operator')
+        self.edge.decide_approval(str(op.pk), True)
+        self.deliver_up()
+        op.refresh_from_db()
+        self.assertEqual((op.state, op.execution_state), ('sent', 'sent_to_serial'))
+        return op
+
+    def deliver_up(self):
+        with self.edge.store.transaction() as db:
+            rows = [json.loads(row[0]) for row in db.execute("SELECT body FROM edge_outbox WHERE channel='events' ORDER BY rowid")]
+            db.execute("DELETE FROM edge_outbox WHERE channel='events'")
+        for message in rows:
+            self.up(message)
+        return rows
+
+    def goods_command(self, kind='PICK', quantity=2):
+        """Server goods command that the device has completed and the IPC operator must now confirm."""
+        op = self.server_command(kind, item_id=self.item.pk, bin_id=self.bin.pk, quantity=quantity)
+        if self.simulation:
+            self.physical('OPEN')
+        else:
+            from ipc_core.app.serial.protocol.message import SerialMessage
+            self.edge.record_serial(SerialMessage(msg_type='event', payload={'rack_id': 1, 'hardware_command': 'OPEN',
+                'command_id': str(op.pk), 'hardware_result': 'SUCCESS'}))
+        return op
+
+    def stock(self):
+        return Stock.objects.get(item=self.item).quantity
+
+    def rejected(self, message):
+        """What the MQTT worker answers when receive() refuses a message."""
+        with self.assertRaises(ValueError) as refused:
+            self.up(message)
+        self.down(queue(self.device, 'ack', 'ack.rejected', {'reason': str(refused.exception)},
+                        correlation_id=message['message_id']))
+        row, = self.edge.pending_approvals()
+        self.assertEqual(row['confirmation']['state'], 'rejected')
+        return row['confirmation']['error']
+
+    def outbox_confirmations(self):
+        with self.edge.store.transaction() as db:
+            return [json.loads(r[0]) for r in db.execute(
+                "SELECT body FROM edge_outbox WHERE json_extract(body,'$.message_type')='events.operation_confirm'")]
+
+    def test_goods_success_is_confirmed_at_the_ipc_and_applied_once(self):
+        op = self.goods_command()
+        self.deliver_up()
+        self.assertEqual(self.stock(), 10)
+        self.assertTrue(self.edge.pending_approvals()[0]['awaiting_confirmation'])
+        for _ in range(2):
+            self.assertEqual(self.edge.confirm_goods(self.user.pk, str(op.pk), True, 'Counted'), 'sending')
+        with self.assertRaisesMessage(ValueError, 'Another outcome'):
+            self.edge.confirm_goods(self.user.pk, str(op.pk), False, 'Changed my mind')
+        message, = self.outbox_confirmations()
+        self.assertEqual(self.qty(), 10)
+        self.up(message)
+        self.up(message)
+        self.up({**message, 'message_id': str(uuid4())})
+        op.refresh_from_db()
+        self.assertEqual((op.state, op.confirmed_by, op.confirmation_note), ('confirmed', self.user, 'Counted'))
+        self.assertEqual((self.stock(), Ledger.objects.count()), (8, 1))
+        final = Outbox.objects.get(body__message_type='command.finalize')
+        self.down(final.body)
+        self.assertEqual(self.edge.pending_approvals(), [])
+        with self.edge.store.transaction() as db:
+            ack = next(json.loads(r[0]) for r in db.execute("SELECT body FROM edge_outbox WHERE channel='ack'")
+                       if json.loads(r[0])['message_type'] == 'ack.command')
+        self.up(ack)
+        final.refresh_from_db()
+        self.assertTrue(final.acknowledged)
+        self.deliver_snapshot()
+        self.assertEqual(self.qty(), 8)
+
+    def test_goods_failure_at_the_ipc_leaves_stock_unchanged(self):
+        op = self.goods_command('PUT', 5)
+        self.edge.confirm_goods(self.user.pk, str(op.pk), False, 'Damaged goods')
+        self.deliver_up()
+        op.refresh_from_db()
+        self.assertEqual((op.state, self.stock(), Ledger.objects.count()), ('failed', 10, 0))
+
+    def test_goods_confirmation_made_offline_waits_for_the_execution_result(self):
+        op = self.goods_command()
+        with self.edge.store.transaction() as db:
+            results = [json.loads(r[0]) for r in db.execute(
+                "SELECT body FROM edge_outbox WHERE json_extract(body,'$.message_type')='events.command_result'")]
+        # The result left the IPC but its answer was lost with the connection.
+        for result in results:
+            self.edge.store.sent(result['message_id'])
+        self.edge.confirm_goods(self.user.pk, str(op.pk), True, 'Counted')
+        kinds = lambda: [json.loads(r['body'])['message_type'] for r in self.edge.store.pending()]
+        self.assertNotIn('events.operation_confirm', kinds())
+        for result in results:
+            self.up(result)
+            self.edge.store.delivered(result['message_id'])
+        self.assertIn('events.operation_confirm', kinds())
+        self.deliver_up()
+        self.assertEqual(self.stock(), 8)
+
+    def test_server_refuses_goods_confirmation_without_authority(self):
+        op = self.goods_command()
+        self.deliver_up()
+        self.edge.confirm_goods(self.user.pk, str(op.pk), True, 'Counted')
+        message, = self.outbox_confirmations()
+        other = get_user_model().objects.create_user('other', password='other-password')
+        for change in ({'user_id': other.pk}, {'grant': message['payload']['grant'] + 'x'}, {'operation_id': str(uuid4())}):
+            with self.assertRaises(ValueError):
+                self.up({**message, 'payload': {**message['payload'], **change}})
+        get_user_model().objects.filter(pk=self.user.pk).update(is_active=False)
+        self.assertIn('no longer active', self.rejected(message))
+        get_user_model().objects.filter(pk=self.user.pk).update(is_active=True, is_superuser=False)
+        self.edge.confirm_goods(self.user.pk, str(op.pk), True, 'Counted')
+        self.assertIn('no longer has permission', self.rejected(self.outbox_confirmations()[0]))
+        self.assertEqual(self.stock(), 10)
+        # The operator can confirm again once the cause is fixed.
+        get_user_model().objects.filter(pk=self.user.pk).update(is_superuser=True)
+        self.edge.confirm_goods(self.user.pk, str(op.pk), True, 'Counted')
+        self.deliver_up()
+        self.assertEqual(self.stock(), 8)
+
+    def test_goods_confirmation_before_completion_is_refused(self):
+        op = self.server_command('PICK', item_id=self.item.pk, bin_id=self.bin.pk, quantity=2)
+        with self.assertRaisesMessage(ValueError, 'not awaiting'):
+            self.edge.confirm_goods(self.user.pk, str(op.pk), True, 'Counted')
 
     def begin(self, kind='PICK', quantity=2, key='request-1'):
         return self.edge.transactions.start(self.user.pk, dict(kind=kind, quantity=quantity,
@@ -381,35 +520,6 @@ class OfflineHardwareWorkflowTests(OfflineWorkflowTests):
                 {'hardware_command': 'OPEN', 'hardware_result': 'SUCCESS', 'command_id': f"{tx['transaction_id']}-OPEN"}),))
         _, ack = self.replay_one()
         self.assertEqual(ack['payload']['status'], 'CONFLICT')
-
-    def server_command(self, kind):
-        """Server command approved on the IPC and written to the (fake) Serial link."""
-        import time
-        from django.utils import timezone
-        from .services import create_operation
-        self.device.refresh_from_db()
-        Device.objects.filter(pk=self.device.pk).update(last_seen=timezone.now(), serial_connected=True,
-                                                        acknowledged_revision=self.device.revision)
-        self.edge.connected, self.edge.lease_until = True, time.time() + 30
-        with self.settings(HARDWARE_ENABLED=True):
-            op = create_operation(self.user, dict(device_id=self.device.pk, rack_id=self.rack.pk, kind=kind, request_key=f'server-{kind}'))
-        self.down(Outbox.objects.get(body__message_type='command.execute', body__command_id=str(op.pk)).body)
-        self.deliver_up()
-        op.refresh_from_db()
-        self.assertEqual(op.execution_state, 'awaiting_operator')
-        self.edge.decide_approval(str(op.pk), True)
-        self.deliver_up()
-        op.refresh_from_db()
-        self.assertEqual((op.state, op.execution_state), ('sent', 'sent_to_serial'))
-        return op
-
-    def deliver_up(self):
-        with self.edge.store.transaction() as db:
-            rows = [json.loads(row[0]) for row in db.execute("SELECT body FROM edge_outbox WHERE channel='events' ORDER BY rowid")]
-            db.execute("DELETE FROM edge_outbox WHERE channel='events'")
-        for message in rows:
-            self.up(message)
-        return rows
 
     def frame(self, op, **payload):
         from ipc_core.app.serial.protocol.message import SerialMessage

@@ -1,4 +1,5 @@
 import json
+from unittest.mock import patch
 from uuid import uuid4
 from django.contrib.auth.models import User, Group, Permission
 from django.test import TestCase, Client, override_settings
@@ -203,10 +204,15 @@ class RBACTests(TestCase):
 
     def test_storekeeper_cannot_close_after_another_users_operation(self):
         admin = User.objects.create_superuser('root', password='Root-password-927!')
-        op = create_operation(self.users['Storekeeper'], self.command('PICK'))
+        op = create_operation(admin, self.command('PICK'))
         op.state, op.confirmed_by = 'confirmed', admin
         op.save()
         self.assertEqual(self.send(self.client_for('Storekeeper'), f'operations/{op.pk}/close', {}).status_code, 400)
+        # The IPC operator usually confirms; the user who requested the operation may still close the rack.
+        Operation.objects.filter(pk=op.pk).update(requested_by=self.users['Storekeeper'])
+        with patch('Server.inventory.services.create_operation', return_value=op) as created:
+            self.assertEqual(self.send(self.client_for('Storekeeper'), f'operations/{op.pk}/close', {}).status_code, 201)
+        self.assertEqual(created.call_args.args[1]['kind'], 'CLOSE')
 
     def test_operation_read_visibility(self):
         for kind, role in (('OPEN', 'Operator'), ('PUT', 'Storekeeper')):

@@ -44,10 +44,13 @@ Firmware đang đặt `AutomaticMovementEnabled = false` nên bước 10 từ ch
 | 6 | `runtime.py` | `pump` | `edge_outbox` → topic `up/events` |
 | 7 | `Server/inventory/mqtt.py` | `receive` | `Operation.execution_state`, `RuntimeEvent` |
 | 8a | `services.py` | `complete_command`: OPEN, CLOSE, VENTILATE, LIGHT tự ghi nhận khi thiết bị báo xong | `Operation` ở `confirmed`; `command.finalize` |
-| 8b | `services.py` | `confirm_operation`: PUT, PICK, ADJUST chờ người dùng xác nhận trên Server | `Stock`, `Ledger`, `InventoryTransaction`, `AuditLog`; `command.finalize` |
+| 8b | `runtime.py` | PUT, PICK, ADJUST: người vận hành tại IPC xác nhận → `confirm_goods` | `edge_operation_confirmations`; `events.operation_confirm` |
+| 8c | `services.py` | `confirm_from_edge` (kiểm tra grant, tài khoản, thiết bị, lệnh đã hoàn tất) → `confirm_operation` | `Stock`, `Ledger`, `InventoryTransaction`, `AuditLog`; `command.finalize` hoặc `ack.rejected` |
 | 9 | `runtime.py` | `receive` (`command.finalize`) | `edge_operations` ở `confirmed` hoặc `failed`; trả `ack.command` |
 
-Sau 8b, đóng giá là một lệnh CLOSE riêng: `close_after_operation`.
+Bản tin xác nhận chỉ rời IPC sau khi Server đã nhận `events.command_result` của lệnh đó. Bị từ chối thì người vận hành xác nhận lại được. Khi IPC không xác nhận được, người có quyền gọi thẳng `confirm_operation` trên Server.
+
+Sau 8c, đóng giá là một lệnh CLOSE riêng: `close_after_operation`.
 
 Với IPC, Server chỉ dựa vào `events.command_result` để kết luận lệnh; `STATE` trong `events.serial` chỉ cập nhật trạng thái giá. Bản tin phải khớp `address`, `action`, `cabinet_index` của lệnh.
 
@@ -140,6 +143,7 @@ Topic: `inventory/v1/<device>/<up|down>/<kênh>`. Kênh là phần trước dấ
 | `status.hello` | `SyncService.next_message` | Trả `status.ready` |
 | `status.heartbeat` | `Runtime.pump` | Cập nhật kết nối, Serial, lỗi mô phỏng; trả `status.lease` |
 | `sync.request`, `sync.error` | `SyncService.next_message` | Gửi lại delta còn thiếu hoặc `sync.full` |
+| `events.operation_confirm` | `Runtime.confirm_goods` | `confirm_from_edge`: chốt lệnh hàng hóa, cập nhật tồn kho |
 | `events.command_result` | `Runtime.report_command`, `hold_command`, `report_hardware_command`, `report_simulation_command` | Cập nhật `Operation` |
 | `events.serial`, `telemetry.sample` | `Runtime.record_serial` | Trạng thái giá, môi trường, cảnh báo (`monitoring.py`) |
 | `events.transaction` | `SyncService.next_message` | `offline.replay` |

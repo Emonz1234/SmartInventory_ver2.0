@@ -435,19 +435,47 @@ def confirm_operation(user, operation_id, note, success=True):
     return op
 
 
+def confirm_from_edge(device, command_id, payload):
+    """Goods outcome recorded by the IPC operator. Every refusal is a ValueError, so the edge gets ack.rejected."""
+    from django.contrib.auth import get_user_model
+    from django.core import signing
+    from django.core.exceptions import PermissionDenied
+    if payload["operation_id"] != command_id or type(payload["success"]) is not bool or not isinstance(payload["note"], str):
+        raise ValueError("Invalid goods confirmation")
+    try:
+        grant = signing.Signer(salt="edge-offline-v1").unsign_object(payload["grant"])
+    except signing.BadSignature:
+        raise ValueError("Invalid operator grant") from None
+    if (grant["device_id"] != device.pk or grant["user_id"] != payload["user_id"]
+            or "inventory.move" not in grant["permissions"]):
+        raise ValueError("Operator grant does not match the confirmation")
+    op = Operation.objects.get(pk=command_id, device=device)
+    if not op.item_id or op.execution_state != "completed":
+        raise ValueError("Command has not completed on the device")
+    user = get_user_model().objects.filter(pk=payload["user_id"], is_active=True).first()
+    if not user:
+        raise ValueError("Account is no longer active")
+    try:
+        return confirm_operation(user, op.pk, payload["note"], payload["success"])
+    except Stock.DoesNotExist:
+        raise ValueError("Stock record no longer exists") from None
+    except PermissionDenied:
+        raise ValueError("Account no longer has permission to confirm inventory") from None
+
+
 @transaction.atomic
 def close_after_operation(user, operation_id):
-    """CLOSE the rack of a stock operation the same user just confirmed.
+    """CLOSE the rack of a confirmed stock operation the user requested or confirmed.
 
     Storekeepers hold inventory.move but not cabinet.control, so this is their
-    only way to close a rack: it is bound to their own confirmed PUT/PICK and
+    only way to close a rack: it is bound to their own PUT/PICK and
     rejected once any other command has reached the device since.
     """
     op = Operation.objects.select_related("device").get(pk=operation_id)
     from .permissions import require, source
     require(user, "inventory.move", source(op.device.device_type))
-    if op.kind not in {"PUT", "PICK"} or op.state != "confirmed" or op.confirmed_by_id != user.pk:
-        raise ValueError("Close the cabinet only after confirming your own receive/issue operation")
+    if op.kind not in {"PUT", "PICK"} or op.state != "confirmed" or user.pk not in {op.requested_by_id, op.confirmed_by_id}:
+        raise ValueError("Close the cabinet only after your own receive/issue operation is confirmed")
     data = dict(device_id=op.device_id, rack_id=op.rack_id, kind="CLOSE", request_key=f"close-{op.pk}")
     existing = Operation.objects.filter(request_key=data["request_key"]).first()
     if existing:
