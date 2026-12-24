@@ -1,150 +1,171 @@
 # Cài đặt và vận hành
 
-Windows, PowerShell, chạy tại thư mục gốc. Đặt lệnh rút gọn cho mỗi cửa sổ PowerShell mới:
+Dùng PowerShell trên Windows, chạy tại thư mục gốc. Mỗi cửa sổ mới cần đặt hai lệnh rút gọn này trước:
 
 ```powershell
-function dc { docker compose --env-file deploy/.env -f deploy/compose.yaml @args }
-$py = ".venv/Scripts/python.exe"
+function dc { docker compose --env-file deploy/.env -f deploy/compose.yaml @args }   # điều khiển Server
+$py = ".venv/Scripts/python.exe"                                                      # Python của dự án
 ```
+
+Máy đã cài xong thì đi thẳng tới [mục 2](#2-chạy-hằng-ngày).
 
 ## 1. Cài đặt lần đầu
 
-Cần có: Git, Python 3.12 64-bit, Node.js 22.12 trở lên, Docker Desktop (Linux containers), OpenSSL, driver USB Serial và PlatformIO cho ESP32.
+Cần có: Git, Python 3.12 64-bit, Node.js 22.12 trở lên, Docker Desktop, OpenSSL. Dùng ESP32 thật thì thêm driver USB Serial và PlatformIO.
+
+### Bước 1. Cài thư viện và build giao diện
 
 ```powershell
-py -3.12 -m venv .venv
-& $py -m pip install -r requirements.txt -r Simulation/requirements.txt
-npm.cmd ci --prefix Server/frontend; npm.cmd run build --prefix Server/frontend
-npm.cmd ci --prefix IPCSIM/frontend; npm.cmd run build --prefix IPCSIM/frontend
+py -3.12 -m venv .venv                                                                   # môi trường Python riêng
+& $py -m pip install -r requirements.txt -r Simulation/requirements.txt                  # thư viện Python
+npm.cmd ci --prefix IPCSIM/frontend; npm.cmd run build --prefix IPCSIM/frontend          # giao diện chung của IPC, IPCSIM
 ```
 
-### Server và broker
+### Bước 2. Tạo cấu hình Server và tài khoản MQTT
 
 ```powershell
-& $py tools/configure_deployment.py --host localhost
-& $py tools/create_mqtt_certificates.py --host localhost
-docker run --rm -it -v "${PWD}/deploy/secrets:/secrets" eclipse-mosquitto:2 mosquitto_passwd /secrets/passwords IPCSIM01
+& $py tools/configure_deployment.py --host localhost          # sinh deploy/.env và mật khẩu Server
+& $py tools/create_mqtt_certificates.py --host localhost      # chứng chỉ mã hóa đường truyền MQTT
+# Tài khoản MQTT để Server nhận ra từng thiết bị; ghi lại mật khẩu cho bước 4
 docker run --rm -it -v "${PWD}/deploy/secrets:/secrets" eclipse-mosquitto:2 mosquitto_passwd /secrets/passwords IPC01
+docker run --rm -it -v "${PWD}/deploy/secrets:/secrets" eclipse-mosquitto:2 mosquitto_passwd /secrets/passwords IPCSIM01
+# Cho broker quyền đọc các file trên
 docker run --rm -v "${PWD}/deploy/secrets:/secrets" --user 0:0 --entrypoint /bin/sh eclipse-mosquitto:2 -c "chmod 644 /secrets/passwords /secrets/ca.crt /secrets/server.crt /secrets/server.key"
-dc build server worker web migrate
-dc up -d postgres mqtt
-dc exec postgres pg_isready -U inventory -d inventory
-dc run --rm migrate
-dc run --rm --no-deps server python Server/manage.py bootstrap_inventory
-dc run --rm --no-deps server python Server/manage.py createsuperuser
 ```
 
-- Hai công cụ đầu từ chối ghi đè cấu hình đã có. Mất `deploy/.env` hoặc `deploy/secrets` thì khôi phục từ bản sao; sinh mật khẩu mới không đổi được mật khẩu của PostgreSQL đã có dữ liệu.
-- Không dùng `mosquitto_passwd -c` khi thêm tài khoản vì cờ này ghi đè danh sách.
-- `bootstrap_inventory` tạo thiết bị và cấu trúc tủ, không tạo hàng hóa hay tồn kho. Thêm `--sim-only --demo-catalog --demo-locations` để có dữ liệu thử.
+- Không thêm cờ `-c` vào `mosquitto_passwd`: cờ này xóa các tài khoản đã có.
 - Dùng ESP32 thật thì đặt `HARDWARE_ENABLED=1` trong `deploy/.env`.
 
-### IPC và IPCSIM
+### Bước 3. Khởi động Server và tạo dữ liệu ban đầu
+
+```powershell
+dc up -d --build                                               # build, tạo bảng dữ liệu, chạy Server
+dc exec server python Server/manage.py bootstrap_inventory     # khai báo thiết bị và tủ, chưa có hàng hóa
+dc exec server python Server/manage.py createsuperuser         # tài khoản Admin đầu tiên
+```
+
+Cần dữ liệu thử thì thêm `--sim-only --demo-catalog --demo-locations` vào `bootstrap_inventory`.
+
+### Bước 4. Cấu hình IPC và IPCSIM
 
 Sao chép `.env.example` thành `.env` trong `IPC/` và `IPCSIM/`, rồi điền:
 
-| Biến | IPCSIM | IPC |
-|---|---|---|
-| `EDGE_API_TOKEN` | Sinh riêng: `& $py -c "import secrets; print(secrets.token_urlsafe(32))"` | Sinh riêng |
-| `MQTT_PASSWORD` | Mật khẩu tài khoản `IPCSIM01` | Mật khẩu tài khoản `IPC01` |
-| `SERIAL_PORT` | Để trống khi dùng nhiều nhóm | Cổng của Master |
-| `SERIAL_GROUP_PORTS` | `{"1":"socket://127.0.0.1:7101","2":"socket://127.0.0.1:7102"}` | `{}` |
-| `SERIAL_BAUDRATE` | 9600 | 115200 |
-| `HARDWARE_ENABLED`, `HARDWARE_RACK_COUNT` | Không dùng | `true`; 3 hoặc 6 theo firmware đã nạp |
+| Biến | IPC | IPCSIM | Để làm gì |
+|---|---|---|---|
+| `EDGE_API_TOKEN` | Chuỗi ngẫu nhiên | Chuỗi ngẫu nhiên khác | Mã nhập ở trang đăng nhập của thiết bị |
+| `MQTT_HOST` | `127.0.0.1` | `127.0.0.1` | Địa chỉ broker |
+| `MQTT_CA` | `../deploy/secrets/ca.crt` | `../deploy/secrets/ca.crt` | Kiểm tra đúng broker |
+| `MQTT_PASSWORD` | Mật khẩu `IPC01` ở bước 2 | Mật khẩu `IPCSIM01` | Đăng nhập broker |
+| `SERIAL_PORT` | Cổng của ESP32 Master, ví dụ `COM5` | Để trống | Kết nối phần cứng |
+| `SERIAL_GROUP_PORTS` | `{}` | Kết quả lệnh bên dưới | Kết nối từng nhóm của Simulation |
+| `HARDWARE_ENABLED`, `HARDWARE_RACK_COUNT` | `true`; 3 hoặc 6 theo firmware | Giữ nguyên | Bật điều khiển ESP32 |
 
-Kiểm tra cấu hình, không in mật khẩu: `& $py tools/check_configuration.py --env IPCSIM/.env --network`
+```powershell
+& $py -c "import secrets; print(secrets.token_urlsafe(32))"    # sinh một EDGE_API_TOKEN
+& $py -c "import json; print(json.dumps({str(g): f'socket://127.0.0.1:{7100+g}' for g in range(1, 12)}))"   # SERIAL_GROUP_PORTS cho nhóm 1-11
+& $py tools/check_configuration.py --env IPCSIM/.env --network  # kiểm tra cấu hình, không in mật khẩu
+```
 
-### Hai IPCSIM
+### Bước 5. Thêm IPCSIM02
 
 IPCSIM01 giữ tủ 1–11, IPCSIM02 giữ tủ 12–22.
 
 ```powershell
-& $py tools/create_ipcsim_instance.py --device-id IPCSIM02 --api-port 8001
-dc restart mqtt
+& $py tools/create_ipcsim_instance.py --device-id IPCSIM02 --api-port 8001   # tự sinh .env, token, tài khoản MQTT
+dc restart mqtt                                                               # broker nhận tài khoản mới
 ```
 
-IPCSIM và Simulation nối nhau qua `tools/serial_bridge.py`: nhóm n dùng `socket://127.0.0.1:<7100+n>` ở cả hai phía (nhóm 1 là 7101, nhóm 22 là 7122), không cần driver. Cặp COM ảo vẫn dùng được, mỗi nhóm một cặp, nhưng Windows 11 bật Secure Boot chặn driver com0com (Code 52); không tắt Secure Boot để cài.
-
-Khóa trong `SERIAL_GROUP_PORTS` là số nhóm 1–22; biến `SIMULATION_SERIAL_PORT_<n>` của Simulation đánh số từ 0, tức nhóm 12 là `_11`. Nhóm không khai báo thì ngoại tuyến.
-
-Cơ sở dữ liệu cũ còn để IPCSIM01 giữ cả 22 tủ: sao lưu trước, xử lý hết lệnh đang chờ, rồi vào System Configuration đặt lại số tủ Simulation là 22.
+Sau đó điền `SERIAL_GROUP_PORTS` trong `IPCSIM/instances/IPCSIM02/.env` bằng lệnh ở bước 4, đổi `range(1, 12)` thành `range(12, 23)`.
 
 ## 2. Chạy hằng ngày
 
+Mở theo thứ tự, mỗi lệnh từ dòng 2 một cửa sổ. Không dùng phần nào thì bỏ dòng đó.
+
 ```powershell
-dc up -d postgres mqtt; dc up -d server worker web          # Cửa sổ 1: Server
-& $py IPC/main.py                                            # Cửa sổ 2: IPC
-& $py IPCSIM/main.py                                         # Cửa sổ 3: IPCSIM01
-& $py IPCSIM/main.py --env IPCSIM/instances/IPCSIM02/.env    # Cửa sổ 4: IPCSIM02
-& $py tools/serial_bridge.py                                 # Cửa sổ 5: cầu nối, mở trước Simulation
-0..21 | % { Set-Item "env:SIMULATION_SERIAL_PORT_$_" "socket://127.0.0.1:$(7101+$_)" }; & $py Simulation/main.py   # Cửa sổ 6: bấm Start
+dc up -d                                                     # 1. Server, cơ sở dữ liệu, broker
+& $py tools/serial_bridge.py                                 # 2. Cầu nối IPCSIM với Simulation
+& $py IPCSIM/main.py                                         # 3. IPCSIM01, tủ 1-11
+& $py IPCSIM/main.py --env IPCSIM/instances/IPCSIM02/.env    # 4. IPCSIM02, tủ 12-22
+0..21 | % { Set-Item "env:SIMULATION_SERIAL_PORT_$_" "socket://127.0.0.1:$(7101+$_)" }; & $py Simulation/main.py   # 5. Simulation, rồi bấm Start ở từng nhóm
+& $py IPC/main.py                                            # 6. IPC, khi có ESP32 thật
 ```
 
 | Giao diện | Địa chỉ | Đăng nhập |
 |---|---|---|
 | Server | `http://localhost:8080` | Tài khoản |
-| Django Admin | `http://localhost:8080/admin/` | Admin |
-| IPCSIM01, IPC | `http://127.0.0.1:8000/ui/`, `http://127.0.0.1:8002/ui/` | Token của thiết bị, sau đó tài khoản |
+| Django Admin | `http://localhost:8080/admin/` | Tài khoản Admin |
+| IPCSIM01 | `http://127.0.0.1:8000/ui/` | `EDGE_API_TOKEN` lần đầu, sau đó tài khoản |
+| IPCSIM02 | `http://127.0.0.1:8001/ui/` | Như trên |
+| IPC | `http://127.0.0.1:8002/ui/` | Như trên |
 
-Tài khoản mới phải chờ đồng bộ mới đăng nhập được khi IPC mất kết nối với Server.
+**Sẵn sàng khi:** trang Devices của Server hiện thiết bị Online, revision đã đồng bộ, và IPC báo Serial đã kết nối.
 
-Hệ thống sẵn sàng khi trang Devices của Server hiện thiết bị Online và revision đã đồng bộ, IPC báo Serial đã kết nối. Container ở trạng thái `Up` chưa đủ để kết luận.
+**Dừng:** hoàn tất thao tác đang chạy, đóng Simulation, bấm Ctrl+C ở IPC, IPCSIM và cầu nối, rồi `dc stop`. Không dùng `dc down -v` vì lệnh này xóa dữ liệu.
 
-Dừng: hoàn tất thao tác đang chạy, đóng Simulation, Ctrl+C IPC và IPCSIM, rồi `dc stop`. Không dùng `down -v` vì sẽ xóa dữ liệu.
+**Sau khi sửa mã:**
 
-Sau khi sửa mã Server: `dc build server worker web migrate`, `dc run --rm migrate`, `dc up -d server worker web`. Sau khi sửa giao diện IPC: build lại `IPCSIM/frontend` rồi khởi động lại IPC, IPCSIM.
+```powershell
+dc up -d --build                                # mã hoặc giao diện Server
+npm.cmd run build --prefix IPCSIM/frontend      # giao diện IPC; sau đó khởi động lại IPC, IPCSIM
+```
 
 ## 3. Sao lưu và phục hồi
 
-Bản sao chứa tài khoản và mật khẩu đã băm: giữ trong `runtime/` (Git bỏ qua) hoặc ổ riêng, không commit. Sao chép kèm `deploy/.env`, `deploy/secrets/` và các file `.env` của IPC, vì thiếu chúng thì không mở lại được hệ thống.
+Bản sao có tài khoản và mật khẩu đã băm: giữ trong `runtime/` hoặc ổ riêng, không commit. Chép kèm `deploy/.env`, `deploy/secrets/` và các `.env` của IPC, vì thiếu chúng thì không mở lại được hệ thống.
 
 ### Sao lưu
 
-Chạy được khi hệ thống đang hoạt động. Công cụ chỉ đọc cơ sở dữ liệu đang dùng và từ chối ghi đè file đã có.
+Chạy được khi hệ thống đang hoạt động. Đổi ngày trong tên file, vì công cụ không ghi đè file cũ.
 
 ```powershell
-& $py tools/backup.py server runtime/backup/server-20261224.dump
-& $py tools/backup.py edge IPC/runtime/IPC01.sqlite3 runtime/backup/IPC01-20261224.sqlite3
+& $py tools/backup.py server runtime/backup/server-20261224.dump                               # Server; tự phục hồi thử để kiểm tra
+& $py tools/backup.py edge IPC/runtime/IPC01.sqlite3 runtime/backup/IPC01-20261224.sqlite3     # một IPC hoặc IPCSIM
 ```
 
-- Đường dẫn SQLite là `DB_PATH` trong `.env` của từng IPC, IPCSIM, tính từ thư mục chứa `.env` đó.
-- Bản sao Server được phục hồi thử vào một cơ sở dữ liệu tạm rồi so số bản ghi của mọi bảng; lệnh chỉ báo xong khi khớp. Bản sao SQLite được kiểm tra toàn vẹn và ghi số bản ghi, mã SHA-256 vào file `.json` bên cạnh.
-- Không sao chép tay file `.sqlite3` khi IPC đang chạy, vì dữ liệu mới còn nằm trong file `-wal`.
+- Đường dẫn SQLite là `DB_PATH` trong `.env`, tính từ thư mục chứa `.env` đó.
+- Không chép tay file `.sqlite3` khi IPC đang chạy: dữ liệu mới còn nằm trong file `-wal`.
 
 ### Phục hồi Server
 
-Phục hồi vào cơ sở dữ liệu mới, giữ nguyên cơ sở dữ liệu cũ dưới tên khác:
+Phục hồi vào cơ sở dữ liệu mới, giữ bản cũ dưới tên `inventory_old`:
 
 ```powershell
-dc stop server worker
-dc cp runtime/backup/server-20261224.dump postgres:/tmp/restore.dump
-dc exec -T postgres createdb -U inventory inventory_new
-dc exec -T postgres pg_restore -U inventory -d inventory_new --exit-on-error /tmp/restore.dump
-dc exec -T postgres psql -U inventory -d postgres -c "ALTER DATABASE inventory RENAME TO inventory_old" -c "ALTER DATABASE inventory_new RENAME TO inventory"
-dc run --rm migrate
-dc up -d server worker web
+dc stop server worker                                                          # ngừng ghi dữ liệu
+dc cp runtime/backup/server-20261224.dump postgres:/tmp/restore.dump           # đưa bản sao vào container
+dc exec -T postgres createdb -U inventory inventory_new                        # tạo cơ sở dữ liệu mới
+dc exec -T postgres pg_restore -U inventory -d inventory_new --exit-on-error /tmp/restore.dump                 # nạp bản sao
+dc exec -T postgres psql -U inventory -d postgres -c "ALTER DATABASE inventory RENAME TO inventory_old" -c "ALTER DATABASE inventory_new RENAME TO inventory"   # đổi sang bản mới
+dc up -d                                                                       # cập nhật bảng và chạy lại
 ```
 
-Chỉ xóa `inventory_old` sau khi đã đối chiếu tồn kho. Giao dịch IPC gửi về sau thời điểm sao lưu không có trong bản sao và IPC không tự gửi lại, nên phải đối chiếu bằng tay. IPC có giao dịch như vậy chưa nhận dữ liệu từ Server cho đến khi revision của Server vượt mốc của giao dịch đó.
+- Chỉ xóa `inventory_old` sau khi đã đối chiếu tồn kho.
+- Giao dịch IPC gửi sau thời điểm sao lưu không có trong bản sao và IPC không tự gửi lại, nên phải đối chiếu bằng tay. IPC đó chưa nhận dữ liệu từ Server cho đến khi revision của Server vượt mốc của giao dịch.
 
 ### Phục hồi IPC, IPCSIM
 
-Dừng IPC, sao chép bản sao thành một file mới, đổi `DB_PATH` sang file đó rồi khởi động lại; giữ file cũ. `DEVICE_ID` phải trùng với bản sao. Khi IPC kết nối lại, giao dịch gửi trùng không làm Server cập nhật hai lần. Lệnh chờ phê duyệt có trong bản sao có thể đã cũ: bấm Hủy, không phê duyệt.
+1. Dừng IPC, chép bản sao thành một file mới, giữ file cũ.
+2. Đổi `DB_PATH` sang file mới. `DEVICE_ID` phải trùng với bản sao.
+3. Khởi động lại. Giao dịch gửi trùng không bị Server tính hai lần.
+4. Lệnh chờ phê duyệt có trong bản sao có thể đã cũ: bấm Hủy, không phê duyệt.
 
 ## 4. Lỗi thường gặp
 
 | Biểu hiện | Cách xử lý |
 |---|---|
-| `failed to resolve host postgres` | PostgreSQL chưa chạy. `dc up -d postgres`, chờ `pg_isready` |
-| `password authentication failed` | Khôi phục `POSTGRES_PASSWORD` cũ trong `deploy/.env` |
-| Broker khởi động lại liên tục, không mở được `passwords` | Thiếu hoặc không đọc được `deploy/secrets`. Khôi phục và chạy lại lệnh `chmod` ở mục 1 |
-| `/ui/` trả 503 | Chưa build `IPCSIM/frontend` |
-| Lỗi TLS hoặc xác thực MQTT | Kiểm tra CA, tên máy, mật khẩu; tên tài khoản broker phải trùng `DEVICE_ID` |
-| Thiết bị Online nhưng không đồng bộ | Kiểm tra `worker`, thiết bị đã bật và đã được gán tủ; so sánh revision |
-| Đăng nhập Server được, IPC không được | Chưa đồng bộ tài khoản, sai token hoặc tài khoản chưa có vai trò |
-| COM bận | Đóng Serial Monitor; Simulation và IPCSIM phải dùng hai đầu khác nhau |
-| `Wait for a fresh, safe Simulation state` | Chờ snapshot mới hoặc xử lý lỗi của nhóm trên giao diện |
-| `Resolve pending operation` | Đối chiếu thực tế rồi xác nhận kết quả lệnh cũ. Không xóa dữ liệu để bỏ khóa |
+| `failed to resolve host postgres` | Chạy `dc up -d` |
+| `password authentication failed` | Khôi phục `deploy/.env` cũ; mật khẩu sinh mới không khớp dữ liệu đã có |
+| Broker khởi động lại liên tục | Thiếu hoặc không đọc được `deploy/secrets`: khôi phục, chạy lại lệnh `chmod` ở bước 2 |
+| Lỗi TLS hoặc xác thực MQTT | Kiểm tra `MQTT_CA`, `MQTT_PASSWORD`; tên tài khoản MQTT phải trùng `DEVICE_ID` |
+| `/ui/` trả 503 | Build `IPCSIM/frontend` |
+| Đăng nhập Server được, IPC không được | Sai token, tài khoản chưa có vai trò, hoặc tài khoản mới chưa đồng bộ khi IPC mất kết nối |
+| Thiết bị Online nhưng không đồng bộ | Xem `dc logs worker`; kiểm tra thiết bị đã bật và đã được gán tủ |
+| Nhóm Simulation ngoại tuyến | Cầu nối chưa chạy, chưa bấm Start, hoặc thiếu nhóm trong `SERIAL_GROUP_PORTS`. Nhóm n dùng cổng 7100+n |
+| COM bận (ESP32) | Đóng Serial Monitor hoặc chương trình khác đang giữ cổng |
+| `Wait for a fresh, safe Simulation state` | Chờ vài giây, hoặc xử lý lỗi của nhóm trên giao diện |
+| `Resolve pending operation` | Đối chiếu thực tế rồi xác nhận lệnh cũ. Không xóa dữ liệu để bỏ khóa |
+| IPCSIM01 còn giữ cả 22 tủ (dữ liệu cũ) | Sao lưu, xử lý hết lệnh chờ, rồi đặt lại số tủ Simulation là 22 trong System Configuration |
 | Lỗi ESP32 | [ESP32/README.md](../ESP32/README.md#5-xử-lý-sự-cố) |
 
-`tools/reset_development.ps1` xóa toàn bộ dữ liệu phát triển. Không dùng để khởi động bình thường.
+Không cần cặp COM ảo. Windows 11 bật Secure Boot chặn driver com0com (Code 52); không tắt Secure Boot để cài.
+
+`tools/reset_development.ps1` xóa toàn bộ dữ liệu phát triển, không dùng để khởi động.
