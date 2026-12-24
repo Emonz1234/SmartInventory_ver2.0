@@ -59,14 +59,14 @@ export function SimulationFaultDialog({ incident, ready, online, canResume, canH
         <Alert severity={tone} id="simulation-fault-description" sx={{ py: 0.25 }}>
           {ready ? canResume ? t('The device is ready to continue operating.') : t('Direct resume is unavailable. Verify the reference and return Home.') : reason}
         </Alert>
-        <Box sx={{ bgcolor: ready ? '#edf7ed' : 'background.default', p: 1.25, borderRadius: 2 }}>
+        {(position !== null || target !== null) && <Box sx={{ bgcolor: ready ? '#edf7ed' : 'background.default', p: 1.25, borderRadius: 2 }}>
           <Typography variant="body2" fontWeight={650}>{t('Paused position')}</Typography>
           <Typography variant="body2" color="text.secondary">
             {rack ? localeTemplate("Rack {0} · ", localRack(rack)) : ''}{position === null ? '—' : formatNumber(position, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / {target === null ? '—' : formatNumber(target, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} mm
             {progress !== null ? ` · ${Math.round(Math.min(100, Math.max(0, progress)))}%` : ''}
           </Typography>
           <Typography variant="caption" color="text.secondary">{copy('Tiếp tục từ bước đã lưu, không chạy lại bước đã xong.', 'Resume from the saved step; completed steps are not repeated.')}</Typography>
-        </Box>
+        </Box>}
         {ready && <Typography variant="caption" color="text.secondary">{t('Confirm that obstacles, sensors and the mechanical reference have been inspected before choosing an action.')}</Typography>}
         <Box component="details" sx={{ fontSize: 14, color: 'text.secondary', overflowWrap: 'anywhere' }}>
           <Box component="summary" sx={{ cursor: 'pointer' }}>{copy('Chi tiết kỹ thuật', 'Technical details')}</Box>

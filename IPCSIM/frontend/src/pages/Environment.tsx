@@ -44,7 +44,7 @@ export const Environment = () => {
   }
   const allGroups = canReadTopology ? topology.data || [] : [...readingGroups.values()]
   const groups = allGroups.filter(group => cabinetId === 'all' || String(group.cabinet.id) === cabinetId)
-  const racks: any[] = groups.flatMap(group => group.racks)
+  const racks: any[] = groups.flatMap(group => group.racks.map((rack: any) => ({ ...rack, group_name: group.cabinet.cabinet_name || group.cabinet.cabinet_code })))
   const selectedRack = racks.find(rack => String(rack.id) === trendRackId) || racks[0]
   const trendQuery = useQuery({ queryKey: ['environment', 'trend', selectedRack?.id], enabled: tab === 1 && !!selectedRack, queryFn: async () => (await environmentAPI.history(24, Number(selectedRack.id))).data.data || [], refetchInterval: 30000 })
   const trend = [...(trendQuery.data || [])].reverse().map(row => ({ ...row, time: parseVietnamDate(row.created_at)?.getTime(), smoke: smokeValue(row.smoke_detected ?? row.smoke) })).filter(row => row.time != null)
@@ -62,7 +62,7 @@ export const Environment = () => {
         return <Box key={group.cabinet.id} sx={{ mb: 2 }}>
           <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
             <Typography variant="h6" fontWeight={700}>{group.cabinet.cabinet_name || group.cabinet.cabinet_code}</Typography>
-            <Chip size="small" variant="outlined" label={`${group.racks.length} rack`} />
+            <Chip size="small" variant="outlined" label={uiText('{0} racks', group.racks.length)} />
           </Stack>
           {!visibleRacks.length && <EmptyState text={uiText('Chưa có rack trong nhóm tủ này')} />}
           <Grid container spacing={1.5}>{visibleRacks.map((rack: any) => {
@@ -98,9 +98,9 @@ export const Environment = () => {
       })}
     </Box>}
     {tab === 1 && <>
-    <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={1.5} sx={{ mt: 3, mb: 1.5 }}><Box><Typography variant="h6" fontWeight={700}>{uiText("Xu hướng trong 24 giờ")}</Typography><Typography variant="body2" color="text.secondary">{uiText("Số đo của một rack theo thời gian.")}</Typography></Box><TextField select size="small" label={uiText("Rack hiển thị")} value={selectedRack ? String(selectedRack.id) : ''} onChange={event => setTrendRackId(event.target.value)} sx={{ minWidth: 240 }} disabled={!racks.length}>{!racks.length && <MenuItem value="">{uiText("Chưa có rack")}</MenuItem>}{racks.map(rack => <MenuItem key={rack.id} value={String(rack.id)}>{(rack.rack_name || localeTemplate("Rack {0}", rack.id))} · ID {rack.id}</MenuItem>)}</TextField></Stack>
+    <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={1.5} sx={{ mt: 3, mb: 1.5 }}><Box><Typography variant="h6" fontWeight={700}>{uiText("Xu hướng trong 24 giờ")}</Typography><Typography variant="body2" color="text.secondary">{uiText("Số đo của một rack theo thời gian.")}</Typography></Box><TextField select size="small" label={uiText("Rack hiển thị")} value={selectedRack ? String(selectedRack.id) : ''} onChange={event => setTrendRackId(event.target.value)} sx={{ minWidth: 240 }} disabled={!racks.length}>{!racks.length && <MenuItem value="">{uiText("Chưa có rack")}</MenuItem>}{racks.map(rack => <MenuItem key={rack.id} value={String(rack.id)}>{rack.group_name} · {rack.rack_name || localeTemplate("Rack {0}", rack.rack_index || rack.id)}</MenuItem>)}</TextField></Stack>
     <Grid container spacing={1.5}>{[true, false].map(climate => <Grid item xs={12} lg={6} key={String(climate)}><Card><CardContent sx={{ p: 2 }}><Typography fontWeight={700} sx={{ mb: 2 }}>{climate ? uiText('Nhiệt độ & độ ẩm') : uiText('Tải trọng & khói')}</Typography>
-      {loading || trendQuery.isLoading ? <Skeleton height={220} variant="rounded" /> : !trend.length ? <EmptyState text={uiText("Chưa có số đo cho rack này")} /> : <ResponsiveContainer width="100%" height={220}><LineChart data={trend} margin={{ right: 8, left: -10 }}>
+      {loading || trendQuery.isLoading ? <Skeleton height={220} variant="rounded" /> : !trend.length ? <EmptyState text={uiText("Chưa có số đo cho rack này")} /> : <ResponsiveContainer width="100%" height={220}><LineChart data={trend} margin={{ top: 12, right: 8, left: -10 }}>
         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e7eef0" /><XAxis dataKey="time" type="number" domain={['dataMin', 'dataMax']} tickFormatter={value => formatTimeShort(new Date(value).toISOString())} minTickGap={30} tick={{ fontSize: 13 }} />
         <YAxis yAxisId="left" unit={climate ? '°C' : 'kg'} tickFormatter={value => formatNumber(value)} tick={{ fontSize: 13 }} /><YAxis yAxisId="right" orientation="right" unit={climate ? '%' : ''} domain={climate ? [0, 100] : [0, 1]} ticks={climate ? undefined : [0, 1]} tickFormatter={climate ? value => formatNumber(value) : value => value === 1 ? uiText('Có khói') : uiText('Không')} tick={{ fontSize: 13 }} />
         <Tooltip formatter={(value: any, name: any) => [formatNumber(value), name]} labelFormatter={value => formatDateTime(new Date(Number(value)).toISOString())} contentStyle={{ borderRadius: 12, borderColor: '#e0e8eb' }} /><Legend />

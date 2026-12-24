@@ -1,4 +1,28 @@
 {
+  "Chưa có giao dịch": [
+    "Chưa có giao dịch",
+    "No transactions yet"
+  ],
+  "Giao dịch xuất hiện ở đây sau khi nhập hoặc xuất hàng.": [
+    "Giao dịch xuất hiện ở đây sau khi nhập hoặc xuất hàng.",
+    "Transactions appear here after goods are put or picked."
+  ],
+  "Chưa có hoạt động gần đây": [
+    "Chưa có hoạt động gần đây",
+    "No recent activity"
+  ],
+  "Lệnh mở, đóng rack và thông gió sẽ hiện ở đây.": [
+    "Lệnh mở, đóng rack và thông gió sẽ hiện ở đây.",
+    "Rack open, close and ventilation commands appear here."
+  ],
+  "Kết nối Serial theo tủ": [
+    "Kết nối Serial theo tủ",
+    "Serial connections by cabinet"
+  ],
+  "Chờ máy chủ đồng bộ danh mục tủ về thiết bị.": [
+    "Chờ máy chủ đồng bộ danh mục tủ về thiết bị.",
+    "Waiting for the Server to synchronize the cabinet catalog."
+  ],
   "No reading in the last 15 seconds. Check the device connection.": [
     "Chưa có số đo trong 15 giây gần nhất. Kiểm tra kết nối thiết bị.",
     "No reading in the last 15 seconds. Check the device connection."

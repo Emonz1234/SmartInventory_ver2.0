@@ -1406,8 +1406,8 @@
     "The command will be sent to every rack in this cabinet ("
   ],
   "ventilate all {0} racks in this cabinet": [
-    "thông gió cả {0} rack trong tủ này",
-    "ventilate all {0} racks in this cabinet"
+    "Thông gió cả {0} rack trong tủ này",
+    "Ventilate all {0} racks in this cabinet"
   ],
   "The": [
     "Lệnh",
