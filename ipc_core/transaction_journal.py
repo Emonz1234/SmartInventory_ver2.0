@@ -61,7 +61,7 @@ class LocalRepository:
         return json.loads(row[0])['data']
 
     def transactions(self):
-        with self.store.transaction() as db:
+        with self.store.transaction(write=False) as db:
             result = []
             for row in db.execute('SELECT * FROM local_transactions ORDER BY sequence DESC LIMIT 200'):
                 item = dict(row)
@@ -84,7 +84,7 @@ class LocalRepository:
             return result
 
     def state(self):
-        with self.store.transaction() as db:
+        with self.store.transaction(write=False) as db:
             pending = db.execute("SELECT count(*) FROM local_transactions WHERE operation_status='COMPLETED' AND sync_status!='SYNCED'").fetchone()[0]
             error = db.execute("SELECT last_sync_error FROM local_transactions WHERE sync_status='FAILED' ORDER BY sequence LIMIT 1").fetchone()
             last = db.execute("SELECT value FROM local_sync_state WHERE key='last_successful_sync'").fetchone()

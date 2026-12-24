@@ -3,6 +3,7 @@ from datetime import timedelta
 from fastapi import APIRouter, Request
 from ipc_core.operator_projection import Scope
 from fastapi import Depends
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 from ipc_core.app.database.database import get_db
 from ipc_core.app.database.models.environment import EnvironmentSnapshot
@@ -49,9 +50,18 @@ def get_environment_latest(request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/environment/history")
-def get_environment_history(request: Request, hours: int = 24, db: Session = Depends(get_db)):
+def get_environment_history(request: Request, hours: int = 24, rack_id: int | None = None, db: Session = Depends(get_db)):
+    """Newest sample of every rack, or the trend of one rack: a sample per minute plus every smoke sample."""
     since = get_current_time() - timedelta(hours=hours)
-    data = db.query(EnvironmentSnapshot).filter(EnvironmentSnapshot.rack_id.in_(Scope(request.app.state.runtime).racks)).filter(EnvironmentSnapshot.created_at >= since).order_by(EnvironmentSnapshot.id.desc()).all()
+    rows = db.query(EnvironmentSnapshot).filter(EnvironmentSnapshot.rack_id.in_(Scope(request.app.state.runtime).racks)).filter(EnvironmentSnapshot.created_at >= since)
+    if rack_id is None:
+        newest = rows.with_entities(func.max(EnvironmentSnapshot.id)).group_by(EnvironmentSnapshot.rack_id)
+        rows = rows.filter(EnvironmentSnapshot.id.in_(newest))
+    else:
+        rows = rows.filter(EnvironmentSnapshot.rack_id == rack_id)
+        minutes = rows.with_entities(func.max(EnvironmentSnapshot.id)).group_by(func.strftime('%Y-%m-%d %H:%M', EnvironmentSnapshot.created_at))
+        rows = rows.filter(or_(EnvironmentSnapshot.id.in_(minutes), EnvironmentSnapshot.smoke_detected == 1))
+    data = rows.order_by(EnvironmentSnapshot.id.desc()).all()
     return {
         "count": len(data),
         "data": [format_environment_snapshot(d) for d in data]

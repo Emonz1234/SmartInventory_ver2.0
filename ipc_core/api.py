@@ -153,7 +153,7 @@ def health():
             return False
         code = (state.get('fault_context') or {}).get('error_code') or state['system_state']
         return not (any_simulation_online and code == 'COMMUNICATION_LOST')
-    with runtime.store.transaction() as db:
+    with runtime.store.transaction(write=False) as db:
         uncertain = db.execute("SELECT transaction_id,address,motion_address,phase FROM local_transactions WHERE operation_status='UNCERTAIN'").fetchall()
         fault = bool(uncertain)
         for row in uncertain:
@@ -203,14 +203,14 @@ def health():
 
 @app.get("/api/operations/pending")
 def pending():
-    with app.state.runtime.store.transaction() as db:
+    with app.state.runtime.store.transaction(write=False) as db:
         return [dict(r) for r in db.execute("SELECT * FROM edge_operations WHERE state NOT IN ('confirmed','failed','local_sent','rejected')")]
 
 
 @app.get("/api/device/snapshot")
 def device_snapshot():
     runtime = app.state.runtime
-    with runtime.store.transaction() as db:
+    with runtime.store.transaction(write=False) as db:
         events = [dict(r) for r in db.execute("SELECT * FROM edge_runtime ORDER BY rowid DESC LIMIT 100")]
         backlog = db.execute("SELECT count(*) FROM edge_outbox").fetchone()[0]
     from ipc_core.operation_history import history as operation_history

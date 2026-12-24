@@ -54,6 +54,9 @@ def ensure_schema():
                     conn.execute(text(f'ALTER TABLE "{table}" ADD COLUMN "{name}" {declaration}'))
         conn.execute(text('CREATE UNIQUE INDEX IF NOT EXISTS local_cabinet_rack_index ON racks(cabinet_id, rack_index)'))
         conn.execute(text('CREATE UNIQUE INDEX IF NOT EXISTS local_device_cabinet_index ON cabinets(device_code, cabinet_index)'))
+        conn.execute(text('CREATE INDEX IF NOT EXISTS environment_rack_time ON environment_snapshots(rack_id, created_at)'))
+        conn.execute(text('CREATE INDEX IF NOT EXISTS operation_rack ON operation_snapshots(rack_id)'))
+        conn.execute(text('CREATE INDEX IF NOT EXISTS breakdown_rack ON breakdown_snapshots(rack_id)'))
         conn.execute(text('INSERT OR IGNORE INTO core_schema_migrations VALUES(5)'))
     if "environment_snapshots" in inspector.get_table_names():
         columns = [c["name"] for c in inspector.get_columns("environment_snapshots")]

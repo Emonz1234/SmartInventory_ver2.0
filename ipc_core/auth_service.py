@@ -28,7 +28,7 @@ class AuthService:
         self.offline_denied.discard(user_id)
 
     def identity(self, user_id=None, username=None):
-        with self.store.transaction() as db:
+        with self.store.transaction(write=False) as db:
             for row in db.execute("SELECT body FROM edge_records WHERE key LIKE 'auth:%'"):
                 data = json.loads(row[0])['data']
                 if (user_id is not None and data['id'] == user_id) or (username is not None and data['username'] == username):

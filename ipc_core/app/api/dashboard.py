@@ -67,10 +67,7 @@ def get_dashboard_summary(request: Request, db: Session = Depends(get_db)) -> Di
         .scalar()
     ) or 0
 
-    connected = (
-        serial_manager.serial is not None
-        and serial_manager.serial.is_open
-    )
+    connected = serial_manager.connected
     active_since = get_current_time() - TELEMETRY_ACTIVE_TIMEOUT
     active_cabinets = []
     for cabinet in db.query(Cabinet).all():

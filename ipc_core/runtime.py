@@ -194,7 +194,7 @@ class Runtime:
 
     def pending_approvals(self):
         """Held commands plus confirmed ones the device has not finished yet."""
-        with self.store.transaction() as db:
+        with self.store.transaction(write=False) as db:
             rows = db.execute("""SELECT a.*, o.state AS operation_state, o.result, t.created_at AS sent_at, t.updated_at,
                 c.state AS confirmation_state, c.success, c.error AS confirmation_error
                 FROM edge_command_approvals a LEFT JOIN edge_operations o ON o.id=a.id
@@ -680,3 +680,4 @@ class Runtime:
         if self.client:
             self.client.disconnect()
             self.client.loop_stop()
+        self.store.close()

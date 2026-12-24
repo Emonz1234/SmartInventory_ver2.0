@@ -1,6 +1,7 @@
 """SQLite journal and atomic read-model sync shared by both edge types."""
 import json
 import sqlite3
+import threading
 import time
 from contextlib import contextmanager, closing
 from pathlib import Path
@@ -14,6 +15,7 @@ class RevisionGap(ValueError):
 class Store:
     def __init__(self, path, device_id, device_type):
         self.path, self.device_id, self.device_type = str(path), device_id, device_type
+        self._local = threading.local()
         Path(path).resolve().parent.mkdir(parents=True, exist_ok=True)
         with closing(self.connect()) as db, db:
             db.executescript('''
@@ -52,22 +54,30 @@ class Store:
         db.execute("PRAGMA synchronous=FULL")
         return db
 
+    def close(self):
+        """Close this thread's connection and drop the others; the next transaction opens a new one."""
+        if db := getattr(self._local, 'db', None):
+            db.close()
+        self._local = threading.local()
+
     @contextmanager
-    def transaction(self):
-        db = self.connect()
+    def transaction(self, write=True):
+        # One connection per thread: opening one costs more than most of these queries.
+        db = getattr(self._local, 'db', None)
+        if db is None:
+            db = self._local.db = self.connect()
         try:
-            db.execute("BEGIN IMMEDIATE")
+            # Under WAL a read never waits for the writer; only writers take the lock.
+            db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             yield db
             db.commit()
         except BaseException:
             db.rollback()
             raise
-        finally:
-            db.close()
 
     def revision(self, dataset=None, db=None):
         if db is None:
-            with self.transaction() as conn:
+            with self.transaction(write=False) as conn:
                 return self.revision(dataset, conn)
         row = db.execute("SELECT revision FROM edge_revision WHERE dataset=?", (dataset or self.device_id,)).fetchone()
         return row[0] if row else 0
@@ -113,17 +123,17 @@ class Store:
             db.execute("DELETE FROM edge_outbox WHERE id=?", (message_id,))
 
     def records(self):
-        with self.transaction() as db:
+        with self.transaction(write=False) as db:
             return [json.loads(r[0]) for r in db.execute("SELECT body FROM edge_records ORDER BY key")]
 
     def usernames(self):
         """Server account names synced with offline credentials, keyed by user id."""
-        with self.transaction() as db:
+        with self.transaction(write=False) as db:
             rows = [json.loads(r[0])['data'] for r in db.execute("SELECT body FROM edge_records WHERE key LIKE 'auth:%'")]
         return {r['id']: r['username'] for r in rows if 'id' in r and 'username' in r}
 
     def public_records(self):
-        with self.transaction() as db:
+        with self.transaction(write=False) as db:
             records = [json.loads(r[0]) for r in db.execute("SELECT body FROM edge_records ORDER BY key")]
             records = [r for r in records if r['kind'] not in ('auth', 'stock')]
             for row in db.execute('SELECT id,item_id,bin_id,quantity FROM item_locations'):

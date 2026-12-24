@@ -486,3 +486,11 @@ def test_confirmed_command_stays_visible_until_simulation_finishes(tmp_path):
     # Moved goods stay listed until the Server records the operator's outcome.
     assert [r['awaiting_confirmation'] for r in runtime.pending_approvals()] == [True]
     assert progress('confirmed', {'state': 'sent', 'execution_state': 'completed'}) == []
+
+
+def test_reads_do_not_wait_for_a_writer(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    store = Store(tmp_path / 'read.db', 'sim-a', 'IPCSIM')
+    with ThreadPoolExecutor(1) as pool, store.transaction() as db:
+        db.execute("INSERT INTO edge_runtime(body) VALUES('{}')")
+        assert pool.submit(store.records).result(timeout=2) == []

@@ -31,7 +31,7 @@ def execution_result(snapshot, command_id, address, action):
 
 def history(runtime, limit=200):
     states={state['cabinet_index']:state for state in runtime.recovery.states()} if runtime.recovery else {}
-    with runtime.store.transaction() as db:
+    with runtime.store.transaction(write=False) as db:
         rows=[dict(row) for row in db.execute('''SELECT o.*,t.created_at,t.updated_at,t.completed_at FROM edge_operations o
             LEFT JOIN edge_operation_times t ON t.id=o.id ORDER BY o.rowid DESC LIMIT ?''',(limit,))]
     for row in rows:

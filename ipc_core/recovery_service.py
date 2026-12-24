@@ -29,7 +29,7 @@ class RecoveryService:
             ''')
 
     def states(self):
-        with self.store.transaction() as db:
+        with self.store.transaction(write=False) as db:
             result = []
             for row in db.execute('SELECT * FROM simulation_state ORDER BY cabinet_index'):
                 state = json.loads(row['body'])
@@ -87,7 +87,7 @@ class RecoveryService:
             if time.monotonic() - self.last_poll.get(index, 0) >= 2:
                 self.last_poll[index] = time.monotonic()
                 self.send(index, 'REQUEST_STATE')
-            with self.store.transaction() as db:
+            with self.store.transaction(write=False) as db:
                 row = db.execute('SELECT received_at FROM simulation_state WHERE cabinet_index=?', (index,)).fetchone()
             if row and time.time() - row[0] >= 8:
                 self.lost(index)

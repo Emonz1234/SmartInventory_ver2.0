@@ -98,3 +98,4 @@ class LocationIdentityTests(TestCase):
             store.execute_local('local-index-command', rack.pk, 'OPEN', lambda command: commands.append(command))
             self.assertEqual(commands[0]['rack_id'], rack.pk)
             self.assertEqual(commands[0]['address'], 7)
+            store.close()

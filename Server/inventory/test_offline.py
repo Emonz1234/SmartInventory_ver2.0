@@ -52,6 +52,7 @@ class OfflineWorkflowTests(TestCase):
                 if not self.simulation.control(command):
                     raise ValueError('Simulation rejected fixture command')
             self.serial.send = send
+        self.addCleanup(lambda: self.edge.store.close())
         self.edge = Runtime(self.cfg, self.serial)
         self.handshake()
         self.deliver_snapshot()
@@ -349,6 +350,7 @@ class OfflineWorkflowTests(TestCase):
 
     def test_ipc_restart_preserves_pending_transaction_and_local_auth(self):
         tx = self.complete()
+        self.edge.stop()
         self.edge = Runtime(self.cfg, self.serial)
         self.assertEqual(self.qty(), 8)
         self.assertEqual(self.edge.auth.login('offline-operator','offline-password')['id'], self.user.pk)
@@ -464,6 +466,7 @@ class OfflineWorkflowTests(TestCase):
     def test_uncertain_restart_never_reexecutes_hardware(self):
         tx = self.begin()
         writes = len(self.writes)
+        self.edge.stop()
         self.edge = Runtime(self.cfg, self.serial)
         self.assertEqual(self.edge.transactions.get(tx['transaction_id'])['operation_status'], 'UNCERTAIN')
         with self.assertRaises(ValueError):
