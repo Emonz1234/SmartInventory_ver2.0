@@ -494,3 +494,26 @@ def test_reads_do_not_wait_for_a_writer(tmp_path):
     with ThreadPoolExecutor(1) as pool, store.transaction() as db:
         db.execute("INSERT INTO edge_runtime(body) VALUES('{}')")
         assert pool.submit(store.records).result(timeout=2) == []
+
+
+def test_operator_outcome_is_sent_before_a_telemetry_backlog(tmp_path):
+    store = Store(tmp_path / 'backlog.db', 'sim-a', 'IPCSIM')
+    for _ in range(120):
+        store.emit('telemetry', 'telemetry.sample', {})
+        store.emit('events', 'events.serial', {})
+    outcome = store.emit('events', 'events.operation_confirm', {'command_id': 'c1'})
+    assert store.pending()[0]['id'] == outcome['message_id']
+
+def test_telemetry_in_flight_is_bounded(tmp_path):
+    store = Store(tmp_path / 'window.db', 'sim-a', 'IPCSIM')
+    for _ in range(120):
+        store.emit('telemetry', 'telemetry.sample', {})
+    first = store.pending()
+    assert len(first) == 50
+    for row in first:
+        store.sent(row['id'])
+    assert store.pending() == []
+    heartbeat = store.emit('status', 'status.heartbeat', {})
+    assert [row['id'] for row in store.pending()] == [heartbeat['message_id']]
+    store.delivered(first[0]['id'])
+    assert [row['channel'] for row in store.pending()] == ['status', 'telemetry']

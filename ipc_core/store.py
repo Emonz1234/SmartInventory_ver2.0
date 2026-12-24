@@ -1,4 +1,5 @@
 """SQLite journal and atomic read-model sync shared by both edge types."""
+import gc
 import json
 import sqlite3
 import threading
@@ -6,6 +7,8 @@ import time
 from contextlib import contextmanager, closing
 from pathlib import Path
 from ipc_core.protocol import canonical, checksum, envelope
+
+TELEMETRY_WINDOW = 50
 
 
 class RevisionGap(ValueError):
@@ -59,6 +62,7 @@ class Store:
         if db := getattr(self._local, 'db', None):
             db.close()
         self._local = threading.local()
+        gc.collect()  # sqlite3 connections sit in a reference cycle
 
     @contextmanager
     def transaction(self, write=True):
@@ -102,16 +106,22 @@ class Store:
         self.enqueue(db, "ack", message)
 
     def pending(self):
+        retry = time.time()-15
         with self.transaction() as db:
+            # Telemetry beyond what the Server has answered would fill the broker queue, which then drops heartbeats and outcomes.
+            room = TELEMETRY_WINDOW-db.execute("SELECT count(*) FROM edge_outbox WHERE channel='telemetry' AND sent_at>?", (retry,)).fetchone()[0]
             # A goods confirmation waits for the execution result it depends on, even when that one is being resent.
             return [dict(row) for row in db.execute('''SELECT * FROM edge_outbox
                 WHERE (sent_at IS NULL OR sent_at <= ?)
+                AND (channel!='telemetry' OR rowid IN (SELECT rowid FROM edge_outbox WHERE channel='telemetry'
+                    AND (sent_at IS NULL OR sent_at <= ?) ORDER BY COALESCE(sent_at,0), rowid LIMIT ?))
                 AND NOT (json_extract(body,'$.message_type')='events.operation_confirm' AND EXISTS(
                     SELECT 1 FROM edge_outbox r WHERE json_extract(r.body,'$.message_type')='events.command_result'
                     AND json_extract(r.body,'$.command_id')=json_extract(edge_outbox.body,'$.command_id')))
                 ORDER BY CASE channel WHEN 'status' THEN 0 WHEN 'ack' THEN 1
-                    WHEN 'sync' THEN 2 ELSE 3 END, COALESCE(sent_at,0), rowid LIMIT 100''',
-                (time.time()-15,))]
+                    WHEN 'sync' THEN 2 ELSE 3 END,
+                    json_extract(body,'$.message_type') IN ('telemetry.sample','events.serial'), COALESCE(sent_at,0), rowid LIMIT 100''',
+                (retry, retry, max(0, room)))]
 
     def sent(self, message_id):
         with self.transaction() as db:

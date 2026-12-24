@@ -164,7 +164,7 @@ Topic: `inventory/v1/<device>/<up|down>/<kênh>`. Kênh là phần trước dấ
 | `ack.received`, `ack.rejected` | `mqtt.py` | Xóa khỏi `edge_outbox`; nếu bị từ chối thì ghi lỗi đồng bộ |
 | `ack.transaction` | `mqtt.py` | `SyncService.acknowledge` |
 
-Độ tin cậy dựa vào outbox hai phía (`Outbox`, `edge_outbox`) và ID bản tin. PUBACK của MQTT không có nghĩa là bên nhận đã xử lý.
+Độ tin cậy dựa vào outbox hai phía (`Outbox`, `edge_outbox`) và ID bản tin. PUBACK của MQTT không có nghĩa là bên nhận đã xử lý. Edge gửi kết quả lệnh và xác nhận hàng hóa trước dữ liệu cảm biến, và chỉ để tối đa 50 mẫu cảm biến chờ Server phản hồi (`Store.pending`), để hàng chờ của broker không đầy sau khi mất kết nối.
 
 ## 6. Khung Serial
 
