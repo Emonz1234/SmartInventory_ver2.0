@@ -104,9 +104,7 @@ button:disabled, input:disabled, select:disabled, textarea:disabled {
   box-shadow: 0 8px 28px #0f172a14;
 }
 .operator-navigation .eyebrow { color: var(--color-orange-ink); }
-.operator-navigation .operational-metrics > article:first-child {
-  border-top-color: var(--color-orange);
-}
+
 /* Destructive actions retain red, including hover. */
 button.danger, button.danger:hover:not(:disabled), button.danger:active {
   background: #B91C1C;

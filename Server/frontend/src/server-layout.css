@@ -19,9 +19,6 @@
 .operator-navigation main > *,
 .operator-navigation section > *,
 .operator-navigation article > *,
-.operator-navigation .dashboard-columns > *,
-.operator-navigation .device-cards > *,
-.operator-navigation .activity-row > *,
 .operator-navigation .metrics > *,
 .operator-navigation .inv-product-row > * {
   min-width: 0;
@@ -135,9 +132,7 @@
 }
 
 .operator-navigation .toolbar,
-.operator-navigation .section-heading,
-.operator-navigation .role-toolbar,
-.operator-navigation .account-toolbar {
+.operator-navigation .section-heading {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -148,10 +143,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.operator-navigation .account-toolbar h2,
-.operator-navigation .role-toolbar h2 {
-  margin: 0;
-}
+
 .operator-navigation button {
   min-height: 38px;
   line-height: 1.4;
@@ -562,19 +554,7 @@
 .operator-navigation .metrics span {
   font-size: 12px;
 }
-.operator-navigation .system-health {
-  flex-wrap: wrap;
-}
-.operator-navigation .system-health > div {
-  min-width: 0;
-}
-.operator-navigation .attention-item > div {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.operator-navigation .device-card {
-  overflow-wrap: anywhere;
-}
+
 .operator-navigation .inv-product-head,
 .operator-navigation .inv-product-row {
   grid-template-columns:
@@ -745,9 +725,7 @@
   .operator-navigation .audit-record-filters {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .operator-navigation .dashboard-columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
+
   .operator-navigation .inventory-workspace > .inv-filter {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -828,9 +806,7 @@
   .operator-navigation .inv-product-row > :last-child > small {
     flex-basis: 100%;
   }
-  .operator-navigation .device-cards {
-    grid-template-columns: minmax(0, 1fr);
-  }
+
   .operator-navigation .section-heading {
     align-items: flex-start;
   }

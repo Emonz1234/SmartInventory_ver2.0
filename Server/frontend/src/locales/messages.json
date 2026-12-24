@@ -10,10 +10,8 @@
   "productFilter.noneSelected": ["Không có sản phẩm được chọn.", "No products selected."],
   "productFilter.manage": ["Quản trị sản phẩm hàng loạt", "Bulk product administration"],
   "productFilter.viewBy": ["Hiển thị theo:", "Display by:"],
-  "dashboardActivity.index": ["STT", "No."],
   "dashboardActivity.product": ["Sản phẩm", "Product"],
   "dashboardActivity.kind": ["Nghiệp vụ", "Operation"],
-  "dashboardActivity.quantity": ["Số lượng", "Quantity"],
   "dashboardActivity.location": ["Vị trí", "Location"],
   "dashboardActivity.status": ["Trạng thái", "Status"],
   "dashboardActivity.time": ["Thời gian", "Time"],
@@ -2403,10 +2401,6 @@
     "Dữ liệu local",
     "Local data"
   ],
-  "Dữ liệu mô phỏng": [
-    "Dữ liệu mô phỏng",
-    "Simulation data"
-  ],
   "Cơ sở dữ liệu lưu trữ tại thiết bị.": [
     "Cơ sở dữ liệu lưu trữ tại thiết bị.",
     "Database stored on the device."
@@ -2655,10 +2649,6 @@
     "Tất cả",
     "All"
   ],
-  "ALL · Tất cả": [
-    "ALL · Tất cả",
-    "ALL · All"
-  ],
   "[REAL] Thực tế": [
     "[REAL] Thực tế",
     "[REAL] Real"
@@ -2666,14 +2656,6 @@
   "[SIM] Mô phỏng": [
     "[SIM] Mô phỏng",
     "[SIM] Simulation"
-  ],
-  "Thực tế trước, mô phỏng sau": [
-    "Thực tế trước, mô phỏng sau",
-    "Real data first, simulation second"
-  ],
-  "Ưu tiên dữ liệu thực tế": [
-    "Ưu tiên dữ liệu thực tế",
-    "Prefer real data"
   ],
   "Bạn không có quyền xem nguồn đã chọn. Hãy đổi bộ lọc nguồn.": [
     "Bạn không có quyền xem nguồn đã chọn. Hãy đổi bộ lọc nguồn.",
