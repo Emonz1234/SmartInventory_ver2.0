@@ -1,6 +1,6 @@
 # Trạng thái dự án
 
-Cập nhật 22/12/2026, nhánh `chore/don-dep-tai-lieu`. Sửa file này mỗi khi xong một việc hoặc chốt một quyết định: ghi kết quả hiện tại, xóa dòng không còn đúng, không chép lịch sử. Lịch sử xem `git log`.
+Cập nhật 22/12/2026, nhánh `fix/dong-bo-bao-cao`. Sửa file này mỗi khi xong một việc hoặc chốt một quyết định: ghi kết quả hiện tại, xóa dòng không còn đúng, không chép lịch sử. Lịch sử xem `git log`.
 
 ## Đã chạy được
 

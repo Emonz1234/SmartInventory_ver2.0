@@ -82,6 +82,6 @@ IPC và IPCSIM chạy cùng mã, phân biệt bằng `DEVICE_TYPE`. Dữ liệu 
 | Ngưỡng tại firmware | MQ-2 ADC ≥ 2000; ≥ 35 °C; ≥ 80% RH | `firmware_protocol.h`, `master_config.h` |
 | Ngưỡng tại Server | > 50 °C; > 85% RH, sửa được trong `SystemSetting` | `monitoring.py` |
 | Cảnh báo lỗi lặp lại | 3 lần trong 30 phút | `ipc_core/app/core/config.py` |
-| Simulation | Bước giá 100 mm; 20, 25, 33 mm/s | `Simulation/gap_controller.py` |
+| Simulation | Bước giá 100 mm; 25 mm/s | `Simulation/gap_controller.py` |
 
 ADC của MQ-2 là giá trị thô, không đổi sang ppm.
