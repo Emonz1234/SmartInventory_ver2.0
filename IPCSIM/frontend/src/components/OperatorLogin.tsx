@@ -1,8 +1,9 @@
 import { t as localeText } from "../i18n";
 import { t as uiText, errorText, useLanguage, LanguageSelector } from '../i18n';
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
 import { Alert, Box, Button, CircularProgress, IconButton, InputAdornment, Paper, Stack, TextField, Typography } from '@mui/material'
 import { ArrowForward, Inventory2Outlined, LockOutlined, PersonOutline, VisibilityOffOutlined, VisibilityOutlined } from '@mui/icons-material'
+import api from '@api/client'
 
 type Props = {
   login: { username: string; password: string }
@@ -15,13 +16,17 @@ type Props = {
 export function OperatorLogin({ login, onLoginChange, error, busy, onSubmit }: Props) {
   useLanguage();
   const [showPassword, setShowPassword] = useState(false)
+  const [device, setDevice] = useState<{ device_id?: string; device_type?: string }>({})
+  useEffect(() => {
+    api.get('/system/health').then(({ data }) => setDevice(data)).catch(() => {})
+  }, [])
 
   return <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: { xs: 2, sm: 3 }, background: 'radial-gradient(ellipse at top left, #e3f1ef 0%, #f4f7f9 55%)' }}>
     <Box sx={{ width: '100%', maxWidth: 440 }}>
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}><LanguageSelector /></Box>
       <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 2.5 }}>
         <Box sx={{ width: 44, height: 44, display: 'grid', placeItems: 'center', bgcolor: 'primary.main', color: 'white', borderRadius: 2.5 }}><Inventory2Outlined /></Box>
-        <Box><Typography fontWeight={750}>Smart Inventory</Typography><Typography variant="body2" color="text.secondary">{uiText("IPCSIM · Mô phỏng vận hành")}</Typography></Box>
+        <Box><Typography fontWeight={750}>Smart Inventory</Typography><Typography variant="body2" color="text.secondary">{device.device_id || 'Edge'}{device.device_type && ` · ${device.device_type === 'IPC' ? uiText('Điều khiển thiết bị') : uiText('Mô phỏng vận hành')}`}</Typography></Box>
       </Stack>
 
       <Paper component="form" onSubmit={onSubmit} elevation={0} sx={{ p: { xs: 2.5, sm: 3 }, border: '1px solid', borderColor: 'divider', borderRadius: 3, boxShadow: '0 12px 40px #17343a08' }}>

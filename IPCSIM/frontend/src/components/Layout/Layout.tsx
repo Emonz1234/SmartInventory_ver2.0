@@ -12,7 +12,7 @@ export const Layout = ({ children, operatorName, onLogout, permissions }: Layout
     <Sidebar mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} permissions={permissions} />
     <Box component="main" sx={{ flex: 1, minWidth: 0, mt: '64px', p: { xs: 1.5, sm: 2, xl: 2.5 } }}>
       <Box sx={{ maxWidth: 1600, mx: 'auto' }}>{children}</Box>
-      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>Smart Inventory · IPCSIM
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>Smart Inventory
         {(import.meta as any).env.VITE_SERVER_UI_URL && <Link sx={{ ml: 2 }} href={(import.meta as any).env.VITE_SERVER_UI_URL}>{uiText("Mở Control Center")}</Link>}
       </Typography>
     </Box>

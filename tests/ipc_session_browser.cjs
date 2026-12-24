@@ -37,6 +37,8 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
         if (sessionCalls === 1) await firstVerification;
         return route.fulfill({ status, json: status === 200 ? identity : { detail: 'fixture rejection' } });
       }
+      // The login page reads only the device identity, without a session.
+      if (name === 'system/health' && !req.headers()['x-operator-session']) return route.fulfill({ json: { device_id: 'IPC01', device_type: 'IPC' } });
       assert.equal(req.headers()['x-operator-session'], 'fixture-' + (identity.id === 7 ? 'a' : 'b'));
       const health = { device_id: 'fixture', device_type: 'IPC', serial_connected: false, simulation_states: [], database_healthy: true };
       let json = {};
@@ -73,6 +75,7 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
     // A received locked/expired/revoked-session response removes all identity.
     status = 403;
     await page.locator('input[type="password"]').waitFor();
+    await page.getByText('IPC01 · Device control', { exact: true }).waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('edgeOperatorSession')), null);
     assert.equal(await page.locator('nav a').count(), 0);
     assert.deepEqual(errors, []);
