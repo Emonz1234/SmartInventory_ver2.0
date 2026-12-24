@@ -1,8 +1,13 @@
+import json
+import time
+from datetime import datetime, timedelta, timezone
+
 import pytest
 
 from test_inventory_workflow import Workflow
 from test_esp32_commands import hardware, receive as receive_hardware
 from ipc_core.operation_history import history
+from ipc_core.protocol import encode, envelope, topic
 
 
 @pytest.fixture
@@ -111,3 +116,63 @@ def test_position_cache_survives_ipc_restart(tmp_path, hardware):
     Runtime(cfg, restored)
     assert restored.rack_states[1]['last_confirmed_state'] == 'OPENED'
     assert restored.rack_states[1]['position_stale']
+
+
+def server_command(w, command_id, action, **extra):
+    w.runtime.connected, w.runtime.lease_until = True, time.time() + 30
+    payload = {'rack_id': 103, 'address': 3, 'action': action, **extra,
+               'expires_at': (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat()}
+    w.runtime.receive(topic('inventory-sim', 'down', 'command'), encode(
+        envelope('inventory-sim', 'IPC', 'command.execute', payload, command_id=command_id, revision=1)))
+
+
+def progress(w):
+    return [(r['execution'], r['finished'], r['device']['online'], r['device']['is_moving'])
+            for r in w.runtime.pending_approvals()]
+
+
+GOODS = {'kind': 'PUT', 'details': {'item_code': 'BR-A01', 'quantity': 4}}
+
+
+@pytest.mark.parametrize('action,extra', [('OPEN', GOODS), ('OPEN', {}), ('CLOSE', {})])
+def test_server_command_is_written_only_after_local_approval(physical, action, extra):
+    w, write = physical, physical.runtime.serial.serial.write
+    write.reset_mock()
+    server_command(w, 'op', action, **extra)
+    write.assert_not_called()
+    held, = w.runtime.pending_approvals()
+    assert (held['state'], held['kind'], held['action'], held['address']) == ('pending', extra.get('kind'), action, 3)
+
+    assert w.runtime.decide_approval('op', True) == 'sent'
+    write.assert_called_once_with(f'CMD op 3 {action}\n'.encode())
+    assert progress(w) == [('sent', False, True, False)]
+    receive(w, f'ACK op 3 {action}')
+    receive(w, f"STATE op 3 {'OPENING' if action == 'OPEN' else 'CLOSING'}")
+    assert progress(w) == [('moving', False, True, True)]
+    receive(w, f"STATE op 3 {'OPENED' if action == 'OPEN' else 'CLOSED'}")
+    receive(w, 'RESULT op 3 SUCCESS')
+    assert progress(w) == [('completed', True, True, False)]
+
+
+@pytest.mark.parametrize('action,extra', [('OPEN', GOODS), ('OPEN', {}), ('CLOSE', {})])
+def test_rejected_server_command_never_reaches_serial(physical, action, extra):
+    w, write = physical, physical.runtime.serial.serial.write
+    write.reset_mock()
+    server_command(w, 'op', action, **extra)
+    assert w.runtime.decide_approval('op', False) == 'cancelled'
+    with pytest.raises(ValueError):
+        w.runtime.decide_approval('op', True)
+    write.assert_not_called()
+    assert w.runtime.pending_approvals() == [] and w.qty() == 10
+    with w.runtime.store.transaction() as db:
+        row = db.execute("SELECT state,result FROM edge_operations WHERE id='op'").fetchone()
+    assert row['state'] == 'expired' and json.loads(row['result'])['not_executed'] is True
+
+
+def test_approved_command_shows_hardware_failure(physical):
+    w = physical
+    server_command(w, 'op', 'OPEN')
+    w.runtime.decide_approval('op', True)
+    receive(w, 'ACK op 3 OPEN')
+    receive(w, 'RESULT op 3 FAILED')
+    assert progress(w)[0][:2] == ('fault', True)

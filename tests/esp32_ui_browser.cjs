@@ -14,7 +14,7 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
   try {
     browser = await chromium.launch({channel: 'chrome', headless: true});
     const page = await browser.newPage({viewport: {width: 1366, height: 768}});
-    const errors = [], writes = []; let commandId; let commandHistory = [];
+    const errors = [], writes = []; let commandId; let commandHistory = []; let approvals = [];
     page.on('pageerror', error => errors.push(String(error)));
     await page.addInitScript(() => {
       localStorage.setItem('smartInventory.language', 'en');
@@ -37,6 +37,12 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
           if (command.kind === 'RESET') { health.hardware_pending = []; }
           await route.fulfill({json: {state: 'local_sent'}}); return;
         }
+        if (url.includes('/operator/command-approvals/')) {
+          const {approve} = req.postDataJSON();
+          approvals = approve ? [{...approvals[0], state: 'approved', execution: 'moving', finished: false,
+            device: {online: true, system_state: 'OPENING', is_moving: true}}] : [];
+          await route.fulfill({json: {state: approve ? 'sent' : 'cancelled'}}); return;
+        }
       }
       let json = {};
       if (url.endsWith('/operator/session')) json = {id: 7, username: 'Fixture user', authenticated: true, roles: ['Admin'], permissions};
@@ -45,7 +51,8 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
       else if (url.endsWith('/cabinets')) json = [cabinet];
       else if (url.endsWith('/cabinets/47/racks')) json = racks;
       else if (url.includes('/telemetry/') || url.endsWith('/environment/history')) json = {data: []};
-      else if (url.endsWith('/operator/operations') || url.endsWith('/operator/command-approvals')) json = [];
+      else if (url.endsWith('/operator/command-approvals')) json = approvals;
+      else if (url.endsWith('/operator/operations')) json = [];
       else if (url.endsWith('/faults/overview')) json = {summary: {}, active_faults: [], maintenance_warnings: [], history: []};
       await route.fulfill({json});
     });
@@ -84,6 +91,29 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
     assert.equal(await page.locator('[data-testid="ipc-rack-overview"] a').count(), 6);
     assert.equal(await page.locator('[data-testid="connectivity-Simulation"]').count(), 0);
     assert.equal(await page.locator('[data-testid="connectivity-Hardware"]').count(), 1);
+    // Server commands wait for the operator, who must first confirm the movement area is clear.
+    const dialog = page.getByRole('dialog'), confirm = dialog.getByRole('button', {name: 'Confirm', exact: true});
+    const area = dialog.getByRole('checkbox', {name: /checked the movement area/});
+    permissions = [...permissions, 'inventory.move'];
+    approvals = [{id: 'srv-1', state: 'pending', kind: null, action: 'CLOSE', address: 2}];
+    await page.goto(base);
+    await dialog.getByText('Close rack', {exact: true}).waitFor();
+    assert(await confirm.isDisabled(), 'approval needs the movement area check');
+    await area.check();
+    assert(await confirm.isEnabled());
+    approvals = [{id: 'srv-2', state: 'pending', kind: null, action: 'OPEN', address: 3}];
+    await dialog.getByText('Open rack', {exact: true}).waitFor();
+    assert(!await area.isChecked() && await confirm.isDisabled(), 'the check does not carry over to the next command');
+    await area.check();
+    await confirm.click();
+    await dialog.getByText('Rack moving…', {exact: true}).waitFor();
+    assert.equal(await dialog.getByText(/Simulation|connection lost/).count(), 0);
+    approvals = [{...approvals[0], execution: 'completed', finished: true, device: {online: true, system_state: 'OPENED', is_moving: false}}];
+    await dialog.getByText('The device finished.', {exact: true}).waitFor();
+    approvals = [{id: 'srv-3', state: 'pending', kind: null, action: 'OPEN', address: 3}];
+    await dialog.getByText('Open rack', {exact: true}).waitFor();
+    await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
+    await dialog.waitFor({state: 'hidden'});
     cabinet.rack_count = 5;
     await page.goto(base + 'cabinets');
     await page.getByText('IPC requires exactly one cabinet and six racks. Check the Server catalog.', {exact: true}).waitFor();

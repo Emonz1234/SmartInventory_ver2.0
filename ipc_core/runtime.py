@@ -165,8 +165,9 @@ class Runtime:
         self.report_command(command_id, "expired")
 
     def needs_approval(self, body):
-        # Server goods movements on the Simulation wait for the local operator's confirmation.
-        return self.settings.DEVICE_TYPE == 'IPCSIM' and body.get('kind') in {'PUT', 'PICK', 'ADJUST'}
+        # Server goods movements wait for the local operator; on real hardware every Server OPEN/CLOSE does.
+        return body.get('kind') in {'PUT', 'PICK', 'ADJUST'} or (
+            self.settings.DEVICE_TYPE == 'IPC' and body.get('action') in {'OPEN', 'CLOSE'})
 
     def is_held(self, command_id):
         with self.store.transaction() as db:
@@ -191,7 +192,7 @@ class Runtime:
     APPROVAL_TRACK_LIMIT = 600
 
     def pending_approvals(self):
-        """Held commands plus confirmed ones whose Simulation run has not finished yet."""
+        """Held commands plus confirmed ones the device has not finished yet."""
         with self.store.transaction() as db:
             rows = db.execute("""SELECT a.*, o.state AS operation_state, o.result, t.created_at AS sent_at, t.updated_at
                 FROM edge_command_approvals a LEFT JOIN edge_operations o ON o.id=a.id
@@ -214,14 +215,20 @@ class Runtime:
                         self.APPROVAL_LINGER if finished else self.APPROVAL_TRACK_LIMIT):
                     continue
                 address = body.get('address')
+                entry.update(execution=execution, finished=finished, error=outcome.get('error'))
+                if not self.recovery:
+                    state = self.serial.rack_states.get(address, {}).get('hardware_state')
+                    entry['device'] = {'online': self.serial.connected, 'system_state': state,
+                                       'is_moving': state in {'OPENING', 'CLOSING'}}
+                    result.append(entry)
+                    continue
                 simulation = states.get((int(address) - 1) // 6 + 1) if address is not None else None
                 rack = ((simulation or {}).get('racks') or {}).get(str(address)) or {}
-                entry.update(execution=execution, finished=finished, error=outcome.get('error'),
-                             simulation={'online': bool(simulation and simulation.get('online')),
-                                         'system_state': (simulation or {}).get('system_state'),
-                                         'position_mm': rack.get('position_mm'),
-                                         'target_position_mm': rack.get('target_position_mm'),
-                                         'is_moving': bool(rack.get('is_moving'))})
+                entry['device'] = {'online': bool(simulation and simulation.get('online')),
+                                   'system_state': (simulation or {}).get('system_state'),
+                                   'position_mm': rack.get('position_mm'),
+                                   'target_position_mm': rack.get('target_position_mm'),
+                                   'is_moving': bool(rack.get('is_moving'))}
             result.append(entry)
         return result
 

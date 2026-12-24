@@ -1,10 +1,11 @@
 # Trạng thái dự án
 
-Cập nhật 22/12/2026, nhánh `fix/dong-bo-bao-cao`. Sửa file này mỗi khi xong một việc hoặc chốt một quyết định: ghi kết quả hiện tại, xóa dòng không còn đúng, không chép lịch sử. Lịch sử xem `git log`.
+Cập nhật 24/12/2026, nhánh `fix/dong-bo-bao-cao`. Sửa file này mỗi khi xong một việc hoặc chốt một quyết định: ghi kết quả hiện tại, xóa dòng không còn đúng, không chép lịch sử. Lịch sử xem `git log`.
 
 ## Đã chạy được
 
 - Nhập, xuất, phê duyệt, phục hồi lỗi và làm việc khi mất kết nối trên IPCSIM và Simulation, theo test tự động.
+- Phê duyệt tại IPC cho mọi lệnh OPEN, CLOSE từ Server, theo test với Serial giả lập.
 - Giao diện IPC build được; số giá lấy từ khung `CAP` của firmware.
 - Firmware build được cho 3 và 6 giá.
 
@@ -18,7 +19,6 @@ Chưa kiểm chứng: OPEN và CLOSE trên ESP32 thật; hai IPCSIM chạy cùng
 | Server đòi bằng chứng kiểu cũ khi đối soát giao dịch từ ESP32 | Giao dịch thành CONFLICT | `offline.replay` |
 | Đóng giá lỗi sau khi đã xác nhận hàng | Server không nhận được giao dịch. Nếu mất Serial thì IPC không nhận nhập, xuất mới, khởi động lại không hết | `TransactionService.observe_hardware`, `confirm`, `finish` |
 | Master luôn báo giá 1 là `UNKNOWN` | Giao dịch ở giá 1 bị hủy sau khoảng 2 giây chờ xác nhận | `TransactionService.observe_hardware` |
-| Phê duyệt tại chỗ chỉ áp dụng cho IPCSIM | Lệnh từ Server tới ESP32 không chờ người vận hành | `Runtime.needs_approval` |
 | Lệnh đã gửi mà quá hạn bị ghi thất bại | Sai khi kết quả đến muộn, chủ yếu ở cấu hình 6 giá | `services.expire_operations` |
 | Ngưỡng nhiệt độ, độ ẩm ở firmware và Server khác nhau | Cảnh báo không khớp | `master_config.h`; `monitoring.py` |
 | Server cho sửa tồn kho khi thiết bị mất kết nối | Có thể lệch với IPC | `stock.transact` |

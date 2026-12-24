@@ -26,7 +26,7 @@ Ví dụ với OPEN gửi từ Server tới IPC nối ESP32. Nhập, xuất (PUT
 | 11 | `master_network.h` | `command` | Khung TCP `CMD <session> <id> <rack> <OPEN hoặc CLOSE>` tới từng Slave, mỗi lần một giá |
 | 12 | `ESP32/common/slave_firmware.h`, `motion_controller.h` | `handle` → `MotionController::start`, `tick` | Điều khiển servo, đọc công tắc hành trình |
 
-Bước 6a hiện chỉ áp dụng khi `DEVICE_TYPE` là `IPCSIM` và lệnh là PUT, PICK hoặc ADJUST. Từ chối thì `reject_command` báo `expired` kèm `not_executed`, không ghi Serial.
+Bước 6a áp dụng cho PUT, PICK, ADJUST trên cả IPC và IPCSIM; với IPC, áp dụng thêm cho mọi lệnh OPEN, CLOSE từ Server. Từ chối thì `reject_command` báo `expired` kèm `not_executed`, không ghi Serial.
 
 Với IPCSIM, từ bước 9 lệnh đi theo đường khác: `RecoveryService.send` (`ipc_core/recovery_service.py`) → JSON `EXECUTE` → `MasterCom.control` (`Simulation/virtual_serial/virtual_master_controller.py`) → `GapMovementController.enqueue`, `advance` (`Simulation/gap_controller.py`).
 

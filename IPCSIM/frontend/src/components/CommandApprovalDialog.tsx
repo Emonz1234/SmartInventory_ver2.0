@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Step, StepLabel, Stepper, Table, TableBody, TableCell, TableRow, Typography } from '@mui/material'
+import { Alert, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Checkbox, Stack, Step, StepLabel, Stepper, Table, TableBody, TableCell, TableRow, Typography } from '@mui/material'
 import { CheckCircle } from '@mui/icons-material'
 import { errorText, formatNumber, getLanguage, useLanguage } from '../i18n'
 import api from '@api/client'
@@ -8,8 +8,8 @@ import api from '@api/client'
 const pad = (value: any) => value == null ? '—' : String(value).padStart(2, '0')
 const position = (value: any) => value != null && Number.isFinite(Number(value)) ? formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '—'
 
-// A Server goods movement held by the IPC: nothing reaches the Simulation until the operator confirms.
-// After confirmation the dialog follows the Simulation run and closes once it has finished.
+// A Server command held by the IPC: nothing reaches the device until the operator confirms.
+// After confirmation the dialog follows the device run and closes once it has finished.
 export function CommandApprovalDialog({ session, permissions, onSessionExpired }: {
   session: string; permissions: string[]; onSessionExpired: () => void
 }) {
@@ -20,14 +20,16 @@ export function CommandApprovalDialog({ session, permissions, onSessionExpired }
     queryFn: async () => (await api.get('/operator/command-approvals', { headers })).data, refetchInterval: 1000, retry: false })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<any>('')
+  // Holds the command id, so the check never carries over to the next command.
+  const [areaChecked, setAreaChecked] = useState('')
   const [dismissed, setDismissed] = useState<string[]>([])
-  // The confirmed command stays on screen from the click until the Simulation reports its end,
+  // The confirmed command stays on screen from the click until the device reports its end,
   // even while the next poll has not caught up yet.
   const [tracked, setTracked] = useState<any>(null)
   const listed: any[] = approvals.data || []
   const live = tracked && listed.find((row: any) => row.id === tracked.id)
   const rows: any[] = listed.filter((row: any) => !dismissed.includes(row.id) && row.id !== tracked?.id)
-  // A command already running on the Simulation takes precedence over the next one waiting.
+  // A command already running on the device takes precedence over the next one waiting.
   const current: any = tracked && !dismissed.includes(tracked.id)
     ? (live?.state === 'approved' ? live : tracked)
     : rows.find(row => row.state === 'approved') || rows[0]
@@ -36,7 +38,7 @@ export function CommandApprovalDialog({ session, permissions, onSessionExpired }
   const execution = current?.execution
   const failed = approved && ['fault', 'paused', 'failed'].includes(execution)
   const [untracked, setUntracked] = useState(false)
-  const lost = approved && !current.finished && (untracked || (current.simulation && !current.simulation.online))
+  const lost = approved && !current.finished && (untracked || (current.device && !current.device.online))
   useEffect(() => {
     setUntracked(false)
     if (!tracked || live || busy) return
@@ -73,52 +75,64 @@ export function CommandApprovalDialog({ session, permissions, onSessionExpired }
     }
   }
 
-  const kind = current?.kind === 'PUT' ? copy('Nhập hàng', 'Stock in') : current?.kind === 'PICK' ? copy('Xuất hàng', 'Stock out') : copy('Điều chỉnh tồn', 'Adjustment')
-  const details: [string, any][] = current ? [
+  // Manual OPEN/CLOSE commands carry no kind and no goods details.
+  const goods = !!current?.kind
+  const kind = current?.kind === 'PUT' ? copy('Nhập hàng', 'Stock in') : current?.kind === 'PICK' ? copy('Xuất hàng', 'Stock out')
+    : goods ? copy('Điều chỉnh tồn', 'Adjustment') : current?.action === 'CLOSE' ? copy('Đóng giá', 'Close rack') : copy('Mở giá', 'Open rack')
+  const details: [string, any][] = !current ? [] : !goods ? [
+    [copy('Thao tác', 'Operation'), kind],
+    [copy('Vị trí', 'Location'), `Rack ${pad(current.address)}`],
+  ] : [
     [copy('Thao tác', 'Operation'), kind],
     [copy('Sản phẩm', 'Product'), [current.item_code, current.item_name].filter(Boolean).join(' – ') || '—'],
     [copy('Số lượng', 'Quantity'), `${formatNumber(current.quantity)} ${current.unit || ''}`.trim()],
     [copy('Vị trí', 'Location'), `Cabinet ${pad(current.cabinet_index)}${current.cabinet_name ? ` (${current.cabinet_name})` : ''} / Rack ${pad(current.rack_index)}${current.bin_code ? ` / ${current.bin_code}` : ''}`],
     [copy('Người yêu cầu', 'Requested by'), current.requested_by || '—'],
-  ] : []
-  const steps = [copy('Xác nhận', 'Confirm'), copy('Gửi xuống Simulation', 'Send to Simulation'), copy('Simulation thực hiện', 'Simulation running'), copy('Hoàn tất', 'Complete')]
+  ]
+  const steps = [copy('Xác nhận', 'Confirm'), copy('Gửi xuống thiết bị', 'Send to device'), copy('Thiết bị thực hiện', 'Device running'), copy('Hoàn tất', 'Complete')]
   const activeStep = !approved ? 0 : execution === 'sending' ? 1 : execution === 'completed' ? 4 : 2
-  const simulation = current?.simulation || {}
+  const device = current?.device || {}
   const progress = execution === 'sending'
-    ? copy('Đang gửi lệnh xuống Simulation…', 'Sending the command to the Simulation…')
-    : execution === 'moving' || simulation.is_moving
-      ? `${copy('Rack đang di chuyển', 'Rack moving')}: ${position(simulation.position_mm)} / ${position(simulation.target_position_mm)} mm`
-      : copy('Simulation đã nhận lệnh, đang chờ thực hiện…', 'The Simulation received the command and is about to run it…')
+    ? copy('Đang gửi lệnh xuống thiết bị…', 'Sending the command to the device…')
+    : execution === 'moving' || device.is_moving
+      // The ESP32 reports states only, never a position.
+      ? copy('Rack đang di chuyển', 'Rack moving') + (device.position_mm == null ? '…' : `: ${position(device.position_mm)} / ${position(device.target_position_mm)} mm`)
+      : copy('Thiết bị đã nhận lệnh, đang chờ thực hiện…', 'The device received the command and is about to run it…')
 
   return <Dialog open={!!current} maxWidth="sm" fullWidth disableEscapeKeyDown>
-    <DialogTitle fontWeight={750}>{approved ? copy('Simulation đang thực hiện lệnh', 'Simulation running the command') : copy('Xác nhận gửi lệnh xuống Simulation', 'Confirm sending command to Simulation')}</DialogTitle>
+    <DialogTitle fontWeight={750}>{approved ? copy('Thiết bị đang thực hiện lệnh', 'Device running the command') : copy('Xác nhận gửi lệnh xuống thiết bị', 'Confirm sending command to device')}</DialogTitle>
     <DialogContent><Stack spacing={1.5}>
       <Stepper activeStep={activeStep} alternativeLabel>
         {steps.map((label, index) => <Step key={label}><StepLabel error={failed && index === activeStep}>{label}</StepLabel></Step>)}
       </Stepper>
-      {!approved && <Typography color="text.secondary">{copy('Server đã gửi lệnh thao tác hàng hóa. Lệnh chưa được gửi xuống Simulation cho đến khi bạn xác nhận.',
-        'The Server sent a goods movement. It is not sent to the Simulation until you confirm.')}</Typography>}
+      {!approved && <Typography color="text.secondary">{copy('Server đã gửi lệnh. Lệnh chưa được gửi xuống thiết bị cho đến khi bạn xác nhận.',
+        'The Server sent a command. It is not sent to the device until you confirm.')}</Typography>}
       <Table size="small"><TableBody>{details.map(([label, value]) => <TableRow key={label}>
         <TableCell sx={{ fontWeight: 650, width: 150 }}>{label}</TableCell><TableCell>{value}</TableCell>
       </TableRow>)}</TableBody></Table>
       {approved && (execution === 'completed'
-        ? <Stack direction="row" alignItems="center" spacing={1}><CheckCircle color="success" /><Typography>{copy('Simulation đã hoàn tất thao tác. Tiếp tục kiểm đếm và xác nhận trên Server.', 'The Simulation finished. Count the goods and confirm on the Server.')}</Typography></Stack>
+        ? <Stack direction="row" alignItems="center" spacing={1}><CheckCircle color="success" /><Typography>{goods
+            ? copy('Thiết bị đã hoàn tất thao tác. Tiếp tục kiểm đếm và xác nhận trên Server.', 'The device finished. Count the goods and confirm on the Server.')
+            : copy('Thiết bị đã hoàn tất thao tác.', 'The device finished.')}</Typography></Stack>
         : failed
-          ? <Alert severity="error">{copy('Simulation không hoàn tất lệnh', 'The Simulation did not complete the command')}{current.error ? `: ${errorText(current.error)}` : '.'}</Alert>
+          ? <Alert severity="error">{copy('Thiết bị không hoàn tất lệnh', 'The device did not complete the command')}{current.error ? `: ${errorText(current.error)}` : '.'}</Alert>
           : <Stack direction="row" alignItems="center" spacing={1}><CircularProgress size={22} /><Typography>{progress}</Typography></Stack>)}
-      {approved && simulation.system_state && <Typography variant="body2" color="text.secondary">
-        {copy('Trạng thái Simulation', 'Simulation state')}: {simulation.system_state}
+      {approved && device.system_state && <Typography variant="body2" color="text.secondary">
+        {copy('Trạng thái thiết bị', 'Device state')}: {device.system_state}
       </Typography>}
       {lost && <Alert severity="warning">{untracked
         ? copy('IPC không còn báo tiến trình của lệnh này. Kiểm tra kết quả tại trang Giao dịch.', 'The IPC no longer reports progress for this command. Check the outcome on the Transactions page.')
-        : copy('Mất kết nối với Simulation; đang chờ kết nối lại để xác định kết quả.', 'Simulation connection lost; waiting to reconnect to determine the outcome.')}</Alert>}
-      {!approved && !canMove && <Alert severity="warning">{copy('Tài khoản hiện tại không có quyền thao tác hàng hóa.', 'The current account cannot move goods.')}</Alert>}
+        : copy('Mất kết nối với thiết bị; đang chờ kết nối lại để xác định kết quả.', 'Device connection lost; waiting to reconnect to determine the outcome.')}</Alert>}
+      {!approved && canMove && <FormControlLabel
+        control={<Checkbox checked={areaChecked === current?.id} disabled={busy} onChange={event => setAreaChecked(event.target.checked ? current.id : '')} />}
+        label={copy('Đã kiểm tra vùng dịch chuyển, không có người hoặc vật cản', 'I checked the movement area; no people or obstacles')} />}
+      {!approved && !canMove && <Alert severity="warning">{copy('Tài khoản hiện tại không có quyền phê duyệt lệnh.', 'The current account cannot approve commands.')}</Alert>}
       {error && <Alert severity="error">{errorText(error)}</Alert>}
     </Stack></DialogContent>
     <DialogActions>
       {!approved ? <>
         <Button color="inherit" disabled={busy || !canMove} onClick={() => void decide(false)}>{copy('Hủy', 'Cancel')}</Button>
-        <Button variant="contained" disabled={busy || !canMove} onClick={() => void decide(true)}
+        <Button variant="contained" disabled={busy || !canMove || areaChecked !== current?.id} onClick={() => void decide(true)}
           startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}>{copy('Xác nhận', 'Confirm')}</Button>
       </> : failed || lost
         ? <Button onClick={() => finish(current.id)}>{copy('Đóng', 'Close')}</Button>
