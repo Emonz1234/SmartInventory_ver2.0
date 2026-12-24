@@ -4,6 +4,7 @@ import { useLanguage, fieldText, systemText, errorText } from "./i18n";
 import {
   DataTable,
   DetailDrawer,
+  FilterPanel,
   TechnicalDetails,
   StatusBadge,
   Modal,
@@ -56,10 +57,29 @@ export function RecordBrowser({ rows, kind }) {
     ) : ['kind', 'action', 'resource'].includes(key) ? systemText(row[key], key) : (
       (row[key] ?? "—")
     );
-  const filterKeys =
+  // The first keys stay visible; the rest open with the Filters button.
+  const [mainKeys, moreKeys] =
     kind === "transactions"
-      ? ["kind", "product", "actor", "location", "result"]
-      : ["actor", "resource", "action", "result"];
+      ? [["kind", "product", "result"], ["actor", "location"]]
+      : [["resource", "action", "result"], ["actor"]];
+  const select = (key) => (
+    <label key={key}>
+      {labels[key]}
+      <select
+        value={filters[key] || ""}
+        onChange={(event) =>
+          setFilters({ ...filters, [key]: event.target.value })
+        }
+      >
+        <option value="">{text("Tất cả", "All")}</option>
+        {[...new Set(rows.map((row) => row[key]).filter(Boolean))].map((val) => (
+          <option key={val} value={val}>
+            {['kind', 'action', 'resource'].includes(key) ? systemText(val, key) : key === 'result' ? systemText(val) : val}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
   const visible = rows.filter((row) =>
     Object.entries(filters).every(
       ([key, val]) =>
@@ -73,43 +93,29 @@ export function RecordBrowser({ rows, kind }) {
   );
   return (
     <>
-      <div className={`filter-bar record-filters${kind === "transactions" ? " transaction-record-filters" : " audit-record-filters"}`}>
-        {filterKeys.map((key) => (
-          <label key={key}>
-            {labels[key]}
-            <select
-              value={filters[key] || ""}
-              onChange={(event) =>
-                setFilters({ ...filters, [key]: event.target.value })
-              }
-            >
-              <option value="">{text("Tất cả", "All")}</option>
-              {[...new Set(rows.map((row) => row[key]).filter(Boolean))].map(
-                (val) => (
-                  <option key={val} value={val}>
-                    {['kind', 'action', 'resource'].includes(key) ? systemText(val, key) : key === 'result' ? systemText(val) : val}
-                  </option>
-                ),
-              )}
-            </select>
-          </label>
-        ))}
-        {["from", "to"].map((key) => (
-          <label key={key} className={`date-${key}`}>
-            {key === "from" ? text("Từ", "From") : text("Đến", "To")}
-            <input
-              type="datetime-local"
-              value={filters[key] || ""}
-              onChange={(event) =>
-                setFilters({ ...filters, [key]: event.target.value })
-              }
-            />
-          </label>
-        ))}
-        <button className="secondary" onClick={() => setFilters({})}>
-          {text("Xóa lọc", "Clear filters")}
-        </button>
-      </div>
+      <FilterPanel
+        count={[...moreKeys, "from", "to"].filter((key) => filters[key]).length}
+        onClear={Object.values(filters).some(Boolean) && (() => setFilters({}))}
+        more={
+          <>
+            {moreKeys.map(select)}
+            {["from", "to"].map((key) => (
+              <label key={key}>
+                {key === "from" ? text("Từ", "From") : text("Đến", "To")}
+                <input
+                  type="datetime-local"
+                  value={filters[key] || ""}
+                  onChange={(event) =>
+                    setFilters({ ...filters, [key]: event.target.value })
+                  }
+                />
+              </label>
+            ))}
+          </>
+        }
+      >
+        {mainKeys.map(select)}
+      </FilterPanel>
       <div className={kind === "transactions" ? "transaction-history" : "audit-history"}>
       <DataTable
         rows={visible}

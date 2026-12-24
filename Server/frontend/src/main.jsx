@@ -42,6 +42,7 @@ import {
   DataTable,
   PageHeader,
   HeaderSlot,
+  HeaderActions,
   Icon,
   KpiCard,
   LoadingState,
@@ -1555,22 +1556,17 @@ function App() {
               </>
             )}
             {page === "Transactions" && (
-              <>
-                <section>
-                  <div className="section-heading">
-                    <h2>{text("Nhập / xuất hàng", "Receive / issue stock")}</h2>
-                    {can("inventory.move") && (
-                      <button onClick={() => navigate("Stock Operations")}>
-                        {text("Bắt đầu giao dịch", "Start transaction")}
-                      </button>
-                    )}
-                  </div>
-                </section>
-                <section>
-                  <h2>{uiText("Lịch sử giao dịch")}</h2>
-                  <RecordBrowser rows={rows} kind="transactions" />
-                </section>
-              </>
+              <section>
+                {can("inventory.move") && (
+                  <HeaderActions>
+                    <button onClick={() => navigate("Stock Operations")}>
+                      <Icon name="stock-transfer" />
+                      {text("Nhập / xuất hàng", "Receive / issue stock")}
+                    </button>
+                  </HeaderActions>
+                )}
+                <RecordBrowser rows={rows} kind="transactions" />
+              </section>
             )}
             {page === "Audit Logs" && (
               <section>

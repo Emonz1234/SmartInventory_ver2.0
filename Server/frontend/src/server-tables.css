@@ -129,15 +129,15 @@
   min-width: 136px;
 }
 .operator-navigation :is(.transaction-history, .audit-history) table {
-  min-width: 1104px;
+  min-width: 1000px;
 }
 .operator-navigation
   :is(.transaction-history, .audit-history)
   col.column-created_at {
-  width: 140px;
+  width: 116px;
 }
 .operator-navigation :is(.transaction-history, .audit-history) col.column-kind {
-  width: 116px;
+  width: 104px;
 }
 .operator-navigation
   :is(.transaction-history, .audit-history)
@@ -152,17 +152,17 @@
 .operator-navigation
   :is(.transaction-history, .audit-history)
   col.column-location {
-  width: 180px;
+  width: 170px;
 }
 .operator-navigation
   :is(.transaction-history, .audit-history)
   col.column-source_type {
-  width: 108px;
+  width: 100px;
 }
 .operator-navigation
   :is(.transaction-history, .audit-history)
   col.column-actor {
-  width: 100px;
+  width: 92px;
 }
 .operator-navigation
   :is(.transaction-history, .audit-history)

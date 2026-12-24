@@ -448,81 +448,8 @@
   font-size: 12px;
   min-height: 32px;
 }
-.operator-navigation .record-filters {
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  margin-bottom: 18px;
-}
-.operator-navigation .record-filters label {
-  flex-basis: 180px;
-}
-/* Transactions: five selects on the first row, the From/To range together on the second. */
-.operator-navigation .transaction-record-filters {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px 16px;
-  align-items: end;
-}
-.operator-navigation .transaction-record-filters > label {
-  min-width: 0;
-}
-.operator-navigation .transaction-record-filters > .date-from {
-  grid-column: 1 / span 2;
-}
-.operator-navigation .transaction-record-filters > .date-to {
-  grid-column: span 2;
-}
-.operator-navigation .transaction-record-filters > label > :is(input, select),
-.operator-navigation .transaction-record-filters > button.secondary {
-  height: 40px;
-  min-height: 40px;
-  box-sizing: border-box;
-}
-.operator-navigation .transaction-record-filters > button {
-  justify-self: end;
-  margin: 0;
-  white-space: nowrap;
-}
-@media (max-width: 800px) {
-  .operator-navigation .transaction-record-filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .operator-navigation .transaction-record-filters > .date-from {
-    grid-column: 1;
-  }
-  .operator-navigation .transaction-record-filters > .date-to {
-    grid-column: 2;
-  }
-  .operator-navigation .transaction-record-filters > button {
-    grid-column: 1 / -1;
-    justify-self: stretch;
-  }
-}
-.operator-navigation .audit-record-filters {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(70px, 1fr)) repeat(2, minmax(210px, 1.5fr)) max-content;
-  gap: 16px;
-  align-items: end;
-  padding: 16px;
-}
-.operator-navigation .audit-record-filters > label {
-  min-width: 0;
-}
-.operator-navigation .audit-record-filters > label > :is(input, select),
-.operator-navigation .audit-record-filters > button.secondary {
-  height: 40px;
-  min-height: 40px;
-  box-sizing: border-box;
-}
-.operator-navigation .audit-record-filters > button {
-  grid-column: -2 / -1;
-  justify-self: end;
-  align-self: end;
-  margin: 0;
-  white-space: nowrap;
-}
+
+
 .operator-navigation .alert-filters {
   justify-content: flex-start;
   align-items: end;
@@ -716,9 +643,6 @@
 }
 
 @media (max-width: 1200px) {
-  .operator-navigation .audit-record-filters {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 
   .operator-navigation .environment-panel .server-form > fieldset {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -729,13 +653,7 @@
   }
 }
 @media (max-width: 800px) {
-  .operator-navigation .audit-record-filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .operator-navigation .audit-record-filters > label:has(input[type="datetime-local"]),
-  .operator-navigation .audit-record-filters > button {
-    grid-column: 1 / -1;
-  }
+
   .operator-navigation {
     --panel-padding: 16px;
     --page-gap: 16px;
@@ -749,20 +667,7 @@
   }
 }
 @media (max-width: 600px) {
-  .operator-navigation .audit-record-filters {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .operator-navigation .audit-record-filters > label:has(input[type="datetime-local"]) {
-    grid-column: auto;
-  }
-  .operator-navigation .audit-record-filters > label > :is(input, select),
-  .operator-navigation .audit-record-filters > button.secondary {
-    height: 42px;
-    min-height: 42px;
-  }
-  .operator-navigation .audit-record-filters > button {
-    width: 100%;
-  }
+
   .operator-navigation .server-form > fieldset,
   .operator-navigation .environment-panel .server-form > fieldset,
   .operator-navigation .category-manager form fieldset {
@@ -866,6 +771,7 @@
   border-radius: var(--radius);
   background: var(--color-surface);
 }
+section > .filter-panel { padding: 0; border: 0; }
 .filter-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
 .filter-more {
   display: grid;
