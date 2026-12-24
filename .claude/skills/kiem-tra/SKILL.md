@@ -51,8 +51,8 @@ npx vite build --outDir <tạm>\ui --emptyOutDir
 node tools/check-i18n.cjs; node tools/test-i18n.mjs
 
 # F: firmware, chỉ build
-pio run -d ESP32/master_serial_01 -e master_test -e master
-pio run -d ESP32/slave_wifi_02 -e slave_2 -e slave_3
+pio run -d ESP32/master -e master_test -e master
+pio run -d ESP32/slave -e slave_2 -e slave_3
 ```
 
 Thêm file `Server/inventory/test_*.py` mới thì đưa vào S1, S2 hoặc S3; ba nhóm phải phủ đủ các module.
@@ -69,7 +69,7 @@ Windows, 22/12/2026, đo tại commit `6f497ad6`, cập nhật sau khi giao di�
 
 | Nhóm | Kết quả | Test lỗi |
 |---|---|---|
-| E1 + E2 | 441 đạt, 2 lỗi | `test_api.py::test_both_launchers_use_shared_api_and_database`; `test_simulation_i18n.py::test_catalog_has_both_languages_and_matching_placeholders` |
+| E1 + E2 | 441 đạt, 2 lỗi | `test_launchers.py::test_both_launchers_use_shared_api_and_database`; `test_simulation_i18n.py::test_catalog_has_both_languages_and_matching_placeholders` |
 | S1 + S2 + S3 | 156 test, 11 không đạt, 6 bỏ qua | 10 test trong `OfflineHardwareWorkflowTests` (`Successful OPEN evidence is required`); `test_ui_locale` … `test_api_password_validation_remains_stable_under_both_cookies` |
 | U1 | Đạt | |
 | U2 | Đạt | |

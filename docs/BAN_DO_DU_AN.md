@@ -4,7 +4,7 @@ Tài liệu tra nhanh: lệnh đi qua những hàm nào, trạng thái đổi �
 
 Sửa luồng, trạng thái hoặc bản tin thì cập nhật file này trong cùng commit.
 
-Nguyên tắc, dữ liệu, thông số: [THIET_KE.md](THIET_KE.md). Lỗi đã biết: [TRANG_THAI.md](TRANG_THAI.md). Quyền: [RBAC.md](RBAC.md). Giao thức Serial và firmware: [ESP32/README.md](../ESP32/README.md). Sơ đồ tuần tự của Server: [server_business_sequence_diagrams.md](server_business_sequence_diagrams.md).
+Nguyên tắc, dữ liệu, thông số: [THIET_KE.md](THIET_KE.md). Lỗi đã biết: [TRANG_THAI.md](TRANG_THAI.md). Quyền: [PHAN_QUYEN.md](PHAN_QUYEN.md). Giao thức Serial và firmware: [ESP32/README.md](../ESP32/README.md). Sơ đồ tuần tự của Server: [server_business_sequence_diagrams.md](server_business_sequence_diagrams.md).
 
 ## 1. Lệnh từ Server đến Slave
 
@@ -22,7 +22,7 @@ Ví dụ với OPEN gửi từ Server tới IPC nối ESP32. Nhập, xuất (PUT
 | 7 | `ipc_core/store.py` | `Store.execute`: đối chiếu revision, giá và địa chỉ | `edge_operations` ở `uncertain` trước khi gửi, `sent` sau khi ghi Serial |
 | 8 | `runtime.py` | `Runtime.send_checked`: kiểm tra interlock | |
 | 9 | `ipc_core/app/serial/serial_manager.py`, `ipc_core/adapters.py` | `SerialManager.send_domain` → `HardwareAdapter.encode` → `SerialManager.send` | `CMD <id> <rack> OPEN` |
-| 10 | `ESP32/master_serial_01/src/main.cpp` | `handleSerial` → `planEndpoints` (`sequence_planner.h`) → `runSequence` | `ACK` về IPC; trạng thái `Executing` |
+| 10 | `ESP32/master/src/main.cpp` | `handleSerial` → `planEndpoints` (`sequence_planner.h`) → `runSequence` | `ACK` về IPC; trạng thái `Executing` |
 | 11 | `master_network.h` | `command` | Khung TCP `CMD <session> <id> <rack> <OPEN hoặc CLOSE>` tới từng Slave, mỗi lần một giá |
 | 12 | `ESP32/common/slave_firmware.h`, `motion_controller.h` | `handle` → `MotionController::start`, `tick` | Điều khiển servo, đọc công tắc hành trình |
 

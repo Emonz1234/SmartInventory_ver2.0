@@ -40,7 +40,7 @@ Không đọc lại toàn bộ dự án. Mở đúng một tài liệu theo nhu 
 | Hàm, trạng thái, bản tin MQTT, khung Serial | `docs/BAN_DO_DU_AN.md` |
 | Nguyên tắc, dữ liệu, đồng bộ, thông số | `docs/THIET_KE.md` |
 | Cài đặt, chạy, sự cố | `docs/VAN_HANH.md` |
-| Quyền | `docs/RBAC.md` |
+| Quyền | `docs/PHAN_QUYEN.md` |
 | Firmware, đấu nối | `ESP32/README.md` |
 
 Ba file `docs/server_*` là tài liệu tham khảo dài của phần Server, chỉ mở khi cần sơ đồ hoặc lược đồ SQL.
@@ -51,24 +51,24 @@ Mã khác tài liệu thì tin mã, và sửa tài liệu trong cùng commit. Kh
 
 | Muốn sửa | Mở | Test |
 |---|---|---|
-| Phê duyệt lệnh tại IPC | `IPCSIM/frontend/src/components/CommandApprovalDialog.tsx`; `ipc_core/runtime.py` (`needs_approval`, `hold_command`, `decide_approval`) | `tests/test_edge.py`; `Server.inventory.tests`; build UI edge |
+| Phê duyệt lệnh tại IPC | `IPCSIM/frontend/src/components/CommandApprovalDialog.tsx`; `ipc_core/runtime.py` (`needs_approval`, `hold_command`, `decide_approval`) | `tests/test_edge_runtime.py`; `Server.inventory.tests`; build UI edge |
 | Điều khiển giá trên UI edge | `IPCSIM/frontend/src/components/RackOperationPanel.tsx`, `IPCSIM/frontend/src/pages/CabinetDetail.tsx`; `ipc_core/operator_api.py` (`device_command`) | `tests/test_esp32_commands.py`, `tests/test_operator_rbac.py`, `tests/esp32_ui_browser.cjs` |
 | Nhập, xuất tại IPC | `IPCSIM/frontend/src/pages/InventoryWorkspace.tsx`; `ipc_core/transaction_service.py` | `tests/test_inventory_workflow.py`, `tests/test_esp32_workflow.py` |
 | Giao tiếp Serial | `ipc_core/adapters.py`, `ipc_core/app/serial/serial_manager.py` | `tests/test_esp32_adapter.py`, `tests/test_serial_transport.py` |
 | Dữ liệu và quyền trên UI edge | `ipc_core/operator_projection.py`, `ipc_core/operator_api.py` | `tests/test_operator_*.py` |
-| Đồng bộ và đối soát | `ipc_core/sync_service.py`, `ipc_core/store.py`; `Server/inventory/offline.py`, `mqtt.py` | `tests/test_edge.py`; `Server.inventory.test_offline` |
+| Đồng bộ và đối soát | `ipc_core/sync_service.py`, `ipc_core/store.py`; `Server/inventory/offline.py`, `mqtt.py` | `tests/test_edge_runtime.py`; `Server.inventory.test_offline` |
 | Lệnh từ Server | `Server/inventory/services.py` (`create_operation`, `confirm_operation`, `expire_operations`) | `Server.inventory.tests`, `test_server_commands` |
 | Ghi nhận tồn kho trực tiếp | `Server/inventory/stock.py` (`transact`) | `Server.inventory.tests`, `test_concurrency` |
-| Vai trò và quyền | `Server/inventory/permissions.py`, `docs/RBAC.md` | `Server.inventory.test_rbac`, `test_roles` |
+| Vai trò và quyền | `Server/inventory/permissions.py`, `docs/PHAN_QUYEN.md` | `Server.inventory.test_rbac`, `test_roles` |
 | Môi trường, cảnh báo | `Server/inventory/monitoring.py`; `ipc_core/fault_service.py` | `tests/test_fault_occurrences.py`; `Server.inventory.test_overview` |
 | Chuyển động và phục hồi mô phỏng | `Simulation/gap_controller.py`, `Simulation/virtual_serial/virtual_master_controller.py`; `ipc_core/recovery_service.py` | `tests/test_gap_*.py`, `tests/test_simulation*.py`, `tests/test_ventilation.py` |
-| Firmware | `ESP32/README.md`, `ESP32/master_serial_01/src/`, `ESP32/common/` | `pio run -e <env>` (chỉ build) |
+| Firmware | `ESP32/README.md`, `ESP32/master/src/`, `ESP32/common/` | `pio run -e <env>` (chỉ build) |
 | Cấu hình edge | `ipc_core/app/core/config.py`, `IPC/.env.example`, `IPCSIM/.env.example` | `tools/check_configuration.py` |
 
 Tên dễ nhầm:
 
-- Có hai `TransactionService`. Bản nghiệp vụ là `ipc_core/transaction_service.py`; `ipc_core/app/services/inventory/transaction_service.py` là lớp cũ, chỉ `ipc_core/app/api/inventory.py` dùng.
-- `ESP32/slave_wifi_02` và `slave_wifi_03` cùng mã trong `ESP32/common/`, chỉ khác env mặc định.
+- Có hai `TransactionService`. Bản nghiệp vụ là `ipc_core/transaction_service.py`; `ipc_core/app/services/inventory/transaction_api_service.py` là lớp cũ, chỉ `ipc_core/app/api/inventory.py` dùng.
+- `ESP32/slave` dùng cho mọi Slave, mã nằm ở `ESP32/common/`; chọn giá bằng env `slave_2` đến `slave_6`.
 - Dữ liệu trong `dist/` là bản build, không sửa tay.
 
 ## Lệnh chạy và kiểm tra
@@ -95,7 +95,7 @@ Dùng skill `kiem-tra` để chọn đúng test, chạy song song và so với k
 
 ## Git
 
-- Viết commit theo `rule-git.md`: `feat`, `fix`, `docs` hoặc `chore`; tiếng Việt; 2–3 dòng; mỗi commit một mục đích.
+- Viết commit theo `docs/QUY_TAC_COMMIT.md`: `feat`, `fix`, `docs` hoặc `chore`; tiếng Việt; 2–3 dòng; mỗi commit một mục đích.
 - Chỉ commit sau khi test liên quan không có lỗi mới. Chỉ push khi được yêu cầu.
 
 ## Không được làm

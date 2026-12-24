@@ -45,7 +45,7 @@ IPC và IPCSIM chạy cùng mã, phân biệt bằng `DEVICE_TYPE`. Dữ liệu 
 | Giám sát | `RackStatus`, `EnvironmentStatus`, `Alarm`, `SystemSetting` |
 | Quyền và nhật ký | `RoleDefinition`, `RolePermission`, `AuditLog` |
 
-**IPC, IPCSIM** (SQLite, tạo trong `ipc_core/store.py`, `local_repository.py`, `recovery_service.py`, `fault_service.py`):
+**IPC, IPCSIM** (SQLite, tạo trong `ipc_core/store.py`, `transaction_journal.py`, `recovery_service.py`, `fault_service.py`):
 
 | Bảng | Nội dung |
 |---|---|

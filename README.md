@@ -18,5 +18,5 @@ Phần mềm điều khiển và giám sát hệ thống lưu trữ thông minh:
 | Nguyên tắc thiết kế, dữ liệu, thông số | [docs/THIET_KE.md](docs/THIET_KE.md) |
 | Hàm, trạng thái, bản tin của từng luồng | [docs/BAN_DO_DU_AN.md](docs/BAN_DO_DU_AN.md) |
 | Đã xong gì, còn lỗi gì, đã quyết định gì | [docs/TRANG_THAI.md](docs/TRANG_THAI.md) |
-| Vai trò và quyền | [docs/RBAC.md](docs/RBAC.md) |
+| Vai trò và quyền | [docs/PHAN_QUYEN.md](docs/PHAN_QUYEN.md) |
 | Firmware, đấu nối, giao thức Serial | [ESP32/README.md](ESP32/README.md) |
