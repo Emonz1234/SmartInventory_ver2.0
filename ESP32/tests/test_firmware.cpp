@@ -134,6 +134,18 @@ void testTelemetry() {
   const auto invalid = serialOutput();
   assert(contains(invalid, "\"temperature\":null"));
   assert(contains(invalid, "\"dht_valid\":false"));
+  assert(contains(invalid, "\"dht_warning\":true"));
+  uint32_t step = 3;
+  auto warns = [&](float temperature, float humidity) {
+    dht.temperature = temperature;
+    dht.humidity = humidity;
+    telemetry(++step * DhtPeriod);
+    return contains(serialOutput(), "\"dht_warning\":true");
+  };
+  assert(warns(33.1f, 50) && warns(34.9f, 50));
+  assert(!warns(33, 50) && !warns(34.9f, 79.9f));
+  assert(warns(25, 80) && warns(25, 75.1f) && warns(25, 79.9f));
+  assert(!warns(25, 75) && !warns(34.9f, 79.9f));
 }
 
 void testMotion() {

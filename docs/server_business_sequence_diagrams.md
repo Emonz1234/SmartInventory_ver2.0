@@ -262,7 +262,7 @@ S-->UI: Mẫu môi trường và cảnh báo được phép xem
 
 Nhánh alarm chỉ áp dụng cho các field có mặt trong mẫu mới hợp lệ; field vắng không làm clear alarm. Mẫu cũ vẫn có thể được lưu lịch sử nhưng không thay projection hoặc đánh giá lại alarm. Mẫu đã nhận trùng không được ingest lại, nhưng được ACK lại.
 
-Rule hiện tại gồm smoke và ba fault cơ khí (critical khi > 0), temperature/humidity (warning khi vượt mức cấu hình, mặc định 50/85). `gas`, `gas_alert`, `weight` được lưu nhưng không có rule tạo Alarm riêng trong `ingest`. Giao diện có API acknowledge alarm; thao tác này chỉ ghi người/thời điểm xác nhận đã xem và audit, không tự clear cảnh báo hay gửi lệnh thiết bị. Không có thông báo đẩy UI hoặc vòng scheduler đánh giá ngưỡng riêng được chứng minh trong luồng này.
+Rule hiện tại gồm smoke và ba fault cơ khí (critical khi > 0), temperature/humidity (warning khi vượt mức cấu hình, mặc định 35/80; tắt khi thấp hơn 2 °C, 5% RH). `gas`, `gas_alert`, `weight` được lưu nhưng không có rule tạo Alarm riêng trong `ingest`. Giao diện có API acknowledge alarm; thao tác này chỉ ghi người/thời điểm xác nhận đã xem và audit, không tự clear cảnh báo hay gửi lệnh thiết bị. Không có thông báo đẩy UI hoặc vòng scheduler đánh giá ngưỡng riêng được chứng minh trong luồng này.
 
 **Căn cứ:** [mqtt.py](../Server/inventory/mqtt.py), `receive` dòng 16, kiểm tra Receipt dòng 49, telemetry dòng 140–175; [monitoring.py](../Server/inventory/monitoring.py), `ingest` dòng 30 đến cuối file; [console.py](../Server/inventory/console.py), `environment/alarms` dòng 307–355; [models.py](../Server/inventory/models.py), `RackStatus/EnvironmentStatus/Alarm` dòng 219–246.
 

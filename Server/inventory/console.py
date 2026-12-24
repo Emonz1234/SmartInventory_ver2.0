@@ -28,7 +28,7 @@ from .roles import role_row, save_role
 from .services import online, create_operation, simulation_ready, simulation_fault, request_recovery
 from .stock import transact
 from .views import api, body
-from .monitoring import ENVIRONMENT_FIELDS, ENVIRONMENT_ALARM_PATTERN
+from .monitoring import ENVIRONMENT_FIELDS, ENVIRONMENT_ALARM_PATTERN, ENVIRONMENT_LIMITS
 from .simulation_slots import KEY as SIMULATION_COUNT_KEY, apply_count as apply_cabinet_count, visible
 
 
@@ -52,7 +52,7 @@ def display_records(records, kind):
         if kind == 'audit':
             row['object'] = (row.get('after') or {}).get('name') or (row.get('before') or {}).get('name') or f"{row.get('resource', '')} {row.get('object_id', '')}"
     if kind in ['environment', 'alarms']:
-        thresholds = {'temperature': 50, 'humidity': 85, 'smoke': 0}
+        thresholds = {key: limit for key, (limit, _) in ENVIRONMENT_LIMITS.items()} | {'smoke': 0}
         settings = dict(SystemSetting.objects.filter(key__in=['temperature_max', 'humidity_max']).values_list('key', 'value'))
         thresholds.update({key: settings[key + '_max'] for key in ['temperature', 'humidity'] if key + '_max' in settings})
         racks = {rack.pk: rack for rack in Rack.objects.filter(pk__in={row.get('rack_id') for row in records}).select_related('cabinet')}
@@ -496,7 +496,7 @@ def console(request, resource, pk=None):
                     safe=False,
                 )
             return JsonResponse(
-                dict(temperature_max=50, humidity_max=85, **{SIMULATION_COUNT_KEY: None})
+                {key + '_max': limit for key, (limit, _) in ENVIRONMENT_LIMITS.items()} | {SIMULATION_COUNT_KEY: None}
                 | dict(SystemSetting.objects.values_list("key", "value"))
             )
         if resource == 'users' and method in {'POST', 'PATCH', 'DELETE'}:

@@ -18,8 +18,9 @@ constexpr int EstopPin = -1;
 constexpr int MotionLedPin = -1;
 constexpr uint32_t MotionLedPeriod = 1000;
 constexpr uint32_t FaultLedPeriod = 500;
-constexpr float DhtTemperatureWarning = 35.0f;
-constexpr float DhtHumidityWarning = 80.0f;
+// Warning on and off levels, the same as ENVIRONMENT_LIMITS on the Server.
+constexpr float DhtTemperatureWarning = 35.0f, DhtTemperatureClear = 33.0f;
+constexpr float DhtHumidityWarning = 80.0f, DhtHumidityClear = 75.0f;
 constexpr uint32_t PreMotionWarning = 1000;
 constexpr uint32_t PreMotionBuzzer = 500;
 constexpr uint32_t SequenceTimeout = SlaveCount * StepTimeout + PreMotionWarning + 2000;

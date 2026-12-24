@@ -27,6 +27,10 @@ ENVIRONMENT_FIELDS = {'temperature', 'humidity', 'weight', 'smoke', 'gas', 'gas_
 ENVIRONMENT_ALARM_PATTERN = r'temperature|temp_high|temp_low|high_temp|low_temp|humid|smoke|gas|environment|dht|mq2|env_sensor'
 
 
+# Same limits as the Master firmware (master_config.h): default on-level, and how far below it an alarm clears.
+ENVIRONMENT_LIMITS = {'temperature': (35, 2), 'humidity': (80, 5)}
+
+
 def ingest(device, payload, timestamp):
     rack = Rack.objects.filter(
         cabinet__device=device, address=payload.get("rack_id")
@@ -63,14 +67,14 @@ def ingest(device, payload, timestamp):
         "is_obstructed": ("critical", 0),
         "is_overload_motor": ("critical", 0),
         "is_skewed": ("critical", 0),
-        "temperature": ("warning", settings.get("temperature_max", 50)),
-        "humidity": ("warning", settings.get("humidity_max", 85)),
+        **{key: ("warning", settings.get(key + "_max", limit)) for key, (limit, _) in ENVIRONMENT_LIMITS.items()},
     }
     for key, (severity, threshold) in rules.items():
         if key not in values:
             continue
         active = Alarm.objects.filter(rack=rack, code=key, active=True)
-        if values[key] > threshold:
+        gap = ENVIRONMENT_LIMITS.get(key, (0, 0))[1]
+        if values[key] >= threshold if gap else values[key] > threshold:
             if not active.exists():
                 Alarm.objects.create(
                     rack=rack,
@@ -80,5 +84,5 @@ def ingest(device, payload, timestamp):
                     severity=severity,
                     created_at=at,
                 )
-        else:
+        elif values[key] <= threshold - gap:
             active.update(active=False, cleared_at=at)

@@ -18,6 +18,7 @@ from .models import (
     RackStatus,
     EnvironmentStatus,
     Outbox,
+    SystemSetting,
 )
 from .services import refresh
 from .monitoring import ingest
@@ -299,6 +300,27 @@ class ConsoleTests(TestCase):
         payload = HardwareAdapter().parse('{"rack_id":1,"temperature":28.5,"humidity":65,"gas":2000,"gas_alert":false}').payload
         ingest(d, payload, timezone.now().isoformat())
         self.assertFalse(Alarm.objects.get(rack=r, code='smoke').active)
+
+    def test_environment_alarms_do_not_flap_between_the_on_and_off_levels(self):
+        d, r, _, _ = self.targets["IPC"]
+        start = timezone.now()
+        def sample(step, **values):
+            ingest(d, {"rack_id": 1, **values}, (start + timedelta(seconds=step)).isoformat())
+            return set(Alarm.objects.filter(rack=r, active=True).values_list("code", flat=True))
+        self.assertEqual(sample(1, temperature=34.9, humidity=79.9), set())
+        self.assertEqual(sample(2, temperature=35, humidity=70), {"temperature"})
+        for step, (temperature, humidity) in enumerate([(33.1, 80), (34.9, 75.1), (35, 79.9), (34, 76)], 3):
+            self.assertEqual(sample(step, temperature=temperature, humidity=humidity), {"temperature", "humidity"})
+        # A failed DHT sends no readings: the alarms stay.
+        self.assertEqual(sample(8, temperature=None, humidity=None, gas=100), {"temperature", "humidity"})
+        self.assertEqual(sample(9, temperature=33, humidity=76), {"humidity"})
+        self.assertEqual(sample(10, temperature=34.9, humidity=75), set())
+        self.assertEqual(Alarm.objects.filter(rack=r).count(), 2)
+        # A configured limit moves the off level with it.
+        SystemSetting.objects.create(key="temperature_max", value=40)
+        self.assertEqual(sample(11, temperature=39), set())
+        self.assertEqual(sample(12, temperature=40), {"temperature"})
+        self.assertEqual(sample(13, temperature=38), set())
 
     def test_signed_telemetry_alarm_lifecycle_dedup_and_stale_sample(self):
         d, r, _, _ = self.targets["IPCSIM"]

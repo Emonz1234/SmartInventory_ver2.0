@@ -359,8 +359,9 @@ export default function EnvironmentViews({ rows, mode }) {
                         (key) =>
                           validNumber(metric(row, key)) &&
                           validNumber(row.current_thresholds?.[key]) &&
-                          Number(metric(row, key)) >
-                            Number(row.current_thresholds[key]),
+                          (key === "smoke"
+                            ? Number(metric(row, key)) > Number(row.current_thresholds[key])
+                            : Number(metric(row, key)) >= Number(row.current_thresholds[key])),
                       )
                         ? [true, 1, "1"].includes(metric(row, "smoke"))
                           ? "Error"

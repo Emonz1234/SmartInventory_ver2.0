@@ -80,8 +80,8 @@ IPC và IPCSIM chạy cùng mã, phân biệt bằng `DEVICE_TYPE`. Dữ liệu 
 | Serial ESP32 | 115200, PING 1 giây, mất liên kết sau 5 giây, chờ kết quả 70 giây | `serial_manager.py` |
 | Master và Slave | Heartbeat 0,5 giây, mất liên kết sau 2,5 giây | `ESP32/common/firmware_protocol.h` |
 | Chuyển động | Slave 7 giây; cả trình tự 24 giây (3 giá), 55,5 giây (6 giá) | `firmware_protocol.h`, `master_config.h` |
-| Ngưỡng tại firmware | MQ-2 ADC ≥ 2000; ≥ 35 °C; ≥ 80% RH | `firmware_protocol.h`, `master_config.h` |
-| Ngưỡng tại Server | > 50 °C; > 85% RH, sửa được trong `SystemSetting` | `monitoring.py` |
+| Ngưỡng tại firmware | MQ-2 ADC ≥ 2000; bật ≥ 35 °C, ≥ 80% RH; tắt ≤ 33 °C, ≤ 75% RH | `firmware_protocol.h`, `master_config.h` |
+| Ngưỡng tại Server | Mặc định như firmware; mức bật sửa được trong `SystemSetting`, mức tắt thấp hơn 2 °C, 5% RH | `monitoring.py` |
 | Cảnh báo lỗi lặp lại | 3 lần trong 30 phút | `ipc_core/app/core/config.py` |
 | Simulation | Bước giá 100 mm; 25 mm/s | `Simulation/gap_controller.py` |
 

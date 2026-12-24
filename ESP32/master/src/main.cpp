@@ -448,7 +448,13 @@ void telemetry(uint32_t now) {
   const float humidity = dht.readHumidity();
   const float temperature = dht.readTemperature();
   const bool valid = std::isfinite(humidity) && std::isfinite(temperature);
-  const bool dhtWarning = valid && (temperature >= DhtTemperatureWarning || humidity >= DhtHumidityWarning);
+  // Between the two levels, and while the DHT fails, each warning keeps its last state.
+  static bool hot = false, humid = false;
+  if (valid) {
+    hot = temperature >= DhtTemperatureWarning || (hot && temperature > DhtTemperatureClear);
+    humid = humidity >= DhtHumidityWarning || (humid && humidity > DhtHumidityClear);
+  }
+  const bool dhtWarning = hot || humid;
   char tempText[24] = "null", humidityText[24] = "null";
   if (valid) {
     snprintf(tempText, sizeof(tempText), "%.1f", temperature);

@@ -174,12 +174,12 @@ export function diagnose(rack, t, cabinet = [rack]) {
       actions: ack([field]) });
   });
   const temperature = Number(rack.temperature), humidity = Number(rack.humidity);
-  const hot = alarms.some((a) => a.code === "temperature") || temperature > 50;
-  const humid = alarms.some((a) => a.code === "humidity") || humidity > 85;
+  const hot = alarms.some((a) => a.code === "temperature") || temperature >= 35;
+  const humid = alarms.some((a) => a.code === "humidity") || humidity >= 80;
   if (hot || humid)
     local({ key: "environment", severity: "Warning",
       title: hot ? t("Nhiệt độ rack vượt ngưỡng", "Rack temperature too high") : t("Độ ẩm rack vượt ngưỡng", "Rack humidity too high"),
-      reason: t(`Nhiệt độ ${Number.isFinite(temperature) ? temperature : "—"} °C, độ ẩm ${Number.isFinite(humidity) ? humidity : "—"} % (ngưỡng 50 °C / 85 %).`, `Temperature ${Number.isFinite(temperature) ? temperature : "—"} °C, humidity ${Number.isFinite(humidity) ? humidity : "—"} % (limits 50 °C / 85 %).`),
+      reason: t(`Nhiệt độ ${Number.isFinite(temperature) ? temperature : "—"} °C, độ ẩm ${Number.isFinite(humidity) ? humidity : "—"} % (ngưỡng mặc định 35 °C / 80 %).`, `Temperature ${Number.isFinite(temperature) ? temperature : "—"} °C, humidity ${Number.isFinite(humidity) ? humidity : "—"} % (default limits 35 °C / 80 %).`),
       steps: [
         t("Gửi lệnh thông gió cho rack.", "Send a ventilation command to the rack."),
         t("Kiểm tra điều hòa / quạt khu vực tủ nếu chỉ số không giảm.", "Check the area air conditioning / fans if readings do not drop."),

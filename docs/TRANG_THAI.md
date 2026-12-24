@@ -19,7 +19,6 @@ Chưa kiểm chứng: OPEN và CLOSE trên ESP32 thật; hai IPCSIM chạy cùng
 | Lỗi | Ảnh hưởng | Vị trí |
 |---|---|---|
 | Master luôn báo giá 1 là `UNKNOWN` | Giao dịch ở giá 1 bị hủy sau khoảng 2 giây chờ xác nhận | `TransactionService.observe_hardware` |
-| Ngưỡng nhiệt độ, độ ẩm ở firmware và Server khác nhau | Cảnh báo không khớp | `master_config.h`; `monitoring.py` |
 
 ## Quyết định đã chốt
 
@@ -31,6 +30,7 @@ Chưa kiểm chứng: OPEN và CLOSE trên ESP32 thật; hai IPCSIM chạy cùng
 - Kết quả hàng hóa đã xác nhận phải được giữ và gửi về Server, kể cả khi đóng giá lỗi. Lỗi đóng giá ghi riêng.
 - Lệnh Server quá hạn: chắc chắn chưa gửi thì ghi thất bại; đã gửi thì chuyển sang chưa xác định, chờ kết quả đến muộn hoặc người có quyền kết luận. Trong lúc đó thiết bị không nhận lệnh mới từ Server.
 - Server từ chối thay đổi tồn kho trực tiếp khi IPC quản lý vị trí đang ngoại tuyến. Ngoại lệ: IPC chưa từng đồng bộ (khai báo ban đầu), IPC đã bị tắt trên Server và tủ chưa gán IPC.
+- Ngưỡng môi trường chung cho firmware và Server: bật cảnh báo từ 35 °C hoặc 80% RH, tắt từ 33 °C hoặc 75% RH, xét riêng từng thông số; DHT lỗi thì giữ trạng thái cũ. Đổi ngưỡng ở trang cài đặt Server chỉ đổi phía Server, mức tắt đi theo (thấp hơn 2 °C, 5% RH).
 - E-Stop dùng tiếp điểm thường đóng và cắt trực tiếp nguồn servo. Chưa đấu nối.
 - `AutomaticMovementEnabled` giữ `false` cho đến khi đấu nối và kiểm tra xong E-Stop, IR trên các Slave.
 

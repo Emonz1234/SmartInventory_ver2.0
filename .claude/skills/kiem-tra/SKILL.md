@@ -70,7 +70,7 @@ Windows, 22/12/2026, đo tại commit `6f497ad6`, cập nhật sau khi giao di�
 | Nhóm | Kết quả | Test lỗi |
 |---|---|---|
 | E1 + E2 | 460 đạt, 2 lỗi | `test_launchers.py::test_both_launchers_use_shared_api_and_database`; `test_simulation_i18n.py::test_catalog_has_both_languages_and_matching_placeholders` |
-| S1 + S2 + S3 | 175 test, 1 không đạt, 6 bỏ qua | `test_ui_locale` … `test_api_password_validation_remains_stable_under_both_cookies` |
+| S1 + S2 + S3 | 176 test, 1 không đạt, 6 bỏ qua | `test_ui_locale` … `test_api_password_validation_remains_stable_under_both_cookies` |
 | U1 | Đạt | |
 | U2 | Đạt | |
 | L | `check-i18n.cjs` lỗi | Khóa `productFilter.count` |
