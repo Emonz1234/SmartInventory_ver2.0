@@ -9,15 +9,18 @@ Cập nhật 24/12/2026, nhánh `fix/dong-bo-bao-cao`. Sửa file này mỗi khi
 - Server nhận tiến trình và kết quả lệnh OPEN, CLOSE từ ESP32 (đang chạy, hoàn tất, lỗi), theo test với Serial giả lập.
 - Người vận hành xác nhận kết quả hàng hóa của lệnh Server ngay tại IPC và IPCSIM; Server kiểm tra rồi mới cập nhật tồn kho, theo test nối hai phía bằng bản tin thật.
 - Đối soát giao dịch từ ESP32, kể cả khi đóng giá lỗi, mất Serial hoặc IPC khởi động lại sau khi đã xác nhận hàng, theo test với Serial giả lập.
+- Toàn bộ luồng lệnh hàng hóa (tạo, phê duyệt, chuyển động mô phỏng, xác nhận tại IPC, cập nhật tồn kho, mất kết nối) qua MQTT thật và PostgreSQL; khóa đồng thời trên PostgreSQL.
+- Sao lưu và phục hồi thử dữ liệu Server và IPC bằng `tools/backup.py`.
 - Giao diện IPC build được; số giá lấy từ khung `CAP` của firmware.
 - Firmware build được cho 3 và 6 giá.
 
-Chưa kiểm chứng: OPEN và CLOSE trên ESP32 thật; hai IPCSIM chạy cùng lúc đủ 22 nhóm; khóa đồng thời trên PostgreSQL.
+Chưa kiểm chứng: OPEN và CLOSE trên ESP32 thật; hai IPCSIM chạy cùng lúc đủ 22 nhóm.
 
 ## Lỗi đã biết
 
 | Lỗi | Ảnh hưởng | Vị trí |
 |---|---|---|
+| Test `test_process_integration` (chỉ chạy khi bật `MQTT_INTEGRATION=1` với PostgreSQL) viết theo luồng cũ, thao tác tại IPC đi qua lệnh Server | Test không đạt; phần mềm không bị ảnh hưởng | `Server/inventory/test_process_integration.py` |
 
 ## Quyết định đã chốt
 

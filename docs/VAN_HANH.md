@@ -91,20 +91,42 @@ Dừng: hoàn tất thao tác đang chạy, đóng Simulation, Ctrl+C IPC và IP
 
 Sau khi sửa mã Server: `dc build server worker web migrate`, `dc run --rm migrate`, `dc up -d server worker web`. Sau khi sửa giao diện IPC: build lại `IPCSIM/frontend` rồi khởi động lại IPC, IPCSIM.
 
-## 3. Sao lưu cơ sở dữ liệu Server
+## 3. Sao lưu và phục hồi
+
+Bản sao chứa tài khoản và mật khẩu đã băm: giữ trong `runtime/` (Git bỏ qua) hoặc ổ riêng, không commit. Sao chép kèm `deploy/.env`, `deploy/secrets/` và các file `.env` của IPC, vì thiếu chúng thì không mở lại được hệ thống.
+
+### Sao lưu
+
+Chạy được khi hệ thống đang hoạt động. Công cụ chỉ đọc cơ sở dữ liệu đang dùng và từ chối ghi đè file đã có.
 
 ```powershell
-New-Item -ItemType Directory -Force runtime/backup
-dc exec -T postgres pg_dump -U inventory -d inventory -Fc -f /tmp/backup.dump
-dc cp postgres:/tmp/backup.dump runtime/backup/backup.dump
+& $py tools/backup.py server runtime/backup/server-20261224.dump
+& $py tools/backup.py edge runtime/IPC01.sqlite3 runtime/backup/IPC01-20261224.sqlite3
 ```
 
-Phục hồi sẽ ghi đè dữ liệu đang có. Dừng `server` và `worker` trước:
+- Đường dẫn SQLite là `DB_PATH` trong `.env` của từng IPC, IPCSIM.
+- Bản sao Server được phục hồi thử vào một cơ sở dữ liệu tạm rồi so số bản ghi của mọi bảng; lệnh chỉ báo xong khi khớp. Bản sao SQLite được kiểm tra toàn vẹn và ghi số bản ghi, mã SHA-256 vào file `.json` bên cạnh.
+- Không sao chép tay file `.sqlite3` khi IPC đang chạy, vì dữ liệu mới còn nằm trong file `-wal`.
+
+### Phục hồi Server
+
+Phục hồi vào cơ sở dữ liệu mới, giữ nguyên cơ sở dữ liệu cũ dưới tên khác:
 
 ```powershell
-dc cp runtime/backup/backup.dump postgres:/tmp/backup.dump
-dc exec -T postgres pg_restore -U inventory -d inventory --clean --if-exists /tmp/backup.dump
+dc stop server worker
+dc cp runtime/backup/server-20261224.dump postgres:/tmp/restore.dump
+dc exec -T postgres createdb -U inventory inventory_new
+dc exec -T postgres pg_restore -U inventory -d inventory_new --exit-on-error /tmp/restore.dump
+dc exec -T postgres psql -U inventory -d postgres -c "ALTER DATABASE inventory RENAME TO inventory_old" -c "ALTER DATABASE inventory_new RENAME TO inventory"
+dc run --rm migrate
+dc up -d server worker web
 ```
+
+Chỉ xóa `inventory_old` sau khi đã đối chiếu tồn kho. Giao dịch IPC gửi về sau thời điểm sao lưu không có trong bản sao và IPC không tự gửi lại, nên phải đối chiếu bằng tay. IPC có giao dịch như vậy chưa nhận dữ liệu từ Server cho đến khi revision của Server vượt mốc của giao dịch đó.
+
+### Phục hồi IPC, IPCSIM
+
+Dừng IPC, sao chép bản sao thành một file mới, đổi `DB_PATH` sang file đó rồi khởi động lại; giữ file cũ. `DEVICE_ID` phải trùng với bản sao. Khi IPC kết nối lại, giao dịch gửi trùng không làm Server cập nhật hai lần. Lệnh chờ phê duyệt có trong bản sao có thể đã cũ: bấm Hủy, không phê duyệt.
 
 ## 4. Lỗi thường gặp
 
