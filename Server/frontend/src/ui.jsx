@@ -8,7 +8,8 @@ import {
   fieldText,
 } from "./i18n";
 import { formatNumber, systemText } from "./i18n";
-import React, { useState, useRef, useEffect, useId } from "react";
+import React, { createContext, useContext, useState, useRef, useEffect, useId } from "react";
+import { createPortal } from "react-dom";
 
 export function Icon({ name = "grid" }) {
   const paths = {
@@ -35,6 +36,15 @@ export function Icon({ name = "grid" }) {
     sync: "M20 7a8 8 0 0 0-14-2L3 8 M3 3v5h5 M4 17a8 8 0 0 0 14 2l3-3 M16 16h5v5",
     clipboard: "M8 5H5v16h14V5h-3 M8 3h8v4H8z M8 11h8 M8 15h8 M8 18h5",
     user: "M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M4 21v-2a8 8 0 0 1 16 0v2",
+    plus: "M12 5v14 M5 12h14",
+    inbound: "M12 3v12 M7 10l5 5 5-5 M4 20h16",
+    outbound: "M12 15V3 M7 8l5-5 5 5 M4 20h16",
+    search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14 M16 16l5 5",
+    filter: "M3 5h18l-7 8v6l-4 2v-8z",
+    close: "M6 6l12 12 M18 6L6 18",
+    edit: "M4 20h4L19 9l-4-4L4 16z M13 7l4 4",
+    trash: "M4 7h16 M9 7V4h6v3 M6 7l1 14h10l1-14 M10 11v6 M14 11v6",
+    details: "M12 5C6 5 2 12 2 12s4 7 10 7 10-7 10-7-4-7-10-7 M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6",
     shield: "M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z M8 12l3 3 5-6",
   };
   return (
@@ -178,17 +188,22 @@ export function KpiCard({ label, value }) {
     </article>
   );
 }
-export function PageHeader({ title, description, children }) {
-  useLanguage();
+export function PageHeader({ title, group, children }) {
   return (
     <header className="page-header">
-      <div>
-        <h1>{uiText(title)}</h1>
-        {description && <p className="muted">{description}</p>}
+      <div className="page-title">
+        {group && <p className="page-group">{group}</p>}
+        <h1>{title}</h1>
       </div>
-      {children}
+      <div className="page-tools">{children}</div>
     </header>
   );
+}
+/** The page header's slot for the buttons of the page below it. */
+export const HeaderSlot = createContext(null);
+export function HeaderActions({ children }) {
+  const slot = useContext(HeaderSlot);
+  return slot && createPortal(children, slot);
 }
 export function TechnicalDetails({ children, title }) {
   const language = useLanguage();
@@ -404,7 +419,7 @@ export function DataTable({
   const [query, setQuery] = useState(""),
     [sort, setSort] = useState(null),
     [page, setPage] = useState(0);
-  const [size, setSize] = useState(5);
+  const [size, setSize] = useState(10);
   const filtered = rows.filter((r) =>
     columns.some((c) =>
       JSON.stringify(r[c] ?? "")

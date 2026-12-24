@@ -5,11 +5,6 @@
 .operator-navigation .inventory-stock-actions:empty {
   display: none;
 }
-.operator-navigation .inventory-header-actions {
-  display: flex;
-  justify-content: flex-end;
-  flex-shrink: 0;
-}
 .inventory-product-filter {
   display: grid;
   align-content: start;

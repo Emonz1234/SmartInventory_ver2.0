@@ -2,7 +2,7 @@ import { formatNumber as displayNumber } from "./i18n";
 import { t as localeText } from "./i18n";
 import React, { useEffect, useRef, useState, useId } from "react";
 import { useLanguage, errorText } from "./i18n";
-import { LoadingState, ErrorState, StatusBadge, KpiCard } from "./ui.jsx";
+import { HeaderActions, Icon, LoadingState, ErrorState, StatusBadge, KpiCard } from "./ui.jsx";
 const useText = () => {
   const lang = useLanguage();
   return (vi, en) => (lang === "en" ? en : vi);
@@ -489,12 +489,15 @@ export function Categories({ api, source, session }) {
           <option value="true">{text("Đang sử dụng", "Active")}</option>
           <option value="false">{text("Ngừng sử dụng", "Inactive")}</option>
         </select>
-        {grant(session, "inventory.create") && (
-          <button onClick={() => setEditor({})}>
-            {text("+ Thêm danh mục", "+ Add category")}
-          </button>
-        )}
       </div>
+      {grant(session, "inventory.create") && (
+        <HeaderActions>
+          <button onClick={() => setEditor({})}>
+            <Icon name="plus" />
+            {text("Thêm danh mục", "Add category")}
+          </button>
+        </HeaderActions>
+      )}
       {notice && <p role="status">{localeText(notice)}</p>}
       {error && (
         <p role="alert" className="error">
@@ -572,6 +575,7 @@ export function Categories({ api, source, session }) {
                             className="secondary"
                             onClick={() => setEditor(c)}
                           >
+                            <Icon name="edit" />
                             {text("Chỉnh sửa", "Edit")}
                           </button>
                           <button
@@ -617,6 +621,7 @@ export function Categories({ api, source, session }) {
                             })
                           }
                         >
+                          <Icon name="trash" />
                           {text("Xóa", "Delete")}
                         </button>
                       )}

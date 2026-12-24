@@ -2,6 +2,7 @@ import { formatNumber as displayNumber } from "./i18n";
 import React, { useEffect, useRef, useState } from "react";
 import { LanguageSelector, useLanguage, systemText } from "./i18n";
 import { Icon } from "./ui.jsx";
+import { environmentalAlarm, maintenanceAlarm } from "./MaintenanceView.jsx";
 import serverIcon from "./server-icon.svg";
 
 const entry = (route, vi, en, mode = "") => ({ route, vi, en, mode });
@@ -93,6 +94,20 @@ const groups = [
   ],
 ];
 
+/** Menu entry and group of a page, so the page title always matches its menu item. */
+export function menuEntry(page, mode) {
+  const route = page === "Cabinets" ? "IPC Devices" : page;
+  const wanted = mode || (page === "Environment" ? "overview" : "");
+  const group =
+    groups.find((group) =>
+      group[3].some((item) => item.route === route && item.mode === wanted),
+    ) || (page === "Racks" ? groups.find((group) => group[0] === "Devices") : null);
+  return {
+    group,
+    entry: group?.[3].find((item) => item.route === route && item.mode === wanted),
+  };
+}
+
 export default function Navigation({
   session,
   page,
@@ -109,16 +124,7 @@ export default function Navigation({
   const language = useLanguage();
   const text = (vi, en) => (language === "en" ? en : vi);
   const mode = filters.ui_mode || (page === "Environment" ? "overview" : "");
-  const activeGroup =
-    groups.find((group) =>
-      group[3].some((item) => item.route === page && item.mode === mode),
-    )?.[0] || (["Cabinets", "Racks"].includes(page) ? "Devices" : null);
-  const currentEntry = groups
-    .flatMap((group) => group[3])
-    .find((item) => item.route === page && item.mode === mode);
-  const currentLabel = currentEntry
-    ? text(currentEntry.vi, currentEntry.en)
-    : labels[page];
+  const activeGroup = menuEntry(page, mode).group?.[0] || null;
   const [expanded, setExpanded] = useState(activeGroup);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -190,6 +196,22 @@ export default function Navigation({
     const route = pages.find((p) => p[0] === name);
     return !!route && can(route[2], "ALL");
   };
+  // Counts what "Alerts & incidents" lists; the server returns at most 200 rows.
+  const incidents = alerts.filter(
+    (row) => !environmentalAlarm(row) && !maintenanceAlarm(row),
+  ).length;
+  const incidentCount = (alertError || incidents > 0) && (
+    <span
+      className="notification-count"
+      title={
+        alertError
+          ? text("Không tải được cảnh báo.", "Unable to load alerts.")
+          : text("Cảnh báo đang hoạt động", "Active alerts")
+      }
+    >
+      {alertError ? "?" : displayNumber(incidents) + (alerts.length >= 200 ? "+" : "")}
+    </span>
+  );
   const item = (entry, icon) => {
     const active =
       (entry.route === page && (entry.mode || "") === mode) ||
@@ -208,6 +230,7 @@ export default function Navigation({
       >
         <Icon name={icon} />
         <span className="nav-text">{label}</span>
+        {entry.route === "Alarms" && !entry.mode && incidentCount}
       </button>
     );
   };
@@ -355,6 +378,7 @@ export default function Navigation({
               item.route !== 'Alarms' || item.mode === 'environment' || can('ipc.view', 'ALL')
             ));
             if (!visible.length) return null;
+            if (visible.length === 1) return item(visible[0], icon);
             const open = expanded === name;
             return (
               <div
@@ -371,6 +395,7 @@ export default function Navigation({
                 >
                   <Icon name={icon} />
                   <span className="nav-text">{text(vi, name)}</span>
+                  {!open && visible.some((item) => item.route === "Alarms" && !item.mode) && incidentCount}
                   <span className="nav-chevron" aria-hidden="true">
                     ›
                   </span>
@@ -388,18 +413,6 @@ export default function Navigation({
         </nav>
       </aside>
       <div className="navigation-content">
-        <div
-          className="navigation-breadcrumb"
-          aria-label={text("Vị trí trang", "Current location")}
-        >
-          {activeGroup && (
-            <span>
-              {text(groups.find((g) => g[0] === activeGroup)[1], activeGroup)}{" "}
-              /{" "}
-            </span>
-          )}
-          {currentLabel}
-        </div>
         {children}
       </div>
       {accountOpen && (

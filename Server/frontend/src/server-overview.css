@@ -3,18 +3,6 @@
   background: var(--color-page);
   color: var(--color-ink);
 }
-.server-overview > .page-header {
-  border: 0;
-  margin-bottom: 16px;
-  padding-bottom: 0;
-}
-.server-overview > .page-header h1 {
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: -.5px;
-}
-.server-overview > .page-header p { font-size: 14px; line-height: 1.6; }
-.server-overview > .toolbar { margin-bottom: 20px; }
 .server-overview .operations-dashboard {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

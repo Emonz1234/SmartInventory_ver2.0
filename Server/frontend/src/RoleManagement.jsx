@@ -3,7 +3,7 @@ import { t as localeText } from "./i18n";
 import React, { useEffect, useRef, useState } from "react";
 import { useLanguage, errorText, t } from "./i18n";
 
-import { Modal } from "./ui.jsx";
+import { HeaderActions, Icon, Modal } from "./ui.jsx";
 
 const labels = {
   "dashboard.view": ["Tổng quan", "Xem bảng tổng quan", "View dashboard"],
@@ -233,14 +233,14 @@ export default function RoleManagement({ rows, session, api, onSaved }) {
   );
   return (
     <section className="role-management">
-      <div className="role-toolbar">
-        <h2>{text("Vai trò và phân quyền", "Roles & Permissions")}</h2>
-        {isAdmin && (
+      {isAdmin && (
+        <HeaderActions>
           <button disabled={!policy} onClick={() => openEditor(null)}>
+            <Icon name="plus" />
             {text("Tạo vai trò", "Create role")}
           </button>
-        )}
-      </div>
+        </HeaderActions>
+      )}
       <p className="muted">
         {text(
           "Quyền được kiểm tra tại backend. Nhóm nghiệp vụ giới hạn các quyền có thể cấp.",
@@ -297,6 +297,7 @@ export default function RoleManagement({ rows, session, api, onSaved }) {
                           disabled={!policy}
                           onClick={() => openEditor(row)}
                         >
+                          <Icon name="edit" />
                           {text("Sửa", "Edit")}
                         </button>
                       )}

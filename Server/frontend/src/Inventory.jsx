@@ -7,9 +7,8 @@ import InventoryProductFilter from "./InventoryProductFilter.jsx";
 import InventoryProductDetails from "./InventoryProductDetails.jsx";
 import InventoryProductActions from "./InventoryProductActions.jsx";
 import { t as uiText, errorText, useLanguage, LanguageSelector } from "./i18n";
-import { createPortal } from "react-dom";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { StatusBadge, LoadingState, Pagination, ErrorState } from "./ui.jsx";
+import { HeaderActions, Icon, StatusBadge, LoadingState, Pagination, ErrorState } from "./ui.jsx";
 
 const date = (value) => (value ? formatDateTime(value) : "—");
 export const Chip = StatusBadge;
@@ -21,7 +20,6 @@ const groups = (rows, field) =>
 
 export default function Inventory({
   api,
-  toolbarTarget,
   source,
   setSource,
   session,
@@ -76,7 +74,6 @@ export default function Inventory({
     opener = useRef(null),
     requestKey = useRef(null);
   useEffect(() => {
-    let live = true;
     setData(null);
     setError("");
     setSelected(null);
@@ -84,6 +81,9 @@ export default function Inventory({
     setActionSelection(null);
     setAdjust(null);
     setFilters({});
+  }, [source]);
+  useEffect(() => {
+    let live = true;
     const load = () =>
       api("inventory-overview?source_type=" + source)
         .then((value) => {
@@ -277,14 +277,17 @@ export default function Inventory({
   return (
     <div className="inventory-workspace">
       {catalogNotice && <p role="status">{uiText(catalogNotice)}</p>}
-      {session.grants?.["inventory.create"]?.includes("ALL") &&
-        toolbarTarget &&
-        createPortal(
-          <button onClick={() => setCreatingProduct((v) => !v)}>
-            {language === "en" ? "+ Add product" : "+ Thêm sản phẩm"}
-          </button>,
-          toolbarTarget,
+      <HeaderActions>
+        {session.grants?.["inventory.create"]?.includes("ALL") && (
+          <button
+            className="secondary"
+            onClick={() => setCreatingProduct((v) => !v)}
+          >
+            <Icon name="plus" />
+            {language === "en" ? "Add product" : "Thêm sản phẩm"}
+          </button>
         )}
+      </HeaderActions>
       {session.grants?.["inventory.create"]?.includes("ALL") &&
         creatingProduct && (
           <div className="inv-catalog">
@@ -397,7 +400,7 @@ export default function Inventory({
           {["By Product", "By Location"].map((v) => (
             <button
               key={v}
-              className={mode === v ? "" : "secondary"}
+              className={mode === v ? "active" : "secondary"}
               aria-pressed={mode === v}
               onClick={() => setMode(v)}
             >
@@ -851,7 +854,7 @@ export default function Inventory({
             {["Locations", "Transactions"].map((t) => (
               <button
                 key={t}
-                className={tab === t ? "" : "secondary"}
+                className={tab === t ? "active" : "secondary"}
                 onClick={() => {
                   setTab(t);
                   setHistoryOffset(0);

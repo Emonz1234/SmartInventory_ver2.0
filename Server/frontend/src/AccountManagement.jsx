@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { t, useLanguage, errorText, formatDateTime } from './i18n';
-import { StatusBadge } from './ui.jsx';
+import { HeaderActions, Icon, StatusBadge } from './ui.jsx';
 
 function Modal({ title, busy, close, children }) {
   const ref = useRef(null);
@@ -57,14 +57,14 @@ export default function AccountManagement({ rows, roles, session, api, onSaved }
   }
   const action = pending?.method === 'DELETE' ? t('Delete account') : pending?.method === 'POST' ? t('Create account') : t('Update account');
   return <section className="account-management">
-    <div className="account-toolbar"><h2>{t('Users')}</h2>{admin && <button onClick={() => edit(null)}>{t('Add user')}</button>}</div>
+    {admin && <HeaderActions><button onClick={() => edit(null)}><Icon name="plus" />{t('Add user')}</button></HeaderActions>}
     {notice && <p className="notice" role="status">{t(notice)}</p>}
     <div className="account-table"><table><thead><tr>{['No.', 'Username', 'Email', 'Roles', 'Status', 'Last login', ...(admin ? ['Actions'] : [])].map(h => <th key={h} scope="col" className={h === 'No.' ? 'numeric-cell' : undefined}>{t(h)}</th>)}</tr></thead>
       <tbody>{rows.slice(current * size, (current + 1) * size).map((row, i) => <tr key={row.id}>
         <td className="numeric-cell">{current * size + i + 1}</td><td>{row.username}</td><td>{row.email || '—'}</td><td>{row.role_names?.join(', ') || '—'}</td>
         <td><StatusBadge className="account-status" value={row.is_active ? 'Active' : 'Inactive'} /></td><td>{formatDateTime(row.last_login)}</td>
-        {admin && <td><div className="account-actions"><button className="secondary" onClick={() => edit(row)}>{t('Edit')}</button>
-          <button className="secondary delete-action" onClick={() => { setDeleting(row); setNotice(''); }}>{t('Delete')}</button></div></td>}
+        {admin && <td><div className="account-actions"><button className="secondary" onClick={() => edit(row)}><Icon name="edit" />{t('Edit')}</button>
+          <button className="secondary delete-action" onClick={() => { setDeleting(row); setNotice(''); }}><Icon name="trash" />{t('Delete')}</button></div></td>}
       </tr>)}</tbody></table></div>
     <div className="account-pagination"><button className="secondary" disabled={current === 0} onClick={() => setPage(current - 1)}>{t('Previous')}</button>
       <span>{t('Page')} {current + 1} / {last + 1}</span><button className="secondary" disabled={current === last} onClick={() => setPage(current + 1)}>{t('Next')}</button></div>

@@ -1590,10 +1590,6 @@ tbody tr:hover {
   margin: 0;
   line-height: 1.2;
 }
-.page-header p {
-  margin: 7px 0 0;
-  font-size: 13px;
-}
 .source-filter {
   min-width: 160px;
   font-size: 11px;
@@ -2352,7 +2348,6 @@ footer {
 .navigation-content { margin-left: 224px; min-width: 0; }
 .collapsed .navigation-content { margin-left: 68px; }
 .navigation-content > main { padding: 0 26px 26px; min-width: 0; }
-.navigation-breadcrumb { padding: 18px 26px 8px; font-size: 12px; color: var(--muted); }
 .shell.operator-navigation .nav-group { position: relative; margin: 4px 0; }
 .shell.operator-navigation .nav-group-trigger { font-weight: 650; }
 .shell.operator-navigation nav button { min-width: 0; max-width: 100%; }
@@ -2381,7 +2376,6 @@ footer {
   .operator-navigation.collapsed .nav-submenu { position: static; width: auto; padding: 0 0 0 16px; box-shadow: none; border: 0; }
   .shell.operator-navigation.collapsed nav > button, .shell.operator-navigation.collapsed .nav-group-trigger { justify-content: flex-start; }
   .navigation-content > main { padding: 0 14px 20px; }
-  .navigation-breadcrumb { padding: 14px 14px 8px; }
   .topbar-actions { gap: 4px; }
   .user-trigger > span:first-of-type { max-width: 90px; }
 }

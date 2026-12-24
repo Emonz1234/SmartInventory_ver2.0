@@ -31,7 +31,7 @@ import Inventory from "./Inventory.jsx";
 import { routeFilters, routeFromPath, routePath } from "./routes.js";
 import OperationsDashboard from "./OperationsDashboard.jsx";
 import StockWizard from "./StockWizard.jsx";
-import Navigation from "./Navigation.jsx";
+import Navigation, { menuEntry } from "./Navigation.jsx";
 import { Categories, WarehouseOverview } from "./CatalogManagement.jsx";
 import { DeviceTree, IPCDeviceTree, deviceStatus } from "./DeviceViews.jsx";
 import RackCommands from "./RackCommands.jsx";
@@ -41,6 +41,8 @@ import {
   SourceBadge,
   DataTable,
   PageHeader,
+  HeaderSlot,
+  Icon,
   KpiCard,
   LoadingState,
   ConfirmButton,
@@ -265,62 +267,12 @@ const number = (name, optional = false) => ({ name, type: "number", optional });
 function App() {
   const language = useLanguage();
   const text = (vi, en) => (language === "en" ? en : vi);
+  // Pages reached from another page; the others take their name from the menu.
   const pageLabels = {
     Dashboard: text("Tổng quan", "Overview"),
-    "IPC Devices": "IPC",
-    Inventory: text("Sản phẩm", "Products"),
+    Racks: text("Giá", "Racks"),
     "Warehouse Overview": text("Tổng quan kho", "Warehouse overview"),
-    Categories: text("Danh mục", "Categories"),
-    "Stock Operations": text("Nhập / Xuất", "Receive / Issue"),
-    Transactions: text("Lịch sử giao dịch", "Transaction history"),
-    Cabinets: "Cabinets",
-    Racks: "Racks",
-    Sync: text("Đồng bộ", "Synchronization"),
-    "Audit Logs": text("Nhật ký hệ thống", "System logs"),
-    Environment: text("Môi trường", "Environment"),
-    Alarms: text("Cảnh báo", "Alerts"),
-    Users: text("Người dùng", "Users"),
-    "Roles & Permissions": text("Phân quyền", "Permissions"),
-    Settings: text("Cấu hình", "Settings"),
     "Storage Map": text("Vị trí kho", "Storage map"),
-  };
-  const descriptions = {
-    Dashboard: text(
-      "Tình trạng hệ thống và các việc cần xử lý.",
-      "System status and your next actions.",
-    ),
-    Inventory: text(
-      "Tìm hàng, xem vị trí và thực hiện nhập/xuất.",
-      "Find products, inspect locations and receive or issue stock.",
-    ),
-    "Stock Operations": text(
-      "Theo dõi từng bước, xác nhận bằng kết quả thực tế.",
-      "Follow each step and confirm the actual outcome.",
-    ),
-    "IPC Devices": text(
-      "Kết nối, đồng bộ và thiết bị do từng IPC quản lý.",
-      "Connectivity, synchronization and devices managed by each IPC.",
-    ),
-    Cabinets: text(
-      "Chọn tủ và rack cần kiểm tra hoặc vận hành.",
-      "Choose a cabinet and rack to inspect or operate.",
-    ),
-    Racks: text(
-      "Trạng thái của từng rack, ưu tiên vấn đề cần xử lý.",
-      "Individual rack status and issues that need attention.",
-    ),
-    Sync: text(
-      "Kiểm tra IPC chưa đồng bộ trước khi vận hành.",
-      "Review unsynchronized IPCs before operating.",
-    ),
-    Alarms: text(
-      "Xem vị trí bị ảnh hưởng và xác nhận đã tiếp nhận cảnh báo.",
-      "Review affected locations and acknowledge alerts.",
-    ),
-    Transactions: text(
-      "Tra cứu kết quả và thời gian của giao dịch kho.",
-      "Review stock transaction outcomes and times.",
-    ),
   };
   const [session, setSession] = useState(null),
     [page, setPage] = useState(() => {
@@ -359,7 +311,7 @@ function App() {
       }
     }),
     [version, setVersion] = useState(0);
-  const [inventoryToolbarTarget, setInventoryToolbarTarget] = useState(null);
+  const [headerSlot, setHeaderSlot] = useState(null);
   const [lookup, setLookup] = useState({}),
     [master, setMaster] = useState("shelves"),
     [edit, setEdit] = useState(false),
@@ -649,7 +601,10 @@ function App() {
           String(row.request_key || row.id) === String(filters.transaction_id)),
     );
   const permission = pages.find((p) => p[0] === page)[2];
+  const { group, entry } = menuEntry(page, filters.ui_mode);
+  const pageName = entry ? text(entry.vi, entry.en) : pageLabels[page];
   return (
+    <HeaderSlot.Provider value={headerSlot}>
     <Navigation
       session={session}
       page={page}
@@ -668,19 +623,13 @@ function App() {
     >
       <main className={page === "Dashboard" ? "server-overview" : undefined}>
         <PageHeader
-          title={pageLabels[page] || uiText(page)}
-          description={
-            descriptions[page] ||
-            text(
-              "Tra cứu và quản lý dữ liệu theo quyền được cấp.",
-              "Review and manage data within your permissions.",
-            )
-          }
+          title={pageName}
+          group={group && text(group[1], group[0])}
         >
           <label className="source-filter">
-            {" "}
-            {uiText("Nguồn dữ liệu")}{" "}
+            {uiText("Nguồn dữ liệu")}
             <select
+              className={`source-${source.toLowerCase()}`}
               value={source}
               onChange={(e) => {
                 setSource(e.target.value);
@@ -690,29 +639,20 @@ function App() {
                 setFilters({});
               }}
             >
-              <option value="REAL">{uiText("[REAL] Thực tế")}</option>
-              <option value="SIMULATION">{uiText("[SIM] Mô phỏng")}</option>
-              <option value="ALL">{uiText("ALL · Tất cả")}</option>
+              <option value="ALL">{text("Thực tế và mô phỏng", "Real and simulation")}</option>
+              <option value="REAL">{text("Chỉ dữ liệu thực tế", "Real data only")}</option>
+              <option value="SIMULATION">{text("Chỉ dữ liệu mô phỏng", "Simulation only")}</option>
             </select>
           </label>
-        </PageHeader>
-        <div className="toolbar">
-          <span>
-            <Badge source={source} />{" "}
-            {source === "REAL"
-              ? uiText("Ưu tiên dữ liệu thực tế")
-              : source === "SIMULATION"
-                ? uiText("Dữ liệu mô phỏng")
-                : uiText("Thực tế trước, mô phỏng sau")}
-          </span>
-          {page === "Inventory" ? <div className="inventory-header-actions" ref={setInventoryToolbarTarget} /> : <button
+          <button
             className="secondary"
             onClick={() => setVersion((v) => v + 1)}
           >
-            {" "}
-            {uiText("Làm mới")}{" "}
-          </button>}
-        </div>
+            <Icon name="sync" />
+            {uiText("Làm mới")}
+          </button>
+          <div className="page-actions" ref={setHeaderSlot} />
+        </PageHeader>
         {error && (
           <div role="alert" className="error">
             <strong>
@@ -720,7 +660,7 @@ function App() {
                 "Không thể cập nhật màn hình",
                 "Could not update this page",
               )}
-              : {pageLabels[page]}
+              : {pageName}
             </strong>
             <p>{errorText(error)}</p>
             <p>
@@ -885,7 +825,6 @@ function App() {
             )}
             {page === "Sync" && can("ipc.view") && (
               <section>
-                <h2>{text("Trạng thái đồng bộ IPC", "IPC synchronization")}</h2>
                 <p className="muted">
                   {text(
                     "Đồng bộ phản ánh xác nhận dữ liệu của IPC, không phải xác nhận hoàn tất giao dịch.",
@@ -1247,19 +1186,6 @@ function App() {
             )}
             {page === "Environment" && (
               <section className="environment-panel">
-                <header className="environment-heading">
-                <h2>
-                  {filters.ui_mode === "history"
-                    ? text("Lịch sử đo", "Measurement history")
-                    : filters.ui_mode === "sensors"
-                      ? text("Cảm biến", "Sensors")
-                      : text("Tổng quan môi trường", "Environment overview")}
-                </h2>
-                <p className="muted">{text(
-                  "Theo dõi số đo gần nhất và lịch sử theo IPC, tủ, rack và khoảng thời gian đã chọn.",
-                  "Monitor latest readings and history for the selected IPC, cabinet, rack and time range.",
-                )}</p>
-                </header>
                 <Form
                   fields={[
                     {
@@ -1351,13 +1277,6 @@ function App() {
             )}
             {page === "Alarms" && (
               <section>
-                <h2>
-                  {filters.ui_mode === "maintenance"
-                    ? text("Bảo trì", "Maintenance")
-                    : filters.ui_mode === "environment"
-                      ? text("Cảnh báo môi trường", "Environmental alerts")
-                      : text("Cảnh báo & sự cố", "Alerts & incidents")}
-                </h2>
                 {filters.ui_mode === "maintenance" && (
                   <p className="muted">
                     {text(
@@ -1443,6 +1362,7 @@ function App() {
                           </button>
                           {can("alarm.acknowledge", r.source_type) && (
                             <button
+                              className="secondary"
                               disabled={
                                 !!r.acknowledged_at ||
                                 busy ||
@@ -1520,7 +1440,6 @@ function App() {
             )}
             {page === "Inventory" && (
               <Inventory
-                toolbarTarget={inventoryToolbarTarget}
                 api={api}
                 source={source}
                 setSource={setSource}
@@ -1534,7 +1453,6 @@ function App() {
             {page === "Storage Map" && (
               <>
                 <section>
-                  <h2>{uiText("Vị trí lưu trữ")}</h2>
                   <p className="legend">
                     {uiText("○ Empty · ● Occupied · ▣ Reserved")}
                   </p>
@@ -1655,7 +1573,6 @@ function App() {
             )}
             {page === "Audit Logs" && (
               <section>
-                <h2>{uiText("Nhật ký kiểm toán")}</h2>
                 <RecordBrowser rows={rows} kind="audit" />
               </section>
             )}
@@ -1689,6 +1606,7 @@ function App() {
         </footer>
       </main>
     </Navigation>
+    </HeaderSlot.Provider>
   );
 }
 function permissionLabel(permission, language) {

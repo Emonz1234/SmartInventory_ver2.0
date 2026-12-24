@@ -56,7 +56,7 @@ const roles = { Admin: [...common, ...technical, ...stock, 'user.view', 'user.ma
       assert.equal(await group('Access').count(), startingRole === 'Admin' ? 1 : 0);
       assert.equal(await group('Inventory').count(), startingRole === 'Operator' ? 0 : 1);
       assert.equal(await group('Devices').count(), startingRole === 'Storekeeper' ? 0 : 1);
-      assert.equal(await group('Configuration').count(), startingRole === 'Storekeeper' ? 0 : 1);
+      assert.equal(await group('System settings').count(), startingRole === 'Storekeeper' ? 0 : 1);
       if (startingRole === 'Admin') {
         await openGroup('Access');
         await nav.getByRole('button', { name: 'Roles & permissions', exact: true }).click();
@@ -80,7 +80,7 @@ const roles = { Admin: [...common, ...technical, ...stock, 'user.view', 'user.ma
         await page.evaluate(() => window.dispatchEvent(new Event('focus')));
         await group('Inventory').waitFor();
         await group('Devices').waitFor({ state: 'hidden' });
-        assert.equal(await group('Configuration').count(), 0);
+        assert.equal(await group('System settings').count(), 0);
       }
       assert.deepEqual(errors, []);
       await page.close();

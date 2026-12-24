@@ -389,9 +389,11 @@ export default function StockWizard({
   const SuccessContainer = embedded ? "div" : "dialog";
   return (
     <section className="stock-wizard">
-      <h2>
-        {text("Nhập / xuất theo từng bước", "Receive / issue step by step")}
-      </h2>
+      {embedded && (
+        <h2>
+          {text("Nhập / xuất theo từng bước", "Receive / issue step by step")}
+        </h2>
+      )}
       {workflow.attempted && workflow.source !== source && (
         <p className="notice">
           {text(
@@ -451,7 +453,7 @@ export default function StockWizard({
                   {["PUT", "PICK"].map((kind) => (
                     <button
                       key={kind}
-                      className={workflow.kind === kind ? "" : "secondary"}
+                      className={workflow.kind === kind ? "active" : "secondary"}
                       onClick={() => update({ kind })}
                     >
                       {kind === "PUT"
