@@ -5,7 +5,7 @@ from django.db.models import Sum
 from .models import Device, Bin, Stock, Item, InventoryTransaction, AuditLog, Operation
 from .permissions import require, source, allowed
 from django.core.exceptions import PermissionDenied
-from .services import refresh
+from .services import refresh, online
 
 
 @transaction.atomic
@@ -100,6 +100,11 @@ def transact(user, data):
     for location, delta in [(origin, -qty), (target, qty)]:
         if location is None:
             continue
+        # Offline, the edge may hold goods movements the Server has not seen. A device that never
+        # synchronized has none, so initial stock can be entered; so can stock of a disabled device.
+        device = location.shelf.rack.cabinet.device
+        if device and device.enabled and (device.last_seen or device.acknowledged_revision) and not online(device):
+            raise ValueError("The IPC managing this location is offline; reconnect it before changing stock")
         if (
             Operation.objects.filter(bin=location)
             .exclude(state__in=["confirmed", "failed", "cancelled"])

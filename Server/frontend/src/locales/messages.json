@@ -4687,6 +4687,46 @@
     "Không thể giữ rack mở khi chưa có bằng chứng điểm cuối OPEN thành công",
     "Cannot keep a rack open without successful OPEN endpoint evidence"
   ],
+  "The IPC managing this location is offline; reconnect it before changing stock": [
+    "IPC quản lý vị trí này đang ngoại tuyến; kết nối lại trước khi thay đổi tồn kho",
+    "The IPC managing this location is offline; reconnect it before changing stock"
+  ],
+  "Command is not awaiting a goods confirmation": [
+    "Lệnh không ở trạng thái chờ xác nhận hàng hóa",
+    "Command is not awaiting a goods confirmation"
+  ],
+  "Another outcome was already sent to the Server": [
+    "Đã gửi một kết quả khác lên Server",
+    "Another outcome was already sent to the Server"
+  ],
+  "Command has not completed on the device": [
+    "Thiết bị chưa hoàn tất lệnh",
+    "Command has not completed on the device"
+  ],
+  "Account is no longer active": [
+    "Tài khoản không còn hoạt động",
+    "Account is no longer active"
+  ],
+  "Account no longer has permission to confirm inventory": [
+    "Tài khoản không còn quyền xác nhận hàng hóa",
+    "Account no longer has permission to confirm inventory"
+  ],
+  "Invalid operator grant": [
+    "Thông tin cấp quyền của người xác nhận không hợp lệ",
+    "Invalid operator grant"
+  ],
+  "Operator grant does not match the confirmation": [
+    "Thông tin cấp quyền không khớp với người xác nhận",
+    "Operator grant does not match the confirmation"
+  ],
+  "Stock record no longer exists": [
+    "Bản ghi tồn kho không còn tồn tại",
+    "Stock record no longer exists"
+  ],
+  "Close the cabinet only after your own receive/issue operation is confirmed": [
+    "Chỉ đóng tủ sau khi giao dịch nhập, xuất của bạn đã được xác nhận",
+    "Close the cabinet only after your own receive/issue operation is confirmed"
+  ],
   "Bin code already exists": [
     "Mã ô chứa đã tồn tại",
     "Bin code already exists"

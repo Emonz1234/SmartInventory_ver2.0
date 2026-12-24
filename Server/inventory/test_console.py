@@ -213,6 +213,29 @@ class ConsoleTests(TestCase):
         self.assertEqual(out.device_id, d.pk)
         self.assertEqual(out.body["payload"]["rack_id"], r.pk)
 
+    def test_stock_change_needs_the_managing_ipc_online(self):
+        d, _, a, b = self.targets["IPC"]
+        data = {"kind": "INBOUND", "quantity": 5, "item_id": self.item.pk, "to_location_id": a.pk,
+                "note": "Counted", "request_key": "online"}
+        self.assertEqual(self.post("inventory-transactions", data).status_code, 201)
+        for last_seen in (timezone.now() - timedelta(minutes=5), None):
+            Device.objects.filter(pk=d.pk).update(last_seen=last_seen)
+            for change in ({"target": a}, {"kind": "OUTBOUND", "origin": a}, {"kind": "ADJUST", "target": a},
+                           {"kind": "MOVE", "origin": a, "target": b}):
+                response = self.tx(change.get("kind", "INBOUND"), 1, **{k: v for k, v in change.items() if k != "kind"})
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertIn("offline", response.json()["error"])
+            # Repeating a request that already succeeded still returns its entry.
+            self.assertEqual(self.post("inventory-transactions", data).status_code, 201)
+        self.assertEqual(Stock.objects.get(bin=a).quantity, 5)
+        # The other device is online and unaffected.
+        self.assertEqual(self.tx("INBOUND", 1, target=self.targets["IPCSIM"][2]).status_code, 201)
+        # Never synchronized (initial stock entry) or deliberately disabled.
+        Device.objects.filter(pk=d.pk).update(last_seen=None, acknowledged_revision=0)
+        self.assertEqual(self.tx("INBOUND", 1, target=a).status_code, 201)
+        Device.objects.filter(pk=d.pk).update(acknowledged_revision=1, enabled=False)
+        self.assertEqual(self.tx("INBOUND", 1, target=a).status_code, 201)
+
     def test_inventory_move_borrow_return_adjust_and_idempotency(self):
         _, _, a, b = self.targets["IPC"]
         response = self.tx("INBOUND", 10, target=a)

@@ -59,6 +59,7 @@ IPC và IPCSIM chạy cùng mã, phân biệt bằng `DEVICE_TYPE`. Dữ liệu 
 
 - Mỗi thiết bị có một `revision`. Dữ liệu liên quan thay đổi thì Server gửi `sync.delta`; thiếu chuỗi thì gửi `sync.full` theo lô 200 bản ghi, có mã kiểm tra.
 - Server chỉ nhận lệnh mới khi thiết bị trực tuyến, đã xác nhận đúng revision và Serial đang kết nối.
+- Server chỉ nhận thay đổi tồn kho trực tiếp khi IPC quản lý vị trí đang trực tuyến, trừ IPC chưa từng đồng bộ hoặc đã bị tắt.
 - Khi kết nối lại: gửi giao dịch đã hoàn tất theo thứ tự → Server áp dụng hoặc báo CONFLICT → sau đó mới nhận dữ liệu mới. Một giao dịch lỗi ở đầu hàng sẽ giữ các giao dịch sau.
 
 ## 6. Xác thực tại IPC
