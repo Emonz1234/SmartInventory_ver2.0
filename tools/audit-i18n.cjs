@@ -10,6 +10,8 @@ function scan(folder) {
     if (entry.isDirectory()) scan(file);
     else if (/\.[jt]sx$/.test(file)) {
       const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+      // This file's own t(vi, en) helper carries both languages inline.
+      const inline = /\bt = \(vi, en\)/.test(source.text);
       function add(node, kind, value) {
         if (kind !== 'translation') value = value.replace(/\s+/g, ' ').trim();
         if (!/[A-Za-zÀ-ỹ]{2}/.test(value)) return;
@@ -18,7 +20,7 @@ function scan(folder) {
       function visit(node) {
         if (ts.isJsxText(node)) add(node, 'jsx', node.text);
         if (ts.isJsxAttribute(node) && ['title','label','placeholder','aria-label','helperText','alt'].includes(node.name.text) && node.initializer && ts.isStringLiteral(node.initializer)) add(node, 'attribute', node.initializer.text);
-        if (ts.isCallExpression(node) && ['t','uiText','localeText','localeTemplate','sharedText','errorText','statusText'].includes(node.expression.getText(source)) && node.arguments[0] && ts.isStringLiteral(node.arguments[0])) add(node, 'translation', node.arguments[0].text);
+        if (ts.isCallExpression(node) && !(inline && node.expression.getText(source) === 't') && ['t','uiText','localeText','localeTemplate','sharedText','errorText','statusText'].includes(node.expression.getText(source)) && node.arguments[0] && ts.isStringLiteral(node.arguments[0])) add(node, 'translation', node.arguments[0].text);
         ts.forEachChild(node, visit);
       }
       visit(source);

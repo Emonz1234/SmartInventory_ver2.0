@@ -53,7 +53,7 @@ class InterfaceLocaleTests(TestCase):
         errors = []
         for language in ('vi', 'en'):
             self.client.cookies['django_language'] = language
-            response = self.client.post('/api/users', {'username': 'validation-user', 'password': '1', 'role': 'Operator'}, content_type='application/json')
+            response = self.client.post('/api/users', {'username': 'validation-user', 'password': '1', 'role': 'Operator', 'admin_password': 'Locale-password-927!'}, content_type='application/json')
             self.assertEqual(response.status_code, 400)
             errors.append(response.json()['error'])
             self.assertIn('This password', errors[-1])

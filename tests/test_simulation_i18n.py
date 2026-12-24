@@ -41,7 +41,9 @@ def test_catalog_has_both_languages_and_matching_placeholders():
     for key, pair in i18n.MESSAGES.items():
         assert isinstance(pair, list) and len(pair) == 2, key
         assert all(isinstance(value, str) and value.strip() for value in pair), key
-        expected = set(re.findall(r'\{\d+\}', key))
+        # Symbolic keys (productFilter.count) hold no text: compare the two languages instead.
+        symbolic = re.fullmatch(r'[a-z]\w*(\.\w+)+', key)
+        expected = set(re.findall(r'\{\d+\}', pair[0] if symbolic else key))
         for text in pair:
             actual = set(re.findall(r'\{\d+\}', text))
             # The optional English plural suffix has no Vietnamese counterpart.

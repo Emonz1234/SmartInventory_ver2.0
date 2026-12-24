@@ -118,6 +118,9 @@ class BrokerIntegration(TransactionTestCase):
                     self.assertEqual([r["data"]["id"] for r in edge.store.records() if r["kind"]=="rack"],[rack.pk])
                 edge,device,rack,bin_obj,writes = edges[1]
                 op = create_operation(user,dict(device_id=device.pk,rack_id=rack.pk,item_id=item.pk,bin_id=bin_obj.pk,kind="PICK",quantity=2,request_key="mqtt-operation"))
+                wait(lambda: edge.pending_approvals())
+                self.assertEqual(writes, [])
+                edge.decide_approval(str(op.pk), True)
                 wait(lambda:Operation.objects.get(pk=op.pk).state=="sent")
                 self.assertEqual(len(writes),1)
                 # Simulate lost application ACK: replay exactly the same command from durable outbox.
@@ -125,7 +128,8 @@ class BrokerIntegration(TransactionTestCase):
                 wait(lambda: not Outbox.objects.filter(channel="command",device=device,acknowledged=False).exists())
                 self.assertEqual(len(writes),1)
                 wait(lambda: Operation.objects.get(pk=op.pk).execution_state == 'completed')
-                confirm_operation(user,op.pk,"Two pieces counted by operator")
+                edge.confirm_goods(user.pk, str(op.pk), True, "Two pieces counted by operator")
+                wait(lambda: Operation.objects.get(pk=op.pk).state == 'confirmed')
                 wait(lambda:edge.store.revision()==Device.objects.get(pk=device.pk).revision)
                 def finalized():
                     with edge.store.transaction() as db:

@@ -94,7 +94,7 @@ class ServerCommandIntegration(TransactionTestCase):
                     self.fail('Timed out waiting for actual Simulation/MQTT evidence')
                 wait(lambda: edge.synced and Device.objects.get(pk=device.pk).acknowledged_revision > 0)
                 edge.recovery.poll()
-                pump()
+                wait(lambda: Device.objects.get(pk=device.pk).simulation_groups == [1])
                 client = Client()
                 client.force_login(user)
                 rack = racks[2]
@@ -134,11 +134,11 @@ class ServerCommandIntegration(TransactionTestCase):
                 response = request('OPEN', 'interlocked')
                 self.assertEqual(response.status_code, 201)
                 op = Operation.objects.get(pk=response.json()['id'])
-                wait(lambda: Operation.objects.get(pk=op.pk).state == 'uncertain')
-                self.assertNotEqual(Operation.objects.get(pk=op.pk).execution_state, 'completed')
+                # Refused before any Serial write, so the Server releases the command by itself.
+                wait(lambda: Operation.objects.get(pk=op.pk).state == 'failed')
+                self.assertEqual(Operation.objects.get(pk=op.pk).execution_state, 'rejected')
                 row = client.get('/api/operations?source_type=SIMULATION').json()[0]
                 self.assertTrue(row['error'])
-                confirm_operation(user, op.pk, 'Simulation interlock rejected command; no completion', False)
                 # Offline and disconnected-Serial admission remain blocked.
                 edge.client.disconnect()
                 eventually(lambda: not edge.connected)

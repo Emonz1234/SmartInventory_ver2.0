@@ -4727,6 +4727,14 @@
     "Chỉ đóng tủ sau khi giao dịch nhập, xuất của bạn đã được xác nhận",
     "Close the cabinet only after your own receive/issue operation is confirmed"
   ],
+  "Last Updated": [
+    "Cập nhật lần cuối",
+    "Last updated"
+  ],
+  "Shelf": [
+    "Tầng",
+    "Shelf"
+  ],
   "Bin code already exists": [
     "Mã ô chứa đã tồn tại",
     "Bin code already exists"

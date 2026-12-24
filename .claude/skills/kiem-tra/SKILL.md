@@ -57,7 +57,9 @@ pio run -d ESP32/slave -e slave_2 -e slave_3
 
 Thêm file `Server/inventory/test_*.py` mới thì đưa vào S1, S2 hoặc S3; ba nhóm phải phủ đủ các module.
 
-Thời gian khi chạy song song: E1 khoảng 30 giây; E2, S1, S2, S3 khoảng 1 phút mỗi nhóm; F khoảng 1 phút mỗi env. Số test: E1 241, E2 221, S1 64, S2 55, S3 45.
+Thời gian khi chạy song song: E1 khoảng 30 giây; E2, S1, S2, S3 khoảng 1 phút mỗi nhóm; F khoảng 1 phút mỗi env. Số test: E1 244, E2 221, S1 74, S2 57, S3 45.
+
+6 test bị bỏ qua cần PostgreSQL và broker thử. Chạy khi sửa khóa hoặc MQTT: mở một container `postgres:16` tạm (không dùng cơ sở dữ liệu trong `deploy/`), đặt `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_PASSWORD`, `DJANGO_SECRET_KEY`, `MQTT_INTEGRATION=1`, bỏ `SERVER_TEST_SQLITE`, rồi chạy `test_concurrency`, `test_server_commands`, `test_mqtt_integration`. `test_process_integration` viết theo luồng cũ, chưa đạt.
 
 Test Node: `node tests/<tên>.cjs`. `ipcsim_inventory_workflow_browser` và `ipcsim_fault_recovery_browser` cần đặt `TEST_PYTHON=.venv\Scripts\python.exe` và `PYTHONPATH` là thư mục gốc. Tệp `*_browser.cjs` cần Playwright trong `.tools/ui` và phần lớn đọc `dist/` có sẵn, nên phải build lại trước thì kết quả mới phản ánh mã vừa sửa. Báo trước khi ghi đè `dist/`. `ipcsim_ventilation_browser` cần chạy trước `npx vite preview --port 3001 --host 127.0.0.1` trong `IPCSIM/frontend`. `edge_browser`, `server_browser`, `mqtt_broker` do test tích hợp của Server gọi, không chạy riêng.
 
@@ -65,15 +67,15 @@ Test giao diện chỉ để bảo vệ quyền, gửi lệnh, nhập xuất và
 
 ## Kết quả nền
 
-Windows, 22/12/2026, đo tại commit `6f497ad6`, cập nhật sau khi giao diện IPC build được. Các lỗi dưới đây có từ trước:
+Windows, 22/12/2026, đo tại commit `6f497ad6`, cập nhật sau khi giao diện IPC build được. Cập nhật 24/12/2026: không còn lỗi nền.
 
 | Nhóm | Kết quả | Test lỗi |
 |---|---|---|
-| E1 + E2 | 460 đạt, 2 lỗi | `test_launchers.py::test_both_launchers_use_shared_api_and_database`; `test_simulation_i18n.py::test_catalog_has_both_languages_and_matching_placeholders` |
-| S1 + S2 + S3 | 176 test, 1 không đạt, 6 bỏ qua | `test_ui_locale` … `test_api_password_validation_remains_stable_under_both_cookies` |
+| E1 + E2 | 465 đạt | |
+| S1 + S2 + S3 | 176 test, 6 bỏ qua | |
 | U1 | Đạt | |
 | U2 | Đạt | |
-| L | `check-i18n.cjs` lỗi | Khóa `productFilter.count` |
+| L | Đạt | |
 | F | Đạt | |
 | Node | 16/16 tệp chạy độc lập đạt (Linux, Chrome) | |
 
