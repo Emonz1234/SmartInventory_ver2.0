@@ -11,7 +11,7 @@ from ipc_core.app.database.database import Base
 from ipc_core.app.database.models import inventory, environment, runtime as runtime_models, auth, system
 from ipc_core.runtime import Runtime
 from ipc_core.protocol import envelope, encode, topic, checksum
-from ipc_core.projection import project
+from ipc_core.snapshot_tables import project
 from ipc_core.sync_service import transaction_payload
 from .models import Device, Cabinet, Rack, Shelf, Bin, Item, Stock, Outbox, PhysicalTransaction, Ledger
 from .services import refresh, full_snapshot

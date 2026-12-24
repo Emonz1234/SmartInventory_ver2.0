@@ -3,7 +3,7 @@ import pytest
 from sqlalchemy import create_engine
 from ipc_core.app.database.database import Base
 from ipc_core.app.database.models import inventory, runtime, environment, auth, system
-from ipc_core.projection import project
+from ipc_core.snapshot_tables import project
 from ipc_core.store import Store
 from ipc_core.protocol import envelope, checksum
 

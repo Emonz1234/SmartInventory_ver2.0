@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from ipc_core.app.database.database import get_db
 from ipc_core.app.schemas.inventory import BinCreate, BinOut, BinUpdate
-from ipc_core.app.services.inventory.inventory_service import InventoryService
+from ipc_core.app.services.inventory.stock_api_service import InventoryService
 
 router = APIRouter(prefix="/api", tags=["bins"])
 

@@ -259,7 +259,7 @@ def test_local_device_command_api_needs_no_server_but_checks_permission(store):
     }]))
     sent = []
     from ipc_core.auth_service import AuthService
-    from ipc_core.local_repository import LocalRepository
+    from ipc_core.transaction_journal import LocalRepository
     import threading
     with store.transaction() as db:
         for uid, permissions in ((1, ['cabinet.control']), (2, [])):

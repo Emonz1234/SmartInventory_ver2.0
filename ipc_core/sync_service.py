@@ -1,7 +1,7 @@
 """Reconnect barrier: handshake -> ordered journal replay -> ACK -> master reconcile."""
 import time
 from uuid import uuid4
-from ipc_core.local_repository import LocalRepository, now
+from ipc_core.transaction_journal import LocalRepository, now
 from ipc_core.protocol import envelope, checksum
 
 

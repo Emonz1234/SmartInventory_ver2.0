@@ -22,7 +22,7 @@ const uiText = (value: string, ...args: any[]) => {
 }
 
 
-export const Cabinets = () => {
+export const SimulationCabinets = () => {
   useLanguage();
   const [selectedGroup, setSelectedGroup] = useState(0)
   const q = useQuery({

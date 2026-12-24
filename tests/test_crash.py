@@ -1,7 +1,7 @@
 import subprocess
 import sys
 from ipc_core.store import Store
-from test_edge import snapshot
+from test_edge_runtime import snapshot
 
 
 def test_process_death_during_apply_recovers_previous_revision(tmp_path):

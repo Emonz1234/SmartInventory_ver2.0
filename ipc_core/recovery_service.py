@@ -4,7 +4,7 @@ import math
 import time
 from uuid import uuid4
 from ipc_core.protocol import canonical
-from ipc_core.local_repository import now
+from ipc_core.transaction_journal import now
 
 LOCKED = {'ERROR', 'RECOVERING', 'STOPPED', 'COMMUNICATION_LOST'}
 

@@ -14,9 +14,9 @@ from ipc_core.app.schemas.inventory import InventoryItemOut
 from ipc_core.app.schemas.inventory import LocationStockOut
 from ipc_core.app.schemas.inventory import TransactionCreate
 from ipc_core.app.schemas.inventory import TransactionOut
-from ipc_core.app.services.inventory.inventory_service import InventoryService
+from ipc_core.app.services.inventory.stock_api_service import InventoryService
 from ipc_core.app.services.inventory.item_service import ItemService
-from ipc_core.app.services.inventory.transaction_service import TransactionService
+from ipc_core.app.services.inventory.transaction_api_service import TransactionService
 
 router = APIRouter(prefix="/api", tags=["inventory"])
 

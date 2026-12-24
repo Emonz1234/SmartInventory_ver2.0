@@ -6,7 +6,7 @@ confirmation separate from command delivery.
 """
 import json
 from uuid import uuid4
-from ipc_core.local_repository import LocalRepository, now
+from ipc_core.transaction_journal import LocalRepository, now
 from ipc_core import inventory_service
 
 

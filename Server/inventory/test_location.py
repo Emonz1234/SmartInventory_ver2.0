@@ -72,7 +72,7 @@ class LocationIdentityTests(TestCase):
         from ipc_core.app.database.database import Base
         from ipc_core.app.database.models import inventory, runtime, environment, auth, system
         from ipc_core.store import Store
-        from ipc_core.projection import project
+        from ipc_core.snapshot_tables import project
         from ipc_core.protocol import envelope, checksum
         device = Device.objects.get(pk='IPCSIM01')
         records = [r for r in records_for(device) if r['kind'] not in ['auth']]

@@ -1,5 +1,5 @@
 export { Dashboard } from './Dashboard'
-export { Cabinets } from './Cabinets'
+export { SimulationCabinets } from './SimulationCabinets'
 export { CabinetDetail } from './CabinetDetail'
 export { Transactions } from './Transactions'
 export { Breakdown } from './Breakdown'

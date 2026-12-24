@@ -40,7 +40,7 @@ class Store:
             db.execute("INSERT OR IGNORE INTO edge_identity VALUES(1,?,?)", (device_id, device_type))
             if 'sent_at' not in {r[1] for r in db.execute('PRAGMA table_info(edge_outbox)')}:
                 db.execute('ALTER TABLE edge_outbox ADD COLUMN sent_at REAL')
-            from ipc_core.local_repository import migrate
+            from ipc_core.transaction_journal import migrate
             migrate(db)
 
     def connect(self):
@@ -135,7 +135,7 @@ class Store:
         with self.transaction() as db:
             current = self.revision(dataset, db)
             if project:
-                from ipc_core.local_repository import LocalRepository
+                from ipc_core.transaction_journal import LocalRepository
                 floor = db.execute('SELECT COALESCE(max(server_revision),0) FROM local_transactions').fetchone()[0]
                 if not LocalRepository(self).can_pull(db) or rev < floor:
                     return 'deferred'
@@ -238,7 +238,7 @@ class Store:
                 body.update(cabinet_id=cabinet["id"], cabinet_code=cabinet.get("cabinet_code"), cabinet_index=cabinet.get("cabinet_index"))
             db.execute("INSERT INTO edge_operations(id,body,state,result) VALUES(?,?,?,NULL)",
                        (operation_id, canonical(body), "local_uncertain"))
-            from ipc_core.local_repository import now
+            from ipc_core.transaction_journal import now
             timestamp=now()
             db.execute('INSERT INTO edge_operation_times(id,created_at,updated_at) VALUES(?,?,?)', (operation_id,timestamp,timestamp))
 
@@ -279,7 +279,7 @@ class Store:
             if address is not None and str(address) != str(body.get("address")):
                 raise ValueError("Command Serial address differs from assigned rack")
             db.execute("INSERT INTO edge_operations VALUES(?,?,?,NULL)", (command_id, canonical(body), "uncertain"))
-            from ipc_core.local_repository import now
+            from ipc_core.transaction_journal import now
             timestamp=now()
             db.execute('INSERT INTO edge_operation_times(id,created_at,updated_at) VALUES(?,?,?)', (command_id,timestamp,timestamp))
         # Intent is durable BEFORE the side effect. A failed/partial write stays uncertain.

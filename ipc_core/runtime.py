@@ -5,7 +5,7 @@ import time
 from datetime import datetime, timezone
 from ipc_core.protocol import decode, encode, validate, topic, envelope, canonical
 from ipc_core.store import Store, RevisionGap
-from ipc_core.projection import project
+from ipc_core.snapshot_tables import project
 
 log = logging.getLogger(__name__)
 if not log.handlers:
@@ -178,7 +178,7 @@ class Runtime:
             held = db.execute("SELECT 1 FROM edge_command_approvals WHERE id=?", (command_id,)).fetchone()
             current = message.get("revision") == self.store.revision(db=db)
             if not held and current:
-                from ipc_core.local_repository import now
+                from ipc_core.transaction_journal import now
                 db.execute("INSERT INTO edge_command_approvals VALUES(?,?,?,?)",
                            (command_id, canonical(message), now(), "pending"))
         if not held and not current:

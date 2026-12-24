@@ -5,7 +5,7 @@ import { Alert, Box, CircularProgress, CssBaseline, Stack, ThemeProvider, Typogr
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 import { viVN, enUS } from '@mui/material/locale'
 import { InventoryWorkspace } from './pages/InventoryWorkspace'
-import { DeviceCabinets } from './pages/DeviceCabinets'
+import { CabinetsPage } from './pages/CabinetsPage'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Layout } from '@components/Layout/Layout'
 import { Dashboard, CabinetDetail, Transactions, Breakdown, Environment, Operation, System } from '@pages/index'
@@ -244,7 +244,7 @@ function App() {
             <Routes>
               <Route path="/" element={guardPage('/', <Dashboard />)} />
               <Route path="/inventory" element={guardPage('/inventory', <InventoryWorkspace session={operatorSession} permissions={operatorPermissions} onSessionExpired={expireOperatorSession} />)} />
-              <Route path="/cabinets" element={guardPage('/cabinets', <DeviceCabinets session={operatorSession} permissions={operatorPermissions} onSessionExpired={expireOperatorSession} />)} />
+              <Route path="/cabinets" element={guardPage('/cabinets', <CabinetsPage session={operatorSession} permissions={operatorPermissions} onSessionExpired={expireOperatorSession} />)} />
               <Route path="/cabinets/:id" element={guardPage('/cabinets/:id', <CabinetDetail session={operatorSession} permissions={operatorPermissions} onSessionExpired={expireOperatorSession} />)} />
               <Route path="/transactions" element={guardPage('/transactions', <Transactions session={operatorSession} onSessionExpired={expireOperatorSession} />)} />
               <Route path="/breakdown" element={guardPage('/breakdown', <Breakdown session={operatorSession} onSessionExpired={expireOperatorSession} />)} />

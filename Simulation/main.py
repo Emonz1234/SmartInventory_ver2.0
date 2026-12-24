@@ -2,11 +2,11 @@ from PyQt6 import QtCore
 from PyQt6.QtWidgets import QApplication, QMainWindow
 from PyQt6.QtCore import pyqtSignal
 try:
-    from .simulation_scroll import Ui_MainWindow
+    from .main_window import Ui_MainWindow
     from .virtual_serial.virtual_master_controller import MasterCom, MAX_RACK_NUMBER
     from .topology import GROUP_COUNT
 except ImportError:
-    from simulation_scroll import Ui_MainWindow
+    from main_window import Ui_MainWindow
     from virtual_serial.virtual_master_controller import MasterCom, MAX_RACK_NUMBER
     from topology import GROUP_COUNT
 from queue import Empty
