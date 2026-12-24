@@ -1,4 +1,20 @@
 {
+  "No reading in the last 15 seconds. Check the device connection.": [
+    "Chưa có số đo trong 15 giây gần nhất. Kiểm tra kết nối thiết bị.",
+    "No reading in the last 15 seconds. Check the device connection."
+  ],
+  "Smoke sensors": [
+    "Cảm biến khói",
+    "Smoke sensors"
+  ],
+  "{0}/{1} racks reporting": [
+    "{0}/{1} rack có số đo",
+    "{0}/{1} racks reporting"
+  ],
+  "Closed": [
+    "Đã đóng",
+    "Closed"
+  ],
   "Xem trạng thái từng tủ. Mở chi tiết để mở, đóng rack hoặc thông gió.": [
     "Xem trạng thái từng tủ. Mở chi tiết để mở, đóng rack hoặc thông gió.",
     "See the status of each cabinet. Open details to open, close or ventilate racks."
@@ -2340,7 +2356,7 @@
     "Connections are configured in the edge runtime environment. Manage the catalog on the Server."
   ],
   "Offline / Unknown": [
-    "mất kết nối / Chưa rõ",
+    "Mất kết nối / Chưa rõ",
     "Offline / Unknown"
   ],
   "No fresh online sensor data": [
