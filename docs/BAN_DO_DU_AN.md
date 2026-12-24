@@ -49,7 +49,7 @@ Firmware đang đặt `AutomaticMovementEnabled = false` nên bước 10 từ ch
 
 Sau 8b, đóng giá là một lệnh CLOSE riêng: `close_after_operation`.
 
-**Giới hạn hiện tại:** `events.command_result` từ ESP32 thiếu `state` nên Server từ chối ở bước 7. Server đang suy kết quả từ `STATE` trong `events.serial`, có thể sai: xem [TRANG_THAI.md](TRANG_THAI.md).
+Với IPC, Server chỉ dựa vào `events.command_result` để kết luận lệnh; `STATE` trong `events.serial` chỉ cập nhật trạng thái giá. Bản tin phải khớp `address`, `action`, `cabinet_index` của lệnh.
 
 ## 3. Nhập, xuất tại edge
 

@@ -94,7 +94,7 @@ def receive(route, raw):
             if execution is not None:
                 from .services import command_payload
                 expected = command_payload(op)
-                if (device.device_type != 'IPCSIM' or execution not in {'moving', 'completed', 'fault'}
+                if (execution not in {'moving', 'completed', 'fault'}
                     or payload.get('address') != expected['address'] or payload.get('action') != expected['action']
                     or payload.get('cabinet_index') != (expected['address']-1)//6+1 or state != 'sent'):
                     raise ValueError('Execution result does not match assigned command')
@@ -140,10 +140,11 @@ def receive(route, raw):
             RuntimeEvent.objects.create(device=device, message_id=message["message_id"], payload=payload)
             from .monitoring import ingest
             ingest(device, payload, message["timestamp"])
-            # Legacy Serial has no command_id. Correlate conservatively only after a
+            # The ESP32 reports events.command_result: a rack position never proves its command succeeded.
+            # Legacy Simulation Serial has no command_id. Correlate conservatively only after a
             # matching moving state, never from initial/idle endpoint snapshots.
             from datetime import datetime
-            operation = Operation.objects.filter(device=device, rack__address=address,
+            operation = None if device.device_type == 'IPC' else Operation.objects.filter(device=device, rack__address=address,
                 state__in=['queued', 'sent', 'uncertain']).select_related('rack').first()
             if operation and datetime.fromisoformat(message['timestamp']) >= operation.created_at:
                 expected = {'OPEN': 1, 'CLOSE': 2, 'VENTILATE': 3, 'LIGHT': 0}.get(operation.kind, 1)

@@ -478,11 +478,15 @@ class Runtime:
         else:
             return
         timestamp = datetime.now(timezone.utc).isoformat()
-        result = {'execution_state': execution, 'hardware_state': state, 'error': error, 'evidence': payload}
         with self.store.transaction() as db:
             row = db.execute('SELECT * FROM edge_operations WHERE id=?', (command_id,)).fetchone()
             if not row:
                 return
+            # Frames may name another rack of the sequence; the Server matches the commanded one.
+            body = json.loads(row['body'])
+            result = {'state': 'sent', 'execution_state': execution, 'address': body['address'],
+                      'action': body.get('action') or body.get('kind'), 'cabinet_index': (body['address'] - 1) // 6 + 1,
+                      'hardware_state': state, 'error': error, 'evidence': payload}
             previous = json.loads(row['result'] or '{}')
             if previous.get('execution_state') in {'completed','fault'}:
                 return

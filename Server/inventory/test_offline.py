@@ -381,3 +381,66 @@ class OfflineHardwareWorkflowTests(OfflineWorkflowTests):
                 {'hardware_command': 'OPEN', 'hardware_result': 'SUCCESS', 'command_id': f"{tx['transaction_id']}-OPEN"}),))
         _, ack = self.replay_one()
         self.assertEqual(ack['payload']['status'], 'CONFLICT')
+
+    def server_command(self, kind):
+        """Server command approved on the IPC and written to the (fake) Serial link."""
+        import time
+        from django.utils import timezone
+        from .services import create_operation
+        self.device.refresh_from_db()
+        Device.objects.filter(pk=self.device.pk).update(last_seen=timezone.now(), serial_connected=True,
+                                                        acknowledged_revision=self.device.revision)
+        self.edge.connected, self.edge.lease_until = True, time.time() + 30
+        with self.settings(HARDWARE_ENABLED=True):
+            op = create_operation(self.user, dict(device_id=self.device.pk, rack_id=self.rack.pk, kind=kind, request_key=f'server-{kind}'))
+        self.down(Outbox.objects.get(body__message_type='command.execute', body__command_id=str(op.pk)).body)
+        self.deliver_up()
+        op.refresh_from_db()
+        self.assertEqual(op.execution_state, 'awaiting_operator')
+        self.edge.decide_approval(str(op.pk), True)
+        self.deliver_up()
+        op.refresh_from_db()
+        self.assertEqual((op.state, op.execution_state), ('sent', 'sent_to_serial'))
+        return op
+
+    def deliver_up(self):
+        with self.edge.store.transaction() as db:
+            rows = [json.loads(row[0]) for row in db.execute("SELECT body FROM edge_outbox WHERE channel='events' ORDER BY rowid")]
+            db.execute("DELETE FROM edge_outbox WHERE channel='events'")
+        for message in rows:
+            self.up(message)
+        return rows
+
+    def frame(self, op, **payload):
+        from ipc_core.app.serial.protocol.message import SerialMessage
+        self.edge.record_serial(SerialMessage(msg_type='event', payload={'rack_id': 1, **payload}))
+        self.deliver_up()
+        op.refresh_from_db()
+        return op.state, op.execution_state
+
+    def test_server_command_follows_the_esp32_result(self):
+        for kind, moving, state, position in (('OPEN', 'OPENING', 1, 20), ('CLOSE', 'CLOSING', 2, 0)):
+            op = self.server_command(kind)
+            command = dict(hardware_command=kind, command_id=str(op.pk))
+            # Another rack of the group moves first; the result still belongs to the commanded rack.
+            self.assertEqual(self.frame(op, **{**command, 'rack_id': 2}, hardware_state=moving, state=state), ('sent', 'moving'))
+            # The end position alone is not a result.
+            self.assertEqual(self.frame(op, state=-1, is_endpoint=1, displacement=position), ('sent', 'moving'))
+            self.assertEqual(self.frame(op, **command, hardware_result='SUCCESS'), ('confirmed', 'completed'))
+
+    def test_esp32_failure_after_the_end_position_is_a_fault(self):
+        op = self.server_command('OPEN')
+        command = dict(hardware_command='OPEN', command_id=str(op.pk))
+        self.frame(op, **command, hardware_state='OPENING', state=1)
+        self.frame(op, state=-1, is_endpoint=1, displacement=20)
+        self.assertEqual(self.frame(op, **command, hardware_result='FAILED', hardware_error='OPEN_TIMEOUT'), ('sent', 'fault'))
+        self.assertEqual(self.frame(op, state=-1, is_endpoint=1, displacement=20), ('sent', 'fault'))
+
+    def test_esp32_result_for_another_rack_or_action_is_rejected(self):
+        op = self.server_command('OPEN')
+        good = dict(state='sent', execution_state='completed', address=1, action='OPEN', cabinet_index=1)
+        for wrong in ({'address': 2}, {'action': 'CLOSE'}, {'cabinet_index': 2}, {'execution_state': 'paused'}):
+            with self.assertRaisesMessage(ValueError, 'Execution result does not match assigned command'):
+                self.up(envelope(self.device.pk, 'IPC', 'events.command_result', {**good, **wrong}, command_id=str(op.pk)))
+        op.refresh_from_db()
+        self.assertEqual(op.execution_state, 'sent_to_serial')
