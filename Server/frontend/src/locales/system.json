@@ -1,4 +1,116 @@
 {
+  "Chọn kết quả": [
+    "Chọn kết quả",
+    "Choose an outcome"
+  ],
+  "Tồn khả dụng không tính các vị trí đang bận hoặc đang lỗi.": [
+    "Tồn khả dụng không tính các vị trí đang bận hoặc đang lỗi.",
+    "Available quantity excludes locations that are busy or faulted."
+  ],
+  "Chưa có sản phẩm. Bấm Thêm sản phẩm để tạo.": [
+    "Chưa có sản phẩm. Bấm Thêm sản phẩm để tạo.",
+    "No products yet. Use Add product to create one."
+  ],
+  "Lệnh đã có kết quả, không cần xác nhận.": [
+    "Lệnh đã có kết quả, không cần xác nhận.",
+    "This command already has an outcome; nothing to confirm."
+  ],
+  "Lệnh chưa tới thiết bị. Chờ IPC phản hồi rồi mới xác nhận.": [
+    "Lệnh chưa tới thiết bị. Chờ IPC phản hồi rồi mới xác nhận.",
+    "The command has not reached the device. Wait for the IPC before confirming."
+  ],
+  "Không thành công": [
+    "Không thành công",
+    "Unsuccessful"
+  ],
+  "enum.action.operation.confirm": [
+    "Xác nhận kết quả",
+    "Confirm outcome"
+  ],
+  "enum.action.operation.uncertain": [
+    "Lệnh chưa rõ kết quả",
+    "Command outcome unknown"
+  ],
+  "enum.action.operation.auto_fail": [
+    "Tự ghi nhận không thành công",
+    "Recorded as failed automatically"
+  ],
+  "enum.action.operation.auto_confirm": [
+    "Tự ghi nhận hoàn thành",
+    "Recorded as complete automatically"
+  ],
+  "enum.action.offline.replay": [
+    "Ghi nhận giao dịch từ IPC",
+    "Record IPC transaction"
+  ],
+  "enum.action.cabinet.settled": [
+    "Giải phóng lệnh đang chờ",
+    "Release pending commands"
+  ],
+  "enum.action.cabinet.recovery": [
+    "Khôi phục thiết bị",
+    "Recover device"
+  ],
+  "enum.action.cabinet.command": [
+    "Điều khiển giá",
+    "Control rack"
+  ],
+  "enum.action.alarm.acknowledge": [
+    "Tiếp nhận cảnh báo",
+    "Acknowledge alert"
+  ],
+  "enum.action.location.reserve": [
+    "Giữ chỗ vị trí",
+    "Reserve location"
+  ],
+  "enum.action.demo.stock": [
+    "Nạp dữ liệu mẫu",
+    "Load demo stock"
+  ],
+  "enum.action.demo.seed": [
+    "Nạp dữ liệu mẫu",
+    "Load demo stock"
+  ],
+  "enum.resource.rack": [
+    "Giá",
+    "Rack"
+  ],
+  "enum.resource.cabinet": [
+    "Nhóm tủ",
+    "Cabinet group"
+  ],
+  "enum.resource.bin": [
+    "Vị trí",
+    "Location"
+  ],
+  "enum.resource.alarm": [
+    "Cảnh báo",
+    "Alert"
+  ],
+  "enum.resource.transaction": [
+    "Giao dịch kho",
+    "Inventory transaction"
+  ],
+  "enum.resource.inventory-transaction": [
+    "Giao dịch kho",
+    "Inventory transaction"
+  ],
+  "enum.resource.fixture": [
+    "Dữ liệu mẫu",
+    "Demo data"
+  ],
+  "Chưa có dữ liệu.": [
+    "Chưa có dữ liệu.",
+    "No data yet."
+  ],
+  "Chưa có lệnh nào. Lệnh nhập, xuất hoặc điều khiển giá sẽ hiện ở đây sau khi gửi.": [
+    "Chưa có lệnh nào. Lệnh nhập, xuất hoặc điều khiển giá sẽ hiện ở đây sau khi gửi.",
+    "No commands yet. Receive, issue and rack commands appear here once sent."
+  ],
+  "Xác nhận kết quả": [
+    "Xác nhận kết quả",
+    "Confirm outcome"
+  ],
   "Chưa có giao dịch": [
     "Chưa có giao dịch",
     "No transactions yet"

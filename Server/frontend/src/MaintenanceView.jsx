@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import { useLanguage } from "./i18n";
 import { DataTable } from "./ui.jsx";
 
@@ -13,7 +13,6 @@ export const maintenanceAlarm = (row) =>
 export default function MaintenanceView({ rows, onSelect }) {
   const lang = useLanguage(),
     text = (vi, en) => (lang === "en" ? en : vi);
-  const [tab, setTab] = useState("attention");
   const groups = new Map(),
     since = Date.now() - 30 * 60 * 1000;
   rows
@@ -44,16 +43,8 @@ export default function MaintenanceView({ rows, onSelect }) {
         items[0].created_at,
       ),
     }));
-  const explicit = rows
-    .filter(maintenanceAlarm)
-    .filter((row) =>
-      tab === "history"
-        ? !row.active
-        : tab === "maintenance"
-          ? String(row.maintenance_status).toUpperCase() === "IN_PROGRESS"
-          : row.active,
-    );
-  const display = [...(tab === "attention" ? repeated : []), ...explicit].map(
+  const explicit = rows.filter((row) => maintenanceAlarm(row) && row.active);
+  const display = [...repeated, ...explicit].map(
     (row) => ({
       ...row,
       maintenance_state:
@@ -64,25 +55,10 @@ export default function MaintenanceView({ rows, onSelect }) {
   );
   return (
     <>
-      <div className="settings-tabs">
-        {[
-          ["attention", "Cần chú ý", "Needs attention"],
-          ["maintenance", "Đang bảo trì", "In maintenance"],
-          ["history", "Lịch sử bảo trì", "Maintenance history"],
-        ].map(([key, vi, en]) => (
-          <button
-            key={key}
-            className={tab === key ? "active" : "secondary"}
-            onClick={() => setTab(key)}
-          >
-            {text(vi, en)}
-          </button>
-        ))}
-      </div>
       <p className="muted">
         {text(
-          "Khuyến nghị kiểm tra khi có ≥3 lỗi thiết bị trong 30 phút, dựa trên các bản ghi đã tải. Không tính mất kết nối. Đây là gợi ý, không tự thay đổi trạng thái thiết bị.",
-          "Inspection advisory for ≥3 device faults in 30 minutes, based on loaded records. Connectivity failures are excluded. This does not change device state.",
+          "Giá có từ 3 lỗi thiết bị trong 30 phút sẽ hiện ở đây để kiểm tra. Không tính lỗi mất kết nối và cảnh báo môi trường.",
+          "Racks with 3 or more device faults within 30 minutes appear here for inspection. Connection losses and environmental alerts are not counted.",
         )}
       </p>
       <DataTable
@@ -95,6 +71,13 @@ export default function MaintenanceView({ rows, onSelect }) {
           "created_at",
           "source_type",
         ]}
+        columnLabels={{
+          code: text("Lý do", "Reason"),
+          recent_count: text("Số lỗi", "Faults"),
+          maintenance_state: text("Trạng thái", "Status"),
+          created_at: text("Lỗi gần nhất", "Latest fault"),
+        }}
+        empty={text("Không có giá nào cần kiểm tra.", "No racks need inspection.")}
         onSelect={onSelect}
         actions={(row) => (
           <button className="link" onClick={() => onSelect(row)}>

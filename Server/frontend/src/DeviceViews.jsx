@@ -97,7 +97,7 @@ function Aggregate({ rows, fallback }) {
       <StatusBadge value={status} />
       {count > 0 &&
         ["Error", "Warning", "Maintenance", "Offline"].includes(status) && (
-          <small>{count}</small>
+          <small>{displayNumber(count)} / {displayNumber(rows.length)}</small>
         )}
     </span>
   );
@@ -300,7 +300,7 @@ function CabinetBranches({ rows, groups = [], onSelect, text, api, can }) {
     </div>
   );
 }
-function SourceSections({ sources, children, text }) {
+function SourceSections({ sources, children, text, empty }) {
   return (
     <div className="device-tree">
       {[
@@ -317,7 +317,7 @@ function SourceSections({ sources, children, text }) {
         ))}
       {!sources.length && (
         <p className="empty">
-          {text("Không có thiết bị phù hợp.", "No matching devices.")}
+          {empty || text("Không có thiết bị phù hợp.", "No matching devices.")}
         </p>
       )}
     </div>
@@ -528,7 +528,9 @@ function IPCNode({ device, api, can, onSelect, onRackSelect, text, onStatus }) {
               {error ? (
                 <StatusBadge value="Unconfirmed" />
               ) : (
-                snapshot.loaded && <Aggregate rows={snapshot.racks} />
+                snapshot.racks.some((row) => !["Ready", "Online"].includes(nodeStatus(row))) && (
+                  <Aggregate rows={snapshot.racks} />
+                )
               )}
             </>
           }
@@ -642,7 +644,11 @@ export function IPCDeviceTree({ rows, api, can, onSelect, onRackSelect }) {
           {text("Chỉ thiết bị cần chú ý", "Problems only")}
         </label>
       </div>
-      <SourceSections sources={sources} text={text}>
+      <SourceSections
+        sources={sources}
+        text={text}
+        empty={!rows.length && text("Chưa có IPC nào được đăng ký.", "No IPC is registered yet.")}
+      >
         {(source) =>
           ordered(
             visible.filter((row) => (row.source_type || "UNKNOWN") === source),

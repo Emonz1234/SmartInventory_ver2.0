@@ -66,8 +66,8 @@ export default function AccountManagement({ rows, roles, session, api, onSaved }
         {admin && <td><div className="account-actions"><button className="secondary" onClick={() => edit(row)}><Icon name="edit" />{t('Edit')}</button>
           <button className="secondary delete-action" onClick={() => { setDeleting(row); setNotice(''); }}><Icon name="trash" />{t('Delete')}</button></div></td>}
       </tr>)}</tbody></table></div>
-    <div className="account-pagination"><button className="secondary" disabled={current === 0} onClick={() => setPage(current - 1)}>{t('Previous')}</button>
-      <span>{t('Page')} {current + 1} / {last + 1}</span><button className="secondary" disabled={current === last} onClick={() => setPage(current + 1)}>{t('Next')}</button></div>
+    {last > 0 && <div className="account-pagination"><button className="secondary" disabled={current === 0} onClick={() => setPage(current - 1)}>{t('Previous')}</button>
+      <span>{t('Page')} {current + 1} / {last + 1}</span><button className="secondary" disabled={current === last} onClick={() => setPage(current + 1)}>{t('Next')}</button></div>}
     {form && <Modal title={t(form.id ? 'Update account' : 'Create account')} close={() => setForm(null)} busy={busy}>
       <form onSubmit={save}><fieldset disabled={busy || !!pending}>
         {['username', 'email', 'password'].map(name => <label key={name}>{t(name === 'username' ? 'Username' : name === 'email' ? 'Email' : form.id ? 'New password (leave blank to keep)' : 'Password')}

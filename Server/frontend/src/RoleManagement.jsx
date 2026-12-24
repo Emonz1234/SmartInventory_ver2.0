@@ -241,12 +241,6 @@ export default function RoleManagement({ rows, session, api, onSaved }) {
           </button>
         </HeaderActions>
       )}
-      <p className="muted">
-        {text(
-          "Quyền được kiểm tra tại backend. Nhóm nghiệp vụ giới hạn các quyền có thể cấp.",
-          "The backend enforces permissions and business role boundaries.",
-        )}
-      </p>
       {loadError && (
         <p className="error" role="alert">
           {errorText(loadError)}

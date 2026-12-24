@@ -405,7 +405,6 @@ th {
   position: sticky;
   top: 0;
   white-space: nowrap;
-  text-transform: capitalize;
 }
 th,
 td {
@@ -789,7 +788,6 @@ textarea:disabled {
   color: inherit;
   padding: 0;
   font-size: 11px;
-  text-transform: capitalize;
   border: 0;
   text-align: left;
 }
