@@ -105,6 +105,29 @@ def test_disconnect_after_open_invalidates_confirmation(physical):
     assert w.qty() == 10
 
 
+def test_stationary_rack_1_reports_unknown_without_cancelling_the_transaction(physical):
+    w = physical
+    row = w.start(address=1)
+    tid, key = row['transaction_id'], row['motion_command_id']
+    receive(w, f'ACK {key} 1 OPEN')
+    receive(w, f'RESULT {key} 1 SUCCESS')
+    # The Master carries rack 1, which never moves: every STATUS reports it as UNKNOWN.
+    receive(w, 'STATE - 1 UNKNOWN')
+    assert w.tx.get(tid)['operation_status'] == 'AWAITING_CONFIRMATION'
+    w.tx.confirm(1, tid, True, 'Counted', keep_open=True)
+    assert w.qty(1) == 8
+
+
+def test_moving_rack_that_becomes_unknown_invalidates_confirmation(physical):
+    w = physical
+    row = w.start()
+    tid, key = row['transaction_id'], row['motion_command_id']
+    receive(w, f'ACK {key} 3 OPEN')
+    receive(w, f'RESULT {key} 3 SUCCESS')
+    receive(w, 'STATE - 3 UNKNOWN')
+    assert w.tx.get(tid)['operation_status'] == 'UNCERTAIN'
+
+
 def test_position_cache_survives_ipc_restart(tmp_path, hardware):
     from types import SimpleNamespace
     from ipc_core.runtime import Runtime

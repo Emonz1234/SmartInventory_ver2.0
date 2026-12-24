@@ -302,7 +302,9 @@ class TransactionService:
                                                      'HEARTBEAT_TIMEOUT', 'COMMUNICATION_LOST'} or
                     (payload.get('hardware_command') == 'STOP' and result == 'SUCCESS') or
                     (payload.get('rack_id') == row['address'] and
-                     payload.get('hardware_state') in {'UNKNOWN', 'STOPPED', 'ERROR', 'CLOSED'})):
+                     # Rack 1 is fixed to the Master, which always reports it as UNKNOWN.
+                     payload.get('hardware_state') in ({'STOPPED', 'ERROR', 'CLOSED'} if row['address'] == 1
+                                                       else {'UNKNOWN', 'STOPPED', 'ERROR', 'CLOSED'}))):
                 db.execute("UPDATE local_transactions SET operation_status='UNCERTAIN',evidence=? WHERE transaction_id=?",
                            (json.dumps(payload), tid))
                 return

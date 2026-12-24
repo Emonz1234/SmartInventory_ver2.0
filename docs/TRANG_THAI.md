@@ -18,7 +18,6 @@ Chưa kiểm chứng: OPEN và CLOSE trên ESP32 thật; hai IPCSIM chạy cùng
 
 | Lỗi | Ảnh hưởng | Vị trí |
 |---|---|---|
-| Master luôn báo giá 1 là `UNKNOWN` | Giao dịch ở giá 1 bị hủy sau khoảng 2 giây chờ xác nhận | `TransactionService.observe_hardware` |
 
 ## Quyết định đã chốt
 
