@@ -35,15 +35,15 @@ Cách ly nguồn chuyển động trước khi kiểm tra dây. Đối chiếu m
 
 | Hạng mục | File và tham số | Mặc định |
 |---|---|---|
-| Số Rack và Slave | [master_serial_01/platformio.ini](master_serial_01/platformio.ini), `RACK_COUNT` | 3 hoặc 6. Số Slave = số Rack trừ 1 |
-| Địa chỉ Slave | [slave_wifi_02/platformio.ini](slave_wifi_02/platformio.ini), `LOCAL_RACK` | Chọn env theo Rack 2–6. Project [slave_wifi_03](slave_wifi_03/platformio.ini) dùng cùng mã |
+| Số Rack và Slave | [master/platformio.ini](master/platformio.ini), `RACK_COUNT` | 3 hoặc 6. Số Slave = số Rack trừ 1 |
+| Địa chỉ Slave | [slave/platformio.ini](slave/platformio.ini), `LOCAL_RACK` | Chọn env theo Rack 2–6 |
 | Wi-Fi và TCP | [common/firmware_protocol.h](common/firmware_protocol.h), `WIFI_SSID`, `WIFI_PASSWORD`, `MasterIp`, `Port` | `SmartInventory`, `12345678`, `192.168.4.1:3333`. Giữ đồng nhất các board trong Cabinet |
 | GPIO hiện có | `common/firmware_protocol.h`, `Dht`, `Gas`, `Ir`, `Led`, `Buzzer`, `ServoPin`, `OpenLimit`, `CloseLimit`, `SLAVE_IR_PIN` | Theo hai bảng trên. Có thể khai báo `-DSLAVE_IR_PIN=<gpio>` trong build flags Slave |
 | Servo và phát hiện hành trình | `common/firmware_protocol.h`, `ServoHz`, `ServoMin`, `SlaveServoMax`, `OpenAngle`, `CloseAngle`, `Debounce`, `SlaveMotionTimeout` | 25 ms xác nhận công tắc, 7.000 ms timeout Slave |
-| Ngưỡng và chu kỳ mẫu | `common/firmware_protocol.h`, `GasThreshold`, `GasPeriod`, `DhtPeriod`. [master_config.h](master_serial_01/src/master_config.h), `DhtTemperatureWarning`, `DhtHumidityWarning` | MQ-2 ADC 2.000, 100 ms. DHT11 35 °C hoặc 80% RH, 2.000 ms |
-| Ngoại vi bổ sung và khóa chuyển động | `master_serial_01/src/master_config.h`, `AislePins`, `EstopPin`, `MotionLedPin`, `AutomaticMovementEnabled` | GPIO bổ sung chưa gán, khóa chuyển động bật |
+| Ngưỡng và chu kỳ mẫu | `common/firmware_protocol.h`, `GasThreshold`, `GasPeriod`, `DhtPeriod`. [master_config.h](master/src/master_config.h), `DhtTemperatureWarning`, `DhtHumidityWarning` | MQ-2 ADC 2.000, 100 ms. DHT11 35 °C hoặc 80% RH, 2.000 ms |
+| Ngoại vi bổ sung và khóa chuyển động | `master/src/master_config.h`, `AislePins`, `EstopPin`, `MotionLedPin`, `AutomaticMovementEnabled` | GPIO bổ sung chưa gán, khóa chuyển động bật |
 | Giám sát và trình tự | `common/firmware_protocol.h`, `Heartbeat`, `LinkTimeout`, `IpcLinkTimeout`, `AckTimeout`, `StepTimeout`, `ReconnectPeriod`, `ConnectTimeout` | Lần lượt 500, 2.500, 5.000, 1.800, 10.500, 3.000 và 500 ms |
-| Cảnh báo và tổng timeout | `master_serial_01/src/master_config.h`, `MotionLedPeriod`, `FaultLedPeriod`, `PreMotionWarning`, `PreMotionBuzzer`, `SequenceTimeout` | Chu kỳ LED 1.000/500 ms, cảnh báo trước 1.000 ms, buzzer 500 ms. Tổng timeout 24.000/55.500 ms cho 3/6 Rack |
+| Cảnh báo và tổng timeout | `master/src/master_config.h`, `MotionLedPeriod`, `FaultLedPeriod`, `PreMotionWarning`, `PreMotionBuzzer`, `SequenceTimeout` | Chu kỳ LED 1.000/500 ms, cảnh báo trước 1.000 ms, buzzer 500 ms. Tổng timeout 24.000/55.500 ms cho 3/6 Rack |
 
 ## 3. Build và nạp
 
@@ -52,11 +52,11 @@ Cài PlatformIO và chạy PowerShell ở thư mục gốc repository. Dùng `pi
 ### Ba ESP32
 
 ```powershell
-pio run -d ESP32/master_serial_01 -e master_test
-pio run -d ESP32/slave_wifi_02 -e slave_2 -e slave_3
-pio run -d ESP32/master_serial_01 -e master_test -t upload --upload-port (Read-Host 'COM Rack 1')
-pio run -d ESP32/slave_wifi_02 -e slave_2 -t upload --upload-port (Read-Host 'COM Rack 2')
-pio run -d ESP32/slave_wifi_02 -e slave_3 -t upload --upload-port (Read-Host 'COM Rack 3')
+pio run -d ESP32/master -e master_test
+pio run -d ESP32/slave -e slave_2 -e slave_3
+pio run -d ESP32/master -e master_test -t upload --upload-port (Read-Host 'COM Rack 1')
+pio run -d ESP32/slave -e slave_2 -t upload --upload-port (Read-Host 'COM Rack 2')
+pio run -d ESP32/slave -e slave_3 -t upload --upload-port (Read-Host 'COM Rack 3')
 ```
 
 ### Mở rộng lên sáu ESP32
@@ -64,17 +64,17 @@ pio run -d ESP32/slave_wifi_02 -e slave_3 -t upload --upload-port (Read-Host 'CO
 Giữ nguyên firmware V2 của Slave 2 và 3 đã nạp theo quy trình trên. Nạp Slave 4–6 và nạp lại Master với env `master`.
 
 ```powershell
-pio run -d ESP32/master_serial_01 -e master
-pio run -d ESP32/slave_wifi_02 -e slave_4 -e slave_5 -e slave_6
-pio run -d ESP32/slave_wifi_02 -e slave_4 -t upload --upload-port (Read-Host 'COM Rack 4')
-pio run -d ESP32/slave_wifi_02 -e slave_5 -t upload --upload-port (Read-Host 'COM Rack 5')
-pio run -d ESP32/slave_wifi_02 -e slave_6 -t upload --upload-port (Read-Host 'COM Rack 6')
-pio run -d ESP32/master_serial_01 -e master -t upload --upload-port (Read-Host 'COM Rack 1')
+pio run -d ESP32/master -e master
+pio run -d ESP32/slave -e slave_4 -e slave_5 -e slave_6
+pio run -d ESP32/slave -e slave_4 -t upload --upload-port (Read-Host 'COM Rack 4')
+pio run -d ESP32/slave -e slave_5 -t upload --upload-port (Read-Host 'COM Rack 5')
+pio run -d ESP32/slave -e slave_6 -t upload --upload-port (Read-Host 'COM Rack 6')
+pio run -d ESP32/master -e master -t upload --upload-port (Read-Host 'COM Rack 1')
 ```
 
 ## 4. Kiểm tra và vận hành
 
-1. Sau khi kiểm tra đấu nối và nạp, khởi động Master rồi Slave. Để thử Serial trực tiếp, chạy `pio device monitor -d ESP32/master_serial_01 -b 115200 --port (Read-Host 'COM Master')`.
+1. Sau khi kiểm tra đấu nối và nạp, khởi động Master rồi Slave. Để thử Serial trực tiếp, chạy `pio device monitor -d ESP32/master -b 115200 --port (Read-Host 'COM Master')`.
 2. Gửi `HELLO bench-01` rồi `PING`. Kiểm tra `PONG` và `CAP V2 3 MONITOR <boot-id> RECOVERY_REQUIRED` khi khởi động bản ba Rack. Bản sáu Rack báo `6`. Duy trì PING mỗi giây trong phiên kiểm thử.
 3. Gửi STATUS cho từng Slave. Kiểm tra CLOSED/OPENED ở đầu hành trình, UNKNOWN khi cả hai công tắc nhả và lỗi khi cả hai tác động. Kiểm tra telemetry DHT11, MQ-2 và IR Master. IR Slave chưa gán hoặc STATE V2 cũ ba trường được xem là UNKNOWN.
 4. Đóng Serial Monitor trước khi mở IPC. Trong [IPC/.env.example](../IPC/.env.example) xem các biến mẫu, rồi đặt `DEVICE_TYPE=IPC`, `HARDWARE_ENABLED=true`, `SERIAL_ENABLED=true`, `SERIAL_BAUDRATE=115200`, `SERIAL_PORT` theo COM Master, `SERIAL_GROUP_PORTS={}` và `HARDWARE_RACK_COUNT=3` hoặc `6` trong `IPC/.env`. Dùng Cabinet thử phù hợp và DB riêng nếu thử với bản sao. IPC gửi HELLO/PING và đối chiếu CAP trước OPEN/CLOSE/RESET. Timeout kết quả IPC tối thiểu 70 s.
@@ -135,4 +135,4 @@ ERROR <session> <step_id|-> <rack> <error>
 - OPEN 1 và 2 chọn cùng lối. OPEN k chọn lối ngay trước Rack k. CLOSE đưa các Rack di động về CLOSED. Planner mở theo địa chỉ giảm, đóng theo địa chỉ tăng. Master tiến bước sau ACK, STATE đúng đích ở IDLE và RESULT SUCCESS đúng ID.
 - Telemetry JSON có `type=telemetry`, `rack_id`, `temperature`, `humidity`, `gas`, `gas_alert`, `infrared_detected`, `dht_valid` và `dht_warning`. DHT lỗi gửi `null` cho nhiệt độ/độ ẩm. `gas` là ADC thô 0–4095. IPC dùng `gas_alert` làm cờ `smoke` tương thích.
 
-Đối chiếu các khung với [parser firmware](common/firmware_protocol.h), [Master TCP](master_serial_01/src/master_network.h), [Slave](common/slave_firmware.h) và [HardwareAdapter](../ipc_core/adapters.py). [Kiểm thử host](tests/test_firmware.cpp) hỗ trợ C++17 với `tests/stubs` và `RACK_COUNT=3` hoặc `6`.
+Đối chiếu các khung với [parser firmware](common/firmware_protocol.h), [Master TCP](master/src/master_network.h), [Slave](common/slave_firmware.h) và [HardwareAdapter](../ipc_core/adapters.py). [Kiểm thử host](tests/test_firmware.cpp) hỗ trợ C++17 với `tests/stubs` và `RACK_COUNT=3` hoặc `6`.

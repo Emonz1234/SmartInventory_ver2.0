@@ -1,7 +1,7 @@
 #include <cassert>
 #include <string>
 #define SLAVE_IR_PIN 27
-#include "../master_serial_01/src/main.cpp"
+#include "../master/src/main.cpp"
 
 #define LOCAL_RACK 2
 #define setup slaveSetup
