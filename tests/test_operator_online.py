@@ -299,3 +299,28 @@ def test_tls_failure_is_not_offline():
     client.opener.open.side_effect = urllib.error.URLError(ssl.SSLCertVerificationError('fixture'))
     with pytest.raises(ServerRejected):
         client.request('session')
+
+
+def test_parallel_reads_share_a_server_check_that_started_after_them(online):
+    from concurrent.futures import ThreadPoolExecutor
+    import time
+    from ipc_core.operator_identity import refresh_online
+    login = online.client.post('/api/operator/login', json={'username': 'a', 'password': 'fixture-password'})
+    assert login.status_code == 200
+    value = next(iter(operator_api.sessions.values()))
+    calls = []
+    original = value['server_client'].request
+    value['server_client'].request = lambda path: (calls.append(path), original(path))[1]
+    refresh = lambda probe: refresh_online(online.runtime, value, probe=probe)
+    with ThreadPoolExecutor(6) as pool:
+        with value['server_lock']:
+            jobs = [pool.submit(refresh, False) for _ in range(6)]
+            time.sleep(.3)
+        assert all(job.result(timeout=5) for job in jobs)
+        assert len(calls) == 1
+        # A later read is never answered from an earlier check, and execution always asks.
+        assert refresh(False) and len(calls) == 2
+        with value['server_lock']:
+            jobs = [pool.submit(refresh, True) for _ in range(3)]
+            time.sleep(.3)
+        assert all(job.result(timeout=5) for job in jobs) and len(calls) == 5

@@ -1,4 +1,5 @@
 """Per-session Server cookies and business grants; no new persistence or protocol."""
+import time
 from fastapi import HTTPException
 from ipc_core.operator_client import OperatorClient, ServerRejected, ServerUnreachable
 
@@ -59,6 +60,7 @@ def refresh_online(runtime, value, probe=True):
             raise HTTPException(503, 'Configure the existing SERVER_URL to authenticate online')
         return False
     client = value.get('server_client') or OperatorClient(url)
+    arrived = time.perf_counter()
     try:
         with value['server_lock']:
             # Coalesce reads after a real network failure. The already-existing
@@ -66,6 +68,10 @@ def refresh_online(runtime, value, probe=True):
             # no new polling interval, TTL or offline lease is introduced.
             if value.get('http_offline') and not probe:
                 return False
+            # Parallel reads of one page share a check that started after they arrived.
+            if not probe and value.get('checked_at', 0) >= arrived:
+                return True
+            started = time.perf_counter()
             try:
                 data = client.request('session')
             except ServerUnreachable:
@@ -80,6 +86,7 @@ def refresh_online(runtime, value, probe=True):
             value['identity'] = current
             value['verified_online'] = True
             value['http_offline'] = False
+            value['checked_at'] = started
             runtime.auth.allow_offline(current['id'])
         return True
     except ServerUnreachable:
