@@ -18,6 +18,7 @@ def local_client():
     auth.identity.return_value = {'id': 7, 'version': 'v1'}
     app.state.runtime = SimpleNamespace(auth=auth, serial=SimpleNamespace(connected=True),
                                       faults=Mock(), transactions=Mock(), recovery=Mock(),
+                                      pending_approvals=Mock(return_value=[]), finish_command=Mock(),
                                       operation_lock=threading.RLock())
     sessions['rbac-test-session'] = {'identity': {'id': 7, 'username': 'test'}, 'version': 'v1',
                                     'expires': time.monotonic() + 60}
@@ -36,6 +37,7 @@ def local_client():
     ('/operations', {'kind': 'PUT'}, 'inventory.move'),
     ('/operations/one/confirm', {'success': True}, 'inventory.move'),
     ('/operations/one/finish', {'action': 'CLOSE'}, 'inventory.move'),
+    ('/command-approvals/one/finish', {'action': 'CLOSE'}, 'inventory.move'),
 ])
 def test_missing_permission_returns_403_before_any_motion(local_client, path, data, permission):
     client, runtime = local_client
@@ -83,6 +85,7 @@ def test_invalid_session_cannot_execute(local_client, cause):
     ('/operations', {'kind': 'PUT'}),
     ('/operations/fixture/confirm', {'success': True}),
     ('/operations/fixture/finish', {'action': 'CLOSE'}),
+    ('/command-approvals/fixture/finish', {'action': 'CLOSE'}),
     ('/simulation-recovery', {'cabinet_index': 1}),
 ])
 def test_revocation_while_waiting_for_lock_prevents_dispatch(local_client, path, data):
@@ -104,6 +107,7 @@ def test_revocation_while_waiting_for_lock_prevents_dispatch(local_client, path,
     runtime.transactions.start.assert_not_called()
     runtime.transactions.confirm.assert_not_called()
     runtime.transactions.finish.assert_not_called()
+    runtime.finish_command.assert_not_called()
 
 
 def test_allowed_check_keeps_existing_payload_and_response(local_client):

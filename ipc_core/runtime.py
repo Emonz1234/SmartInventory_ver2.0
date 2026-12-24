@@ -3,6 +3,7 @@ import logging
 import threading
 import time
 from datetime import datetime, timezone
+from uuid import uuid4
 from ipc_core.protocol import decode, encode, validate, topic, envelope, canonical
 from ipc_core.store import Store, RevisionGap
 from ipc_core.snapshot_tables import project
@@ -216,14 +217,15 @@ class Runtime:
                 since = row['updated_at'] if finished else row['sent_at']
                 # Moved goods stay listed until the Server records the operator's outcome.
                 awaiting = bool(body.get('kind')) and execution == 'completed' and row['operation_state'] in {'sent', 'uncertain'}
-                if body.get('kind') and row['operation_state'] in {'confirmed', 'failed'}:
+                settled = bool(body.get('kind')) and row['operation_state'] in {'confirmed', 'failed'}
+                if settled and not (execution == 'completed' and self.left_open(row['id'], body['address'], states)):
                     continue
-                if not awaiting and (not since or (now - datetime.fromisoformat(since)).total_seconds() > (
+                if not awaiting and not settled and (not since or (now - datetime.fromisoformat(since)).total_seconds() > (
                         self.APPROVAL_LINGER if finished else self.APPROVAL_TRACK_LIMIT)):
                     continue
                 address = body.get('address')
                 entry.update(execution=execution, finished=finished, error=outcome.get('error'),
-                             awaiting_confirmation=awaiting,
+                             awaiting_confirmation=awaiting, awaiting_decision=settled,
                              confirmation=row['confirmation_state'] and {'state': row['confirmation_state'],
                                  'success': bool(row['success']), 'error': row['confirmation_error']})
                 if not self.recovery:
@@ -241,6 +243,35 @@ class Runtime:
                                    'is_moving': bool(rack.get('is_moving'))}
             result.append(entry)
         return result
+
+    def left_open(self, command_id, address, states):
+        """The rack still stands open from this command and nothing has moved the cabinet since."""
+        if self.recovery:
+            state = states.get((int(address) - 1) // 6 + 1) or {}
+            return bool(state.get('online') and state.get('system_state') == 'OPEN' and state.get('active_rack') == address
+                        and state.get('last_command_id') == command_id)
+        # Rack 1 is fixed to the Master and always reports UNKNOWN, even while its aisle is open.
+        if self.serial.rack_states.get(address, {}).get('hardware_state') == 'CLOSED':
+            return False
+        with self.store.transaction(write=False) as db:
+            return not db.execute("""SELECT 1 FROM edge_operations WHERE rowid > (SELECT rowid FROM edge_operations WHERE id=?)
+                AND state NOT IN ('rejected','expired')
+                AND COALESCE(json_extract(body,'$.action'),json_extract(body,'$.kind')) != 'STATUS'""", (command_id,)).fetchone()
+
+    def finish_command(self, command_id, action):
+        """After the goods outcome is settled, the operator keeps the rack open or closes the cabinet."""
+        if action not in {'KEEP_OPEN', 'CLOSE'}:
+            raise ValueError('Choose KEEP_OPEN or CLOSE')
+        with self.operation_lock:
+            if not any(row['id'] == command_id and row.get('awaiting_decision') for row in self.pending_approvals()):
+                raise ValueError('The transaction rack is no longer open')
+            if action == 'CLOSE':
+                with self.store.transaction(write=False) as db:
+                    body = json.loads(db.execute('SELECT body FROM edge_operations WHERE id=?', (command_id,)).fetchone()[0])
+                self.store.execute_local(str(uuid4()), body['rack_id'], 'HOME' if self.recovery else 'CLOSE', self.send_checked)
+            with self.store.transaction() as db:
+                db.execute("UPDATE edge_command_approvals SET state='finished' WHERE id=?", (command_id,))
+        return action
 
     def decide_approval(self, command_id, approve):
         """Operator decision on a held Server command. Only an approval writes to Serial."""

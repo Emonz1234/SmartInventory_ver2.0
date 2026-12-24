@@ -50,7 +50,7 @@ Firmware đang đặt `AutomaticMovementEnabled = false` nên bước 10 từ ch
 
 Bản tin xác nhận chỉ rời IPC sau khi Server đã nhận `events.command_result` của lệnh đó. Bị từ chối thì người vận hành xác nhận lại được. Khi IPC không xác nhận được, người có quyền gọi thẳng `confirm_operation` trên Server.
 
-Sau 8c, đóng giá là một lệnh CLOSE riêng: `close_after_operation`.
+Sau 8c, giá vẫn mở. Người vận hành tại IPC chọn giữ mở hoặc đóng tủ (`Runtime.finish_command`, IPCSIM gửi HOME, IPC gửi CLOSE); trang Server cũng có thể gửi một lệnh CLOSE riêng: `close_after_operation`.
 
 Với IPC, Server chỉ dựa vào `events.command_result` để kết luận lệnh; `STATE` trong `events.serial` chỉ cập nhật trạng thái giá. Bản tin phải khớp `address`, `action`, `cabinet_index` của lệnh.
 

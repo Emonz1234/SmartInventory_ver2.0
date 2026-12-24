@@ -182,6 +182,13 @@ class OfflineWorkflowTests(TestCase):
         self.assertEqual((self.stock(), Ledger.objects.count()), (8, 1))
         final = Outbox.objects.get(body__message_type='command.finalize')
         self.down(final.body)
+        # The rack is still open: the operator now chooses to keep it open or close the cabinet.
+        row, = self.edge.pending_approvals()
+        self.assertTrue(row['awaiting_decision'])
+        self.edge.finish_command(str(op.pk), 'CLOSE')
+        if self.simulation:
+            self.physical('CLOSE')
+            self.assertEqual(self.simulation.gap_controller.system_state, 'IDLE')
         self.assertEqual(self.edge.pending_approvals(), [])
         with self.edge.store.transaction() as db:
             ack = next(json.loads(r[0]) for r in db.execute("SELECT body FROM edge_outbox WHERE channel='ack'")

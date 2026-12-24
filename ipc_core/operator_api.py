@@ -367,3 +367,22 @@ def confirm_command_goods(command_id: str, request: Request, data: dict):
                 return {'id': command_id, 'state': runtime.confirm_goods(identity['id'], command_id, data['success'], data['note'])}
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from None
+
+
+@router.post('/command-approvals/{command_id}/finish')
+def finish_command(command_id: str, request: Request, data: dict):
+    """Keep the rack open or close the cabinet, only for the goods command that opened it."""
+    identity = session(request)['identity']
+    runtime = request.app.state.runtime
+    from ipc_core.operator_projection import Scope
+    with runtime.operation_lock:
+        authorize(request, identity, 'inventory.move', force=True)
+        held = next((r for r in runtime.pending_approvals() if r['id'] == command_id), None)
+        if held and str(held.get('address')) not in Scope(runtime).addresses:
+            raise HTTPException(403, 'Command outside local assignment')
+        try:
+            return {'id': command_id, 'state': runtime.finish_command(command_id, data.get('action'))}
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from None
+        except Exception:
+            raise HTTPException(503, 'Serial result uncertain; inspect hardware before retrying') from None

@@ -279,3 +279,49 @@ def test_refused_close_was_never_sent_and_can_be_chosen_again(physical):
     receive(w, f"RESULT {row['motion_command_id']} 3 SUCCESS")
     row = w.tx.get(tid)
     assert (row['operation_status'], row['phase'], w.qty()) == ('COMPLETED', 'CLOSE', 8)
+
+
+def settled_goods_command(w, command_id='op', state='confirmed', address=3):
+    server_command(w, command_id, 'OPEN', **GOODS, **({} if address == 3 else {'rack_id': 100 + address, 'address': address}))
+    w.runtime.decide_approval(command_id, True)
+    receive(w, f'ACK {command_id} {address} OPEN')
+    receive(w, f'RESULT {command_id} {address} SUCCESS')
+    with pytest.raises(ValueError):
+        w.runtime.finish_command(command_id, 'CLOSE')  # the goods outcome comes first
+    with w.runtime.store.transaction() as db:
+        db.execute('UPDATE edge_operations SET state=? WHERE id=?', (state, command_id))
+
+
+@pytest.mark.parametrize('state', ['confirmed', 'failed'])
+@pytest.mark.parametrize('action', ['CLOSE', 'KEEP_OPEN'])
+@pytest.mark.parametrize('address', [1, 3])
+def test_operator_keeps_open_or_closes_after_a_server_goods_command(physical, state, action, address):
+    w, write = physical, physical.runtime.serial.serial.write
+    settled_goods_command(w, state=state, address=address)
+    receive(w, f"STATE - {address} {'UNKNOWN' if address == 1 else 'OPENED'}")
+    row, = w.runtime.pending_approvals()
+    assert row['awaiting_decision'] and not row['awaiting_confirmation']
+    write.reset_mock()
+    assert w.runtime.finish_command('op', action) == action
+    sent = [call.args[0].decode().split() for call in write.call_args_list]
+    assert [frame[2:] for frame in sent] == ([[str(address), 'CLOSE']] if action == 'CLOSE' else [])
+    assert w.runtime.pending_approvals() == []
+    with pytest.raises(ValueError):
+        w.runtime.finish_command('op', 'CLOSE')
+
+
+def test_close_decision_disappears_once_the_cabinet_moves_again(physical):
+    w = physical
+    settled_goods_command(w)
+    assert w.runtime.pending_approvals()[0]['awaiting_decision']
+    w.runtime.store.execute_local('later', 103, 'CLOSE', w.runtime.send_checked)
+    assert w.runtime.pending_approvals() == []
+
+
+def test_refused_close_keeps_the_decision(physical):
+    w = physical
+    settled_goods_command(w)
+    w.runtime.serial.rack_states.setdefault(3, {})['infrared_detected'] = True
+    with pytest.raises(ValueError, match='infrared'):
+        w.runtime.finish_command('op', 'CLOSE')
+    assert w.runtime.pending_approvals()[0]['awaiting_decision']

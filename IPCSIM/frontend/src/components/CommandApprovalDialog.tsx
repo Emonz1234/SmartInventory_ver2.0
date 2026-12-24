@@ -10,7 +10,8 @@ const position = (value: any) => value != null && Number.isFinite(Number(value))
 
 // A Server command held by the IPC: nothing reaches the device until the operator confirms.
 // After confirmation the dialog follows the device run and closes once it has finished.
-// A goods command stays until the operator reports the outcome and the Server records it.
+// A goods command stays until the operator reports the outcome, the Server records it,
+// and the operator chooses to keep the rack open or close the cabinet.
 export function CommandApprovalDialog({ session, permissions, onSessionExpired }: {
   session: string; permissions: string[]; onSessionExpired: () => void
 }) {
@@ -30,20 +31,23 @@ export function CommandApprovalDialog({ session, permissions, onSessionExpired }
   const [tracked, setTracked] = useState<any>(null)
   const listed: any[] = approvals.data || []
   const live = tracked && listed.find((row: any) => row.id === tracked.id)
-  const rows: any[] = listed.filter((row: any) => !dismissed.includes(row.id) && row.id !== tracked?.id)
+  const canMove = permissions.includes('inventory.move')
+  // The keep-open decision comes back even when the operator closed the dialog while the outcome was being sent.
+  const rows: any[] = listed.filter((row: any) => (row.awaiting_decision ? canMove : !dismissed.includes(row.id)) && row.id !== tracked?.id)
   // A command already running on the device takes precedence over the next one waiting.
   const current: any = tracked && !dismissed.includes(tracked.id)
     ? (live?.state === 'approved' ? live : tracked)
     : rows.find(row => row.state === 'approved') || rows[0]
   // Manual OPEN/CLOSE commands carry no kind and no goods details.
   const goods = !!current?.kind
-  const canDecide = permissions.includes('inventory.move') || (!goods && permissions.includes('cabinet.control'))
+  const canDecide = canMove || (!goods && permissions.includes('cabinet.control'))
   const approved = current?.state === 'approved'
   const execution = current?.execution
   const failed = approved && ['fault', 'paused', 'failed'].includes(execution)
   // Goods moved: the Server still needs the operator's outcome.
   const entry = listed.find((row: any) => row.id === current?.id)
   const awaiting = approved && !!entry?.awaiting_confirmation
+  const deciding = approved && canMove && !!entry?.awaiting_decision
   const confirmation = awaiting ? entry.confirmation : null
   const sending = confirmation?.state === 'sending'
   const [untracked, setUntracked] = useState(false)
@@ -63,10 +67,10 @@ export function CommandApprovalDialog({ session, permissions, onSessionExpired }
     setTracked((previous: any) => previous?.id === id ? null : previous)
   }
   useEffect(() => {
-    if (!approved || execution !== 'completed' || awaiting) return
+    if (!approved || execution !== 'completed' || awaiting || deciding) return
     const timer = window.setTimeout(() => finish(current.id), 2500)
     return () => window.clearTimeout(timer)
-  }, [approved, execution, awaiting, current?.id])
+  }, [approved, execution, awaiting, deciding, current?.id])
 
   const decide = async (approve: boolean) => {
     setBusy(true)
@@ -99,6 +103,22 @@ export function CommandApprovalDialog({ session, permissions, onSessionExpired }
     }
   }
 
+  const leave = async (action: 'KEEP_OPEN' | 'CLOSE') => {
+    setBusy(true)
+    setError('')
+    try {
+      await api.post(`/operator/command-approvals/${current.id}/finish`, { action }, { headers })
+      await approvals.refetch()
+      finish(current.id)
+    } catch (failure: any) {
+      if (failure?.response?.status === 403) onSessionExpired()
+      setError(failure)
+      await approvals.refetch()
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const kind = current?.kind === 'PUT' ? copy('Nhập hàng', 'Stock in') : current?.kind === 'PICK' ? copy('Xuất hàng', 'Stock out')
     : goods ? copy('Điều chỉnh tồn', 'Adjustment') : current?.action === 'CLOSE' ? copy('Đóng giá', 'Close rack') : copy('Mở giá', 'Open rack')
   const details: [string, any][] = !current ? [] : !goods ? [
@@ -122,7 +142,7 @@ export function CommandApprovalDialog({ session, permissions, onSessionExpired }
       : copy('Thiết bị đã nhận lệnh, đang chờ thực hiện…', 'The device received the command and is about to run it…')
 
   return <Dialog open={!!current} maxWidth="sm" fullWidth disableEscapeKeyDown>
-    <DialogTitle fontWeight={750}>{awaiting ? copy('Xác nhận kết quả hàng hóa', 'Confirm the goods outcome') : approved ? copy('Thiết bị đang thực hiện lệnh', 'Device running the command') : copy('Xác nhận gửi lệnh xuống thiết bị', 'Confirm sending command to device')}</DialogTitle>
+    <DialogTitle fontWeight={750}>{deciding ? copy('Giữ tủ mở hay đóng tủ?', 'Keep the cabinet open or close it?') : awaiting ? copy('Xác nhận kết quả hàng hóa', 'Confirm the goods outcome') : approved ? copy('Thiết bị đang thực hiện lệnh', 'Device running the command') : copy('Xác nhận gửi lệnh xuống thiết bị', 'Confirm sending command to device')}</DialogTitle>
     <DialogContent><Stack spacing={1.5}>
       <Stepper activeStep={activeStep} alternativeLabel>
         {steps.map((label, index) => <Step key={label}><StepLabel error={failed && index === activeStep}>{label}</StepLabel></Step>)}
@@ -135,10 +155,16 @@ export function CommandApprovalDialog({ session, permissions, onSessionExpired }
       {approved && (execution === 'completed'
         ? <Stack direction="row" alignItems="center" spacing={1}><CheckCircle color="success" /><Typography>{awaiting
             ? copy('Giá đã đến vị trí. Thực hiện nhập, xuất hàng, kiểm đếm rồi xác nhận kết quả.', 'The rack is in position. Move the goods, count them, then confirm the outcome.')
-            : copy('Thiết bị đã hoàn tất thao tác.', 'The device finished.')}</Typography></Stack>
+            : deciding
+              ? entry.confirmation?.success === false
+                ? copy('Đã ghi nhận kết quả không thành công, tồn kho không đổi.', 'The unsuccessful outcome is recorded; stock is unchanged.')
+                : copy('Server đã ghi nhận kết quả hàng hóa.', 'The Server recorded the goods outcome.')
+              : copy('Thiết bị đã hoàn tất thao tác.', 'The device finished.')}</Typography></Stack>
         : failed
           ? <Alert severity="error">{copy('Thiết bị không hoàn tất lệnh', 'The device did not complete the command')}{current.error ? `: ${errorText(current.error)}` : '.'}</Alert>
           : <Stack direction="row" alignItems="center" spacing={1}><CircularProgress size={22} /><Typography>{progress}</Typography></Stack>)}
+      {deciding && <Alert severity="warning">{copy('Tủ vẫn đang mở. Trước khi đóng, kiểm tra không có người hoặc vật cản trong vùng dịch chuyển.',
+        'The cabinet is still open. Before closing, check that no people or obstacles are in the movement area.')}</Alert>}
       {awaiting && !sending && canDecide && <TextField size="small" multiline maxRows={3} value={note} disabled={busy}
         onChange={event => setNote(event.target.value)} inputProps={{ maxLength: 500 }}
         label={copy('Ghi chú (bắt buộc khi không thành công)', 'Note (required when unsuccessful)')} />}
@@ -163,6 +189,10 @@ export function CommandApprovalDialog({ session, permissions, onSessionExpired }
         <Button color="inherit" disabled={busy || !canDecide} onClick={() => void decide(false)}>{copy('Hủy', 'Cancel')}</Button>
         <Button variant="contained" disabled={busy || !canDecide || areaChecked !== current?.id} onClick={() => void decide(true)}
           startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}>{copy('Xác nhận', 'Confirm')}</Button>
+      </> : deciding ? <>
+        <Button variant="outlined" disabled={busy} onClick={() => void leave('KEEP_OPEN')}>{copy('Giữ tủ mở', 'Keep open')}</Button>
+        <Button variant="contained" disabled={busy} onClick={() => void leave('CLOSE')}
+          startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}>{copy('Đóng tủ', 'Close cabinet')}</Button>
       </> : awaiting ? <>
         {(sending || !canDecide || confirmation) && <Button color="inherit" onClick={() => finish(current.id)}>{copy('Đóng', 'Close')}</Button>}
         {!sending && canDecide && <>

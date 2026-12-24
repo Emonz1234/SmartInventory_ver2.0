@@ -14,7 +14,7 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
   try {
     browser = await chromium.launch({channel: 'chrome', headless: true});
     const page = await browser.newPage({viewport: {width: 1366, height: 768}});
-    const errors = [], writes = []; let commandId; let commandHistory = []; let approvals = []; const outcomes = [];
+    const errors = [], writes = []; let commandId; let commandHistory = []; let approvals = []; const outcomes = [], decisions = [];
     page.on('pageerror', error => errors.push(String(error)));
     await page.addInitScript(() => {
       localStorage.setItem('smartInventory.language', 'en');
@@ -40,6 +40,11 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
           outcomes.push(req.postDataJSON());
           approvals = [{...approvals[0], confirmation: {state: 'sending', success: outcomes.at(-1).success, error: null}}];
           await route.fulfill({json: {state: 'sending'}}); return;
+        }
+        if (url.endsWith('/operator/command-approvals/srv-4/finish')) {
+          decisions.push(req.postDataJSON().action);
+          approvals = [];
+          await route.fulfill({json: {state: decisions.at(-1)}}); return;
         }
         if (url.includes('/operator/command-approvals/')) {
           const {approve} = req.postDataJSON();
@@ -143,8 +148,17 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
     await failure.click();
     await dialog.getByText(/waits for the Server/).waitFor();
     assert.deepEqual(outcomes, [{success: true, note: 'Counted at the IPC.'}, {success: false, note: 'Damaged'}]);
-    approvals = [];
+    // Closing the dialog while the outcome is sent does not lose the later keep-open decision.
+    await dialog.getByRole('button', {name: 'Close', exact: true}).click();
     await dialog.waitFor({state: 'hidden'});
+    for (const [button, action] of [['Keep open', 'KEEP_OPEN'], ['Close cabinet', 'CLOSE']]) {
+      approvals = [{...goods, id: 'srv-4', awaiting_confirmation: false, awaiting_decision: true, confirmation: {state: 'sending', success: true, error: null}}];
+      await dialog.getByText('Keep the cabinet open or close it?', {exact: true}).waitFor();
+      await page.waitForTimeout(3000);
+      await dialog.getByRole('button', {name: button, exact: true}).click();
+      await dialog.waitFor({state: 'hidden'});
+      assert.equal(decisions.at(-1), action);
+    }
     permissions = permissions.filter(permission => permission !== 'inventory.move');
     cabinet.rack_count = 5;
     await page.goto(base + 'cabinets');
