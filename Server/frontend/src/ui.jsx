@@ -265,6 +265,37 @@ export function SearchBar({
     />
   );
 }
+/** Main filters stay visible; `more` opens below them. `count` is how many of `more` are active,
+    and `onClear` is given only while something is filtered. */
+export function FilterPanel({ children, more, count, onClear, tools }) {
+  const english = useLanguage() === "en";
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="filter-panel">
+      <div className="filter-row">
+        {children}
+        <button
+          type="button"
+          className="secondary"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <Icon name="filter" />
+          {english ? "Filters" : "Bộ lọc"}
+          {count > 0 && <span className="filter-count">{count}</span>}
+        </button>
+        {onClear && (
+          <button type="button" className="secondary" onClick={onClear}>
+            <Icon name="close" />
+            {english ? "Clear filters" : "Xóa lọc"}
+          </button>
+        )}
+        {tools}
+      </div>
+      {open && <div className="filter-more">{more}</div>}
+    </div>
+  );
+}
 export function FilterBar({ children }) {
   return <div className="filter-bar">{children}</div>;
 }

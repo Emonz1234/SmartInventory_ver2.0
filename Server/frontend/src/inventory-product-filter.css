@@ -1,10 +1,5 @@
 /* A native top-layer popover avoids clipping by filter/table containers. */
-.operator-navigation .inventory-stock-actions {
-  justify-content: flex-end;
-}
-.operator-navigation .inventory-stock-actions:empty {
-  display: none;
-}
+
 .inventory-product-filter {
   display: grid;
   align-content: start;
@@ -79,11 +74,4 @@
   padding-top: 10px;
   border-top: 1px solid var(--border);
 }
-.operator-navigation .inventory-view-switch {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin: 16px 0;
-}
-.operator-navigation .inventory-view-switch .inv-tabs { margin: 0; flex-wrap: wrap; }
+

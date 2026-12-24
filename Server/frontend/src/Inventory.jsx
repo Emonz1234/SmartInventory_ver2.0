@@ -8,8 +8,10 @@ import InventoryProductDetails from "./InventoryProductDetails.jsx";
 import InventoryProductActions from "./InventoryProductActions.jsx";
 import { t as uiText, errorText, useLanguage, LanguageSelector } from "./i18n";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { HeaderActions, Icon, StatusBadge, LoadingState, Pagination, ErrorState } from "./ui.jsx";
+import { FilterPanel, HeaderActions, Icon, StatusBadge, LoadingState, Pagination, ErrorState } from "./ui.jsx";
 
+const PAGE_SIZE = 10;
+export const LOW_OR_OUT = "low_or_out";
 const date = (value) => (value ? formatDateTime(value) : "—");
 export const Chip = StatusBadge;
 const groups = (rows, field) =>
@@ -27,6 +29,7 @@ export default function Inventory({
   version,
   navigate,
   initialProduct,
+  initialStockStatus,
 }) {
   const language = useLanguage();
   const stockAction = (pick) =>
@@ -42,7 +45,7 @@ export default function Inventory({
     [reload, setReload] = useState(0);
   const [mode, setMode] = useState("By Product"),
     [query, setQuery] = useState(""),
-    [filters, setFilters] = useState({});
+    [filters, setFilters] = useState({ stock_status: initialStockStatus });
   const [selected, setSelected] = useState(null),
     [tab, setTab] = useState("Locations");
   const [historyRows, setHistoryRows] = useState([]),
@@ -80,7 +83,7 @@ export default function Inventory({
     setDetailSelection(null);
     setActionSelection(null);
     setAdjust(null);
-    setFilters({});
+    setFilters({ stock_status: initialStockStatus });
   }, [source]);
   useEffect(() => {
     let live = true;
@@ -189,7 +192,10 @@ export default function Inventory({
           ? p.is_active === false
           : p.is_active !== false)) &&
       (!filters.category || p.category === filters.category) &&
-      (!filters.stock_status || p.stock_status === filters.stock_status) &&
+      (!filters.stock_status ||
+        (filters.stock_status === LOW_OR_OUT
+          ? p.stock_status !== "Normal"
+          : p.stock_status === filters.stock_status)) &&
       (!filters.sync_status || p.sync_status === filters.sync_status) &&
       (!(filters.ipc_id || filters.cabinet_id) ||
         p.locations.some(matchesLocation)),
@@ -213,7 +219,7 @@ export default function Inventory({
       );
   const currentProductPage = Math.min(
     productPage,
-    Math.max(0, Math.ceil(products.length / 20) - 1),
+    Math.max(0, Math.ceil(products.length / PAGE_SIZE) - 1),
   );
   const sortProducts = (key) => {
     setProductSort({
@@ -278,6 +284,23 @@ export default function Inventory({
     <div className="inventory-workspace">
       {catalogNotice && <p role="status">{uiText(catalogNotice)}</p>}
       <HeaderActions>
+        {navigate && can("inventory.move") && (
+          <>
+            <button
+              onClick={() => navigate("Stock Operations", { kind: "PUT" })}
+            >
+              <Icon name="inbound" />
+              {stockAction(false)}
+            </button>
+            <button
+              className="secondary"
+              onClick={() => navigate("Stock Operations", { kind: "PICK" })}
+            >
+              <Icon name="outbound" />
+              {stockAction(true)}
+            </button>
+          </>
+        )}
         {session.grants?.["inventory.create"]?.includes("ALL") && (
           <button
             className="secondary"
@@ -303,70 +326,93 @@ export default function Inventory({
             />
           </div>
         )}
-      <div className="toolbar inventory-stock-actions">
-        {navigate && can("inventory.move") && (
-          <div className="actions">
-            <button
-              onClick={() => navigate("Stock Operations", { kind: "PUT" })}
-            >
-              {stockAction(false)}
-            </button>
-            <button
-              className="secondary"
-              onClick={() => navigate("Stock Operations", { kind: "PICK" })}
-            >
-              {stockAction(true)}
-            </button>
-          </div>
-        )}
-      </div>
-      <section className="inv-filter">
-        <InventoryProductFilter
-          products={data.products}
-          value={visibleProducts}
-          onApply={setVisibleProducts}
-        />
-
-        <label>
-          {language === "en" ? "Product status" : "Trạng thái sản phẩm"}
-          <select
-            aria-label={
-              language === "en" ? "Product status" : "Trạng thái sản phẩm"
-            }
-            value={filters.active_status || "active"}
-            onChange={(e) => change("active_status", e.target.value)}
+      <FilterPanel
+        count={
+          [filters.ipc_id, filters.cabinet_id, filters.sync_status, visibleProducts]
+            .filter(Boolean).length +
+          (filters.active_status && filters.active_status !== "active" ? 1 : 0)
+        }
+        onClear={
+          (query || visibleProducts || Object.values(filters).some(Boolean)) &&
+          (() => {
+            setQuery("");
+            setVisibleProducts(null);
+            setFilters({});
+          })
+        }
+        tools={
+          <div
+            className="inv-tabs"
+            role="group"
+            aria-label={uiText("productFilter.viewBy")}
           >
-            <option value="active">{uiText("Active")}</option>
-            <option value="inactive">{uiText("Inactive")}</option>
-            <option value="all">{language === "en" ? "All" : "Tất cả"}</option>
-          </select>
-        </label>
-        <label>
+            {["By Product", "By Location"].map((v) => (
+              <button
+                key={v}
+                className={mode === v ? "active" : "secondary"}
+                aria-pressed={mode === v}
+                onClick={() => setMode(v)}
+              >
+                {uiText(v)}
+              </button>
+            ))}
+          </div>
+        }
+        more={
+          <>
+            <InventoryProductFilter
+              products={data.products}
+              value={visibleProducts}
+              onApply={setVisibleProducts}
+            />
+            <label>
+              {language === "en" ? "Product status" : "Trạng thái sản phẩm"}
+              <select
+                value={filters.active_status || "active"}
+                onChange={(e) => change("active_status", e.target.value)}
+              >
+                <option value="active">{uiText("Active")}</option>
+                <option value="inactive">{uiText("Inactive")}</option>
+                <option value="all">{language === "en" ? "All" : "Tất cả"}</option>
+              </select>
+            </label>
+            <Select
+              label={localeText("IPC")}
+              value={filters.ipc_id}
+              onChange={(v) => change("ipc_id", v)}
+              options={data.devices.map((d) => [d.id, d.id + " · " + d.name])}
+            />
+            <Select
+              label={language === "en" ? "Cabinet group" : "Nhóm tủ"}
+              value={filters.cabinet_id}
+              onChange={(v) => change("cabinet_id", v)}
+              options={[
+                ...new Map(
+                  data.locations
+                    .filter((l) => !filters.ipc_id || l.ipc_id === filters.ipc_id)
+                    .map((l) => [l.cabinet_id, [String(l.cabinet_id), l.cabinet]]),
+                ).values(),
+              ]}
+            />
+            <Select
+              label={uiText("Sync Status")}
+              translateOptions
+              value={filters.sync_status}
+              onChange={(v) => change("sync_status", v)}
+              options={["Synced", "Pending", "Failed"]}
+            />
+          </>
+        }
+      >
+        <label className="filter-search">
           {uiText("Search")}
           <input
+            type="search"
             placeholder={uiText("Product Name / SKU / Barcode")}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
-        <Select
-          label={localeText("IPC")}
-          value={filters.ipc_id}
-          onChange={(v) => change("ipc_id", v)}
-          options={data.devices.map((d) => [d.id, d.id + " · " + d.name])}
-        />
-        <Select
-          label={uiText("Cabinet")}
-          value={filters.cabinet_id}
-          onChange={(v) => change("cabinet_id", v)}
-          options={[
-            ...new Map(
-              data.locations
-                .filter((l) => !filters.ipc_id || l.ipc_id === filters.ipc_id)
-                .map((l) => [l.cabinet_id, [String(l.cabinet_id), l.cabinet]]),
-            ).values(),
-          ]}
-        />
         <Select
           label={uiText("Category")}
           value={filters.category}
@@ -378,37 +424,14 @@ export default function Inventory({
           translateOptions
           value={filters.stock_status}
           onChange={(v) => change("stock_status", v)}
-          options={["Normal", "Low Stock", "Out of Stock"]}
+          options={[
+            "Normal",
+            "Low Stock",
+            "Out of Stock",
+            [LOW_OR_OUT, language === "en" ? "Low or out of stock" : "Sắp hết hoặc hết hàng"],
+          ]}
         />
-        <Select
-          label={uiText("Sync Status")}
-          translateOptions
-          value={filters.sync_status}
-          onChange={(v) => change("sync_status", v)}
-          options={["Synced", "Pending", "Failed"]}
-        />
-      </section>
-      <p className="muted">
-        {" "}
-        {uiText(
-          "Tồn kho tách theo nguồn. Tổng của sản phẩm bao gồm mọi vị trí trong nguồn đã chọn; bộ lọc IPC/tủ giúp tìm nơi chứa hàng. Available loại trừ vị trí BUSY / FAULT.",
-        )}{" "}
-      </p>
-      <div className="inventory-view-switch">
-        <span>{uiText("productFilter.viewBy")}</span>
-        <div className="inv-tabs">
-          {["By Product", "By Location"].map((v) => (
-            <button
-              key={v}
-              className={mode === v ? "active" : "secondary"}
-              aria-pressed={mode === v}
-              onClick={() => setMode(v)}
-            >
-              {uiText(v)}
-            </button>
-          ))}
-        </div>
-      </div>
+      </FilterPanel>
       {mode === "By Product" ? (
         <section>
           <div className="inventory-table-scroll">
@@ -465,7 +488,7 @@ export default function Inventory({
               </thead>
               <tbody>
                 {sortedProducts
-                  .slice(currentProductPage * 20, (currentProductPage + 1) * 20)
+                  .slice(currentProductPage * PAGE_SIZE, (currentProductPage + 1) * PAGE_SIZE)
                   .map((p, rowIndex) => (
                     <tr
                       style={{ opacity: p.is_active === false ? 0.5 : 1 }}
@@ -477,7 +500,7 @@ export default function Inventory({
                         className="numeric-cell product-index"
                         data-label={uiText("inventoryTable.index")}
                       >
-                        {currentProductPage * 20 + rowIndex + 1}
+                        {currentProductPage * PAGE_SIZE + rowIndex + 1}
                       </td>
                       <td
                         className="product-cell"
@@ -588,11 +611,11 @@ export default function Inventory({
               </tbody>
             </table>
           </div>
-          {products.length > 20 && (
+          {products.length > PAGE_SIZE && (
             <Pagination
               page={currentProductPage}
               total={products.length}
-              size={20}
+              size={PAGE_SIZE}
               onChange={setProductPage}
             />
           )}
@@ -693,6 +716,11 @@ export default function Inventory({
           )}
         </section>
       )}
+      <p className="muted">
+        {uiText(
+          "Tồn kho tách theo nguồn. Tổng của sản phẩm bao gồm mọi vị trí trong nguồn đã chọn; bộ lọc IPC/tủ giúp tìm nơi chứa hàng. Available loại trừ vị trí BUSY / FAULT.",
+        )}
+      </p>
       {detailSelection && detailSelection.scope === source && (
         <InventoryProductDetails
           key={`${detailSelection.source_type}:${detailSelection.id}`}

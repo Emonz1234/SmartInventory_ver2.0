@@ -5,6 +5,7 @@ import { systemText } from './i18n';
 import React, { useEffect, useState } from "react";
 import { useLanguage, errorText } from "./i18n";
 import { StatusBadge, Icon, LoadingState, ErrorState } from "./ui.jsx";
+import { LOW_OR_OUT } from "./Inventory.jsx";
 import { deviceStatus } from "./DeviceViews.jsx";
 
 export default function OperationsDashboard({
@@ -141,7 +142,7 @@ export default function OperationsDashboard({
       text("Cảnh báo tồn kho", "Stock warnings"),
       data.inventory ? low.length : "—",
       count(data.inventory && low.length),
-      can("inventory.view") && ["Inventory"],
+      can("inventory.view") && ["Inventory", { stock_status: LOW_OR_OUT }],
     ],
   ];
   const shownAlarms = alarms.slice(0, 3);
@@ -361,7 +362,7 @@ export default function OperationsDashboard({
                 {low.length > 3 && " …"}
               </small>
             </div>
-            <button className="secondary" onClick={() => go("Inventory")}>
+            <button className="secondary" onClick={() => go("Inventory", { stock_status: LOW_OR_OUT })}>
               {text("Xem hàng hóa", "View products")}
             </button>
           </article>

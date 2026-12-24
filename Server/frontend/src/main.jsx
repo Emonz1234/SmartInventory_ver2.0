@@ -1448,6 +1448,7 @@ function App() {
                 version={version}
                 navigate={navigate}
                 initialProduct={filters.product_id}
+                initialStockStatus={filters.stock_status}
               />
             )}
             {page === "Storage Map" && (
