@@ -4,7 +4,7 @@ import { t as localeText } from "./i18n";
 import { formatDateTime } from "./i18n";
 import React, { useEffect, useState } from "react";
 import { useLanguage, systemText } from "./i18n";
-import { StatusBadge, DetailDrawer, TechnicalDetails } from "./ui.jsx";
+import { Icon, StatusBadge, DetailDrawer, TechnicalDetails } from "./ui.jsx";
 import { FaultDetails, hasFaults } from "./FaultDiagnosis.jsx";
 
 export function deviceStatus(device) {
@@ -102,6 +102,35 @@ function Aggregate({ rows, fallback }) {
     </span>
   );
 }
+/** One row of the IPC → cabinet group → rack tree. Every level uses the same columns. */
+function TreeCells({ name, note, status, groups, racks, action }) {
+  const lang = useLanguage(),
+    text = (vi, en) => (lang === "en" ? en : vi);
+  return (
+    <>
+      <span className="device-node-name">
+        <strong>{name}</strong>
+        {note && <small>{note}</small>}
+      </span>
+      <span className="device-node-status">{status}</span>
+      <span>
+        {groups != null &&
+          text(
+            `${displayNumber(groups)} nhóm tủ`,
+            `${displayNumber(groups)} group${groups === 1 ? "" : "s"}`,
+          )}
+      </span>
+      <span>
+        {racks != null &&
+          text(
+            `${displayNumber(racks)} giá`,
+            `${displayNumber(racks)} rack${racks === 1 ? "" : "s"}`,
+          )}
+      </span>
+      <span className="device-node-action">{action}</span>
+    </>
+  );
+}
 function CabinetBranches({ rows, groups = [], onSelect, text, api, can }) {
   const [expanded, setExpanded] = useState(new Set()),
     [selected, setSelected] = useState(null),
@@ -121,8 +150,8 @@ function CabinetBranches({ rows, groups = [], onSelect, text, api, can }) {
     <div className="device-children">
       <input
         type="search"
-        aria-label={text("Tìm tủ / rack", "Search cabinets / racks")}
-        placeholder={text("Tìm tủ / rack", "Search cabinets / racks")}
+        aria-label={text("Tìm nhóm tủ / giá", "Search cabinet groups / racks")}
+        placeholder={text("Tìm nhóm tủ / giá", "Search cabinet groups / racks")}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
@@ -162,34 +191,40 @@ function CabinetBranches({ rows, groups = [], onSelect, text, api, can }) {
               }}
             >
               <summary>
-                <span className="device-node-name">
-                  {cabinet.name ||
+                <TreeCells
+                  name={
+                    cabinet.name ||
                     cabinet.code ||
-                    localeTemplate("Cabinet {0}", cabinet.cabinet_index ?? cabinet.id)}
-                </span>
-                <small>{displayNumber(racks.length)}{" "}{localeText("Rack")}</small>
-                <Aggregate
-                  rows={racks}
-                  fallback={
-                    cabinet.configuration_status?.startsWith("pending")
-                      ? "Warning"
-                      : racks.length
-                        ? undefined
-                        : "Unconfirmed"
+                    localeTemplate("Cabinet {0}", cabinet.cabinet_index ?? cabinet.id)
+                  }
+                  racks={racks.length}
+                  status={
+                    <Aggregate
+                      rows={racks}
+                      fallback={
+                        cabinet.configuration_status?.startsWith("pending")
+                          ? "Warning"
+                          : racks.length
+                            ? undefined
+                            : "Unconfirmed"
+                      }
+                    />
+                  }
+                  action={
+                    <button
+                      className="link device-detail-link"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setSelected({ ...cabinet, racks });
+                      }}
+                    >
+                      {api && hasFaults(racks, text)
+                        ? text("Chi tiết lỗi", "Fault details")
+                        : text("Chi tiết", "Details")}
+                    </button>
                   }
                 />
-                <button
-                  className="link device-detail-link"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    setSelected({ ...cabinet, racks });
-                  }}
-                >
-                  {api && hasFaults(racks, text)
-                    ? text("Chi tiết lỗi", "Fault details")
-                    : text("Chi tiết", "Details")}
-                </button>
               </summary>
               {expanded.has(cabinet.id) && (
                 <div className="device-rack-list">
@@ -200,24 +235,24 @@ function CabinetBranches({ rows, groups = [], onSelect, text, api, can }) {
                       key={rack.id}
                       onClick={() => onSelect(rack)}
                     >
-                      <span>
-                        <strong>
-                          {rack.name ||
-                            localeTemplate("Rack {0}", rack.rack_index ?? rack.address ?? rack.id)}
-                        </strong>
-                        <small>
-                          {rack.last_update
+                      <TreeCells
+                        name={
+                          rack.name ||
+                          localeTemplate("Rack {0}", rack.rack_index ?? rack.address ?? rack.id)
+                        }
+                        note={
+                          rack.last_update
                             ? formatDateTime(rack.last_update)
-                            : text("Chưa có dữ liệu", "No telemetry yet")}
-                        </small>
-                      </span>
-                      <StatusBadge value={nodeStatus(rack)} />
-                      <span aria-hidden="true">→</span>
+                            : text("Chưa có dữ liệu", "No telemetry yet")
+                        }
+                        status={<StatusBadge value={nodeStatus(rack)} />}
+                        action={<span aria-hidden="true">→</span>}
+                      />
                     </button>
                   ))}
                   {!racks.length && (
                     <p className="muted">
-                      {text("Chưa có rack.", "No racks configured.")}
+                      {text("Chưa có giá.", "No racks configured.")}
                     </p>
                   )}
                 </div>
@@ -236,7 +271,7 @@ function CabinetBranches({ rows, groups = [], onSelect, text, api, can }) {
             <FaultDetails key={selected.id} racks={selected.racks} api={api} can={can} />
           )}
           <p>
-            {displayNumber(selected.racks.length)}{" "}{localeText("Rack ·")}{" "}{text("Khả dụng", "Available")}:{" "}
+            {displayNumber(selected.racks.length)} {text("giá", "racks")} · {text("Khả dụng", "Available")}:{" "}
             {
               displayNumber(selected.racks.filter((row) => deviceStatus(row) === "Ready")
                 .length)
@@ -268,9 +303,6 @@ function CabinetBranches({ rows, groups = [], onSelect, text, api, can }) {
 function SourceSections({ sources, children, text }) {
   return (
     <div className="device-tree">
-      <p className="device-hierarchy">{" "}{localeText("Server")}{" "}<span aria-hidden="true">→</span>{" "}{localeText("IPC")}{" "}
-        <span aria-hidden="true">→</span>{" "}{localeText("Cabinet")}{" "}
-        <span aria-hidden="true">→</span>{" "}{localeText("Rack")}{" "}</p>
       {[
         "REAL",
         "SIMULATION",
@@ -279,10 +311,7 @@ function SourceSections({ sources, children, text }) {
         .filter((source) => sources.includes(source))
         .map((source) => (
           <section className="device-source" key={source}>
-            <div className="section-heading">
-              <h3>{localeText(source === "REAL" ? "REAL SYSTEM" : source)}</h3>
-              <StatusBadge value={source} />
-            </div>
+            <h3>{localeText(source === "REAL" ? "REAL SYSTEM" : source)}</h3>
             {children(source)}
           </section>
         ))}
@@ -305,15 +334,91 @@ function RackIPCBranch({ ipc, racks, onSelect, text }) {
       }}
     >
       <summary>
-        <span className="device-node-name">{ipc}</span>
-        <small>
-          {displayNumber(new Set(racks.map((row) => row.cabinet_id)).size)}{" "}{localeText("Cabinet")}{" "}</small>
-        <Aggregate rows={racks} />
+        <TreeCells
+          name={ipc}
+          status={<Aggregate rows={racks} />}
+          groups={new Set(racks.map((row) => row.cabinet_id)).size}
+          racks={racks.length}
+        />
       </summary>
       {expanded && (
         <CabinetBranches rows={racks} onSelect={onSelect} text={text} />
       )}
     </details>
+  );
+}
+/** IPC and cabinet group choices for the rack list, from the groups the user may view. */
+export function RackFilters({ api, source, filters, onChange }) {
+  const lang = useLanguage(),
+    text = (vi, en) => (lang === "en" ? en : vi);
+  const [groups, setGroups] = useState([]),
+    [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api(`cabinet-groups?source_type=${source}`)
+      .then((rows) => {
+        if (!live) return;
+        setGroups(rows);
+        setFailed(false);
+      })
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [api, source]);
+  const { ipc_id: ipc = "", cabinet_id: cabinet = "" } = filters;
+  // The active filter is always listed, even before its group has loaded.
+  const ipcs = [...new Set([...groups.map((g) => g.ipc_id), ipc].filter(Boolean))].sort(
+    (a, b) => a.localeCompare(b, undefined, { numeric: true }),
+  );
+  const cabinets = ordered(groups.filter((g) => !ipc || g.ipc_id === ipc));
+  if (cabinet && !cabinets.some((g) => String(g.id) === String(cabinet)))
+    cabinets.unshift({ id: cabinet, name: `#${cabinet}` });
+  return (
+    <div className="filter-row">
+      <label>
+        {localeText("IPC")}
+        <select
+          value={ipc}
+          onChange={(event) =>
+            onChange(event.target.value ? { ipc_id: event.target.value } : {})
+          }
+        >
+          <option value="">{text("Tất cả", "All")}</option>
+          {ipcs.map((id) => (
+            <option key={id} value={id}>{id}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        {text("Nhóm tủ", "Cabinet group")}
+        <select
+          value={cabinet}
+          onChange={(event) =>
+            onChange({
+              ...(ipc && { ipc_id: ipc }),
+              ...(event.target.value && { cabinet_id: event.target.value }),
+            })
+          }
+        >
+          <option value="">{text("Tất cả", "All")}</option>
+          {cabinets.map((group) => (
+            <option key={group.id} value={group.id}>{group.name || group.code}</option>
+          ))}
+        </select>
+      </label>
+      {Object.values(filters).some(Boolean) && (
+        <button type="button" className="secondary" onClick={() => onChange({})}>
+          <Icon name="close" />
+          {text("Xóa lọc", "Clear filters")}
+        </button>
+      )}
+      {failed && (
+        <p className="error" role="alert">
+          {text("Không tải được danh sách nhóm tủ.", "Could not load the cabinet groups.")}
+        </p>
+      )}
+    </div>
   );
 }
 export function DeviceTree({ rows, onSelect }) {
@@ -353,6 +458,7 @@ function IPCNode({ device, api, can, onSelect, onRackSelect, text, onStatus }) {
     [error, setError] = useState(false),
     [retry, setRetry] = useState(0);
   const allowed = can("cabinet.view", device.source_type);
+  const groupCount = device.cabinet_group_count ?? snapshot.groups.length;
   useEffect(() => {
     if (!expanded || !allowed) return;
     let alive = true;
@@ -404,40 +510,49 @@ function IPCNode({ device, api, can, onSelect, onRackSelect, text, onStatus }) {
       }}
     >
       <summary>
-        <span className="device-node-name">
-          {device.id || device.name}
-          <small>{device.name !== device.id ? device.name : null}</small>
-        </span>
-        <StatusBadge value={deviceStatus(device)} />
-        {error ? (
-          <StatusBadge value="Unconfirmed" />
-        ) : (
-          snapshot.loaded && <Aggregate rows={snapshot.racks} />
-        )}
-        <small>
-          {device.cabinet_group_count ?? snapshot.groups.length}{" "}{localeText("Cabinet ·")}{" "}
-          {device.racks ?? snapshot.racks.length}{" "}{localeText("Rack")}{" "}</small>
-        {Array.isArray(device.simulation_groups) && (
-          <small title={text("Số tủ có Simulation đang phản hồi IPC", "Cabinets whose Simulation answers the IPC")}>
-            {text("Simulation", "Simulation")}: {device.simulation_groups.length}/{device.cabinet_group_count ?? snapshot.groups.length}{" "}{text("tủ kết nối", "cabinets connected")}
-          </small>
-        )}
-        <button
-          type="button"
-          className="link device-detail-link"
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            onSelect(device);
-          }}
-        >
-          {text("Chi tiết", "Details")}
-        </button>
+        <TreeCells
+          name={device.id || device.name}
+          note={[
+            device.name !== device.id && device.name,
+            Array.isArray(device.simulation_groups) &&
+              text(
+                `Simulation: ${device.simulation_groups.length}/${groupCount} nhóm tủ kết nối`,
+                `Simulation: ${device.simulation_groups.length}/${groupCount} groups connected`,
+              ),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          status={
+            <>
+              <StatusBadge value={deviceStatus(device)} />
+              {error ? (
+                <StatusBadge value="Unconfirmed" />
+              ) : (
+                snapshot.loaded && <Aggregate rows={snapshot.racks} />
+              )}
+            </>
+          }
+          groups={groupCount}
+          racks={device.racks ?? snapshot.racks.length}
+          action={
+            <button
+              type="button"
+              className="link device-detail-link"
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onSelect(device);
+              }}
+            >
+              {text("Chi tiết", "Details")}
+            </button>
+          }
+        />
       </summary>
       {!allowed ? (
         <p className="muted">
           {text(
-            "Không có quyền xem tủ/Rack.",
+            "Không có quyền xem nhóm tủ và giá.",
             "Cabinet/Rack access is not permitted.",
           )}
         </p>
@@ -453,7 +568,7 @@ function IPCNode({ device, api, can, onSelect, onRackSelect, text, onStatus }) {
         </p>
       ) : !snapshot.loaded ? (
         <p role="status" className="muted">
-          {text("Đang tải tủ/Rack…", "Loading Cabinets/Racks…")}
+          {text("Đang tải nhóm tủ và giá…", "Loading Cabinets/Racks…")}
         </p>
       ) : (
         <CabinetBranches
@@ -492,7 +607,7 @@ export function IPCDeviceTree({ rows, api, can, onSelect, onRackSelect }) {
   ];
   return (
     <>
-      <div className="filter-bar">
+      <div className="filter-row">
         <input
           type="search"
           aria-label={text("Tìm IPC", "Search IPC")}
@@ -518,7 +633,7 @@ export function IPCDeviceTree({ rows, api, can, onSelect, onRackSelect }) {
             <option key={value} value={value}>{systemText(value)}</option>
           ))}
         </select>
-        <label>
+        <label className="filter-check">
           <input
             type="checkbox"
             checked={problem}

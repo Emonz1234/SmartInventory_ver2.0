@@ -33,7 +33,7 @@ import OperationsDashboard from "./OperationsDashboard.jsx";
 import StockWizard from "./StockWizard.jsx";
 import Navigation, { menuEntry } from "./Navigation.jsx";
 import { Categories, WarehouseOverview } from "./CatalogManagement.jsx";
-import { DeviceTree, IPCDeviceTree, deviceStatus } from "./DeviceViews.jsx";
+import { DeviceTree, RackFilters, IPCDeviceTree, deviceStatus } from "./DeviceViews.jsx";
 import RackCommands from "./RackCommands.jsx";
 import { FaultDetails } from "./FaultDiagnosis.jsx";
 import RoleManagement from "./RoleManagement.jsx";
@@ -871,7 +871,6 @@ function App() {
             {page === "IPC Devices" && (
               <>
                 <section>
-                  <h2>{uiText("Kết nối và đồng bộ")}</h2>
                   <IPCDeviceTree
                     rows={rows}
                     api={api}
@@ -934,7 +933,7 @@ function App() {
                         <dd>{selection.id}</dd>
                       </div>
                       <div>
-                        <dt>{text("Cabinet / Rack", "Cabinet / Rack")}</dt>
+                        <dt>{text("Nhóm tủ / Giá", "Cabinet groups / Racks")}</dt>
                         <dd>
                           {selection.cabinet_group_count} / {selection.racks}
                         </dd>
@@ -969,8 +968,8 @@ function App() {
                     {lookup.groupsError && (
                       <p className="error">
                         {text(
-                          "Chưa tải được danh sách tủ.",
-                          "Cabinet list could not be loaded.",
+                          "Chưa tải được danh sách nhóm tủ.",
+                          "Cabinet group list could not be loaded.",
                         )}
                       </p>
                     )}
@@ -1055,21 +1054,11 @@ function App() {
             {["Cabinets", "Racks"].includes(page) && (
               <>
                 <section>
-                  <h2> {uiText("IPC → Cabinet Group → Rack")} </h2>
-                  <Form
-                    fields={[
-                      { name: "ipc_id", optional: true },
-                      number("cabinet_id", true),
-                    ]}
-                    initial={filters}
-                    label={uiText("Lọc")}
-                    submit={(d) =>
-                      setFilters(
-                        Object.fromEntries(
-                          Object.entries(d).filter(([, v]) => v),
-                        ),
-                      )
-                    }
+                  <RackFilters
+                    api={api}
+                    source={source}
+                    filters={filters}
+                    onChange={setFilters}
                   />
                   <DeviceTree rows={rows} onSelect={open} />
                 </section>

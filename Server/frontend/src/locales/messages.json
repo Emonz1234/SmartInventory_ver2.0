@@ -2321,10 +2321,6 @@
     "Kết nối Server",
     "Server connection"
   ],
-  "Kết nối và đồng bộ": [
-    "Kết nối và đồng bộ",
-    "Connection & sync"
-  ],
   "Kết nối & sẵn sàng vận hành": [
     "Kết nối & sẵn sàng vận hành",
     "Connection & operation readiness"
@@ -4096,10 +4092,6 @@
   "/ min": [
     "/ tối thiểu",
     "/ min"
-  ],
-  "IPC → Cabinet Group → Rack": [
-    "IPC → Nhóm tủ → Rack",
-    "IPC → Cabinet group → Rack"
   ],
   "Dashboard →": [
     "Tổng quan →",

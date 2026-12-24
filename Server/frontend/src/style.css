@@ -1914,16 +1914,7 @@ td {
   border: 1px solid var(--border);
   border-radius: 10px;
 }
-.cabinet-tree summary {
-  cursor: pointer;
-  padding: 10px 0;
-  font-weight: 650;
-}
-.cabinet-tree summary small {
-  font-weight: 400;
-  margin: 0 10px;
-  color: var(--muted);
-}
+
 .rack-cards {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -2214,24 +2205,8 @@ footer {
 @media (max-width: 600px) { .shell .catalog-editor form fieldset { grid-template-columns: minmax(0,1fr); } }
 
 /* Collapsible operational hierarchy, keeping existing console colors. */
-.device-source { padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--color-surface); min-width: 0; }
-.device-source .section-heading { margin-bottom: 10px; }
-.device-hierarchy { margin: 0; color: var(--muted); font-size: 14px; }
-.ipc-tree { border: 1px solid var(--border); border-radius: 9px; background: white; margin-top: 8px; }
-.ipc-tree > summary, .cabinet-tree > summary { cursor: pointer; padding: 12px; font-weight: 650; overflow-wrap: anywhere; }
-.ipc-tree > summary > *, .cabinet-tree > summary > * { display: inline-block; vertical-align: middle; margin-right: 12px; }
-.device-node-name { min-width: 150px; }
-.device-node-name small { display: block; color: var(--muted); font-weight: 400; }
-.device-node-status { white-space: nowrap; }
-.device-node-status small { margin-left: 6px; }
-.device-children { margin: 0 12px 12px 24px; padding-left: 12px; border-left: 2px solid var(--border); }
-.device-rack-list { display: grid; gap: 4px; margin: 0 12px 12px 24px; }
-.device-rack-row { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; padding: 9px 12px !important; min-width: 0; }
-.device-rack-row > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.device-rack-row small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
-.ipc-tree > p { margin: 12px; }
+
 .inv-chip.maintenance { color: #8a5900; background: #fff3da; }
-@media(max-width:600px) { .device-source { padding: 10px; } .device-children { margin-left: 8px; padding-left: 8px; } .device-node-name { min-width: 100px; } .device-rack-list { margin-left: 8px; } }
 
 .environment-kpis, .environment-sensor-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
 .environment-kpis article, .environment-sensor-grid article { border: 1px solid var(--border); border-radius: 10px; padding: 14px; min-width: 0; background: var(--color-surface); }
@@ -2263,7 +2238,6 @@ footer {
 .detail-drawer pre, .technical-details pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 .detail-drawer fieldset { min-width: 0; margin: 12px 0; padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
 .detail-drawer .permission-grid { grid-template-columns: minmax(0,1fr); }
-.device-children > input { max-width: 360px; margin-top: 12px; }
 
 @media(max-width:600px) { .settings-fields { grid-template-columns: minmax(0,1fr); } .cabinet-rack-preview { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 .role-modal-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
