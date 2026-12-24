@@ -43,7 +43,7 @@ const {chromium}=require('../.tools/ui/node_modules/playwright');
  await page.getByText(/Waiting for actual device feedback/).waitFor();assert.equal(commands,1);assert(await open.isDisabled());
  assert.equal(await page.getByText(/Device confirmed completion/).count(),0);
  operations=[{...operations[0],state:'sent',execution_state:'completed'}];await page.getByText(/Device confirmed completion/).waitFor();assert(await open.isDisabled());
- operations=[{...operations[0],state:'uncertain',execution_state:'timeout'}];await page.getByText(/Response timeout/).waitFor();assert.equal(commands,1);
+ operations=[{...operations[0],state:'uncertain',execution_state:'timeout'}];await page.getByText(/Response timeout/).first().waitFor();assert.equal(commands,1);
  serial=false;operations=[];await page.reload();await openRack();
  await page.getByText(/Serial is disconnected from Simulation/).waitFor();assert(await page.getByRole('button',{name:'Open',exact:true}).isDisabled());assert.equal(commands,1);
  assert.deepEqual(failures,[]);console.log('PASS: actual Server buttons/payload, waiting vs device completion, pending duplicate guard, timeout and disconnected Serial notice. UI uses mocked API only.');
