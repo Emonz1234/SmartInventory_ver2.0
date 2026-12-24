@@ -116,9 +116,14 @@ class OfflineWorkflowTests(TestCase):
                 if not self.simulation.gap_controller.current_command and not self.simulation.gap_controller.pending_commands:
                     return
             self.fail('Simulation fixture motion did not complete')
-        state = 1 if phase=='OPEN' else 2
-        self.edge.transactions.observe({'rack_id':1,'state':state})
-        self.edge.transactions.observe({'rack_id':1,'state':-1,'is_endpoint':1,'displacement':20 if phase=='OPEN' else 0})
+        self.hardware_result(phase, 'SUCCESS')
+
+    def hardware_result(self, phase, result, **extra):
+        with self.edge.store.transaction() as db:
+            row = self.edge.transactions.repo.active(db)
+        if row:
+            self.edge.transactions.observe_hardware({'rack_id': 1, 'hardware_command': phase, 'hardware_result': result,
+                                                     'command_id': row['motion_command_id'], **extra})
 
     def complete(self, kind='PICK', quantity=2, key='request-1'):
         tx = self.begin(kind, quantity, key)
@@ -159,9 +164,14 @@ class OfflineWorkflowTests(TestCase):
         self.assertEqual([command['action'] for command in self.writes], ['OPEN'])
 
         second = self.begin('PUT', 1, 'same-rack-reuse')
-        self.assertEqual(second['operation_status'], 'AWAITING_CONFIRMATION')
-        self.assertEqual(second['phase'], 'OPEN_REUSED')
-        self.assertEqual([command['action'] for command in self.writes], ['OPEN'])
+        if self.simulation:
+            self.assertEqual(second['operation_status'], 'AWAITING_CONFIRMATION')
+            self.assertEqual(second['phase'], 'OPEN_REUSED')
+            self.assertEqual([command['action'] for command in self.writes], ['OPEN'])
+        else:
+            # The IPC never assumes an ESP32 rack is still open: it waits for a new OPEN result.
+            self.assertEqual((second['operation_status'], second['phase']), ('EXECUTING', 'OPEN'))
+            self.physical('OPEN')
         self.edge.transactions.confirm(self.user.pk, second['transaction_id'], True, 'Placed in same rack')
         self.assertEqual(self.writes[-1]['action'], 'HOME' if self.simulation else 'CLOSE')
         self.physical('CLOSE')
@@ -350,3 +360,24 @@ class OfflineWorkflowTests(TestCase):
 
 class OfflineHardwareWorkflowTests(OfflineWorkflowTests):
     device_kind = 'IPC'
+
+    def test_failed_or_unknown_close_still_updates_server_stock(self):
+        for number, result in enumerate(('FAILED', 'UNKNOWN'), 1):
+            tx = self.begin(key=result)
+            self.physical('OPEN')
+            self.edge.transactions.confirm(self.user.pk, tx['transaction_id'], True, 'Counted')
+            self.hardware_result('CLOSE', result, hardware_error='CLOSE_TIMEOUT')
+            message, ack = self.replay_one()
+            self.assertEqual(ack['payload']['status'], 'APPLIED', ack['payload'])
+            self.up(message)
+            self.deliver_snapshot()
+            self.assertEqual(self.qty(), 10 - 2 * number)
+            self.assertEqual(Stock.objects.get(item=self.item).quantity, 10 - 2 * number)
+
+    def test_open_without_kept_open_or_close_result_is_rejected(self):
+        tx = self.complete()
+        with self.edge.store.transaction() as db:
+            db.execute('UPDATE local_transactions SET evidence=?', (json.dumps(
+                {'hardware_command': 'OPEN', 'hardware_result': 'SUCCESS', 'command_id': f"{tx['transaction_id']}-OPEN"}),))
+        _, ack = self.replay_one()
+        self.assertEqual(ack['payload']['status'], 'CONFLICT')

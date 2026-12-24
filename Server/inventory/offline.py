@@ -56,11 +56,19 @@ def replay(device, payload):
             if started.tzinfo is None or completed.tzinfo is None or completed < started:
                 raise ValueError('Invalid physical transaction timestamps')
             evidence = json.loads(payload['evidence'])
-            endpoint = evidence.get('state') == -1 and evidence.get('is_endpoint') == 1
-            if evidence.get('kept_open') is True:
-                valid_endpoint = endpoint and isinstance(evidence.get('displacement'), (int, float)) and evidence['displacement'] > 0
+            if device.device_type == 'IPC':
+                # ESP32 V2 results: rack closed, or rack open with the goods confirmed (kept open, or CLOSE failed later).
+                command = evidence.get('hardware_command')
+                valid_endpoint = (evidence.get('hardware_result') == 'SUCCESS' and
+                                  evidence.get('command_id') == f'{tid}-{command}' and
+                                  (command == 'CLOSE' or command == 'OPEN' and
+                                   (evidence.get('kept_open') is True or evidence.get('close_result') in ('FAILED', 'ABORTED', 'UNKNOWN'))))
             else:
-                valid_endpoint = endpoint and evidence.get('displacement') == 0
+                endpoint = evidence.get('state') == -1 and evidence.get('is_endpoint') == 1
+                if evidence.get('kept_open') is True:
+                    valid_endpoint = endpoint and isinstance(evidence.get('displacement'), (int, float)) and evidence['displacement'] > 0
+                else:
+                    valid_endpoint = endpoint and evidence.get('displacement') == 0
             if not valid_endpoint:
                 raise ValueError('Missing successful CLOSE or explicitly kept-open endpoint evidence')
             if any(evidence.get(k) for k in ('is_obstructed','is_skewed','is_overload_motor')):
