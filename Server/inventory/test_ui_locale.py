@@ -29,6 +29,11 @@ class InterfaceLocaleTests(TestCase):
             self.assertContains(page, 'Tên đăng nhập' if language == 'vi' else 'Username')
             self.assertContains(page, 'Chuyển đến nội dung chính' if language == 'vi' else 'Skip to main content')
 
+    def test_default_is_english_whatever_the_browser_prefers(self):
+        page = Client().get('/admin/login/', headers={'accept-language': 'vi-VN,vi;q=0.9'})
+        self.assertEqual(page.headers['Content-Language'], 'en')
+        self.assertContains(page, 'Username')
+
     def test_admin_metadata_translates_without_changing_user_data(self):
         self.client.force_login(self.admin)
         for language in ('vi', 'en', 'vi'):

@@ -57,7 +57,7 @@ pio run -d ESP32/slave -e slave_2 -e slave_3
 
 Thêm file `Server/inventory/test_*.py` mới thì đưa vào S1, S2 hoặc S3; ba nhóm phải phủ đủ các module.
 
-Thời gian khi chạy song song: E1 khoảng 30 giây; E2, S1, S2, S3 khoảng 1 phút mỗi nhóm; F khoảng 1 phút mỗi env. Số test: E1 247, E2 221, S1 74, S2 57, S3 48.
+Thời gian khi chạy song song: E1 khoảng 30 giây; E2, S1, S2, S3 khoảng 1 phút mỗi nhóm; F khoảng 1 phút mỗi env. Số test: E1 247, E2 221, S1 74, S2 58, S3 48.
 
 6 test bị bỏ qua cần PostgreSQL và broker thử. Chạy khi sửa khóa hoặc MQTT: mở một container `postgres:16` tạm (không dùng cơ sở dữ liệu trong `deploy/`), đặt `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_PASSWORD`, `DJANGO_SECRET_KEY`, `MQTT_INTEGRATION=1`, bỏ `SERVER_TEST_SQLITE`, rồi chạy `test_concurrency`, `test_server_commands`, `test_mqtt_integration`. `test_process_integration` viết theo luồng cũ, chưa đạt.
 
@@ -72,7 +72,7 @@ Windows, 22/12/2026, đo tại commit `6f497ad6`, cập nhật sau khi giao di�
 | Nhóm | Kết quả | Test lỗi |
 |---|---|---|
 | E1 + E2 | 468 đạt | |
-| S1 + S2 + S3 | 179 test, 6 bỏ qua | |
+| S1 + S2 + S3 | 180 test, 6 bỏ qua | |
 | U1 | Đạt | |
 | U2 | Đạt | |
 | L | Đạt | |

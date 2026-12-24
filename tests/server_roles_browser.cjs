@@ -33,7 +33,7 @@ const policy = { permissions: all, required: ['environment.view', 'alarm.view'],
       { id: 284, name: 'Storekeeper', business_role: 'Storekeeper', editable: true, permissions: stock.map(permission => ({ permission, scope: 'ALL' })) },
     ];
     await page.addInitScript(() => {
-      localStorage.setItem('smartInventory.language', 'vi');
+      document.cookie = 'django_language=vi; path=/';
       sessionStorage.setItem('server.navigation', JSON.stringify({ page: 'Roles & Permissions', filters: {} }));
     });
     await page.route('**/api/**', async route => {

@@ -2,6 +2,7 @@
 import copy
 import json
 from pathlib import Path
+from django.conf import settings
 from django.middleware.locale import LocaleMiddleware
 from django.utils import translation
 
@@ -51,7 +52,8 @@ def system_text(value, category='status'):
 
 class InterfaceLocaleMiddleware(LocaleMiddleware):
     def process_request(self, request):
-        if request.path.startswith('/api/'):
+        # Without an explicit choice the interface is English, whatever the browser language.
+        if request.path.startswith('/api/') or settings.LANGUAGE_COOKIE_NAME not in request.COOKIES:
             translation.activate('en')
             request.LANGUAGE_CODE = 'en'
         else:

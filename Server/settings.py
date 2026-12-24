@@ -31,7 +31,7 @@ if os.environ.get("SERVER_TEST_SQLITE") == "1":
     ALLOWED_HOSTS.append('testserver')
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 USE_TZ = True
-LANGUAGE_CODE = 'vi'
+LANGUAGE_CODE = 'en'
 LANGUAGES = [('vi', 'Tiếng Việt'), ('en', 'English')]
 LOCALE_PATHS = [BASE_DIR / 'locale']
 USE_I18N = True

@@ -10,6 +10,7 @@ const fs = require("node:fs");
     });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => { document.cookie = 'django_language=vi; path=/'; });
     await page.goto(origin);
     await page.getByLabel("username", { exact: true }).fill("process-operator");
     await page

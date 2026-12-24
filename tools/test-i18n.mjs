@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-const saved=new Map();
+// A 'vi' left behind by an older version is not a user choice.
+const saved=new Map([['smartInventory.language','vi']]);
 globalThis.localStorage={getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)};
 const { t, setLanguage, getLanguage, LANGUAGE_KEY, errorText, recordError, getErrorDiagnostics, statusText, fieldText, formatNumber, formatDateTime, getLocale, systemText } = await import('../Server/frontend/src/locales/core.js');
-assert.equal(getLanguage(),'vi');
+assert.equal(getLanguage(),'en');
 let tests=0;
 for(const language of ['vi','en']) {
  setLanguage(language);

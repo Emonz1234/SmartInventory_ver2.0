@@ -7,6 +7,7 @@ const fs = require('node:fs');
   const browser = await chromium.launch({channel: 'msedge', headless: true});
   try {
     const page = await browser.newPage({viewport: {width: 1440, height: 1000}});
+    await page.addInitScript(() => { document.cookie = 'django_language=vi; path=/'; });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     fs.mkdirSync('test-results/react', {recursive:true});

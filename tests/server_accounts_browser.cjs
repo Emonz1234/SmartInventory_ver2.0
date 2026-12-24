@@ -20,7 +20,7 @@ const { chromium } = require('../.tools/ui/node_modules/playwright');
     const errors = [], writes = [];
     page.on('pageerror', e => errors.push(e.message));
     let rows = Array.from({ length: 21 }, (_, i) => ({ id: 100 + i * 3, username: `user${i}`, email: '', role: 'Storekeeper', role_names: ['Storekeeper'], is_active: true }));
-    await page.addInitScript(() => { localStorage.setItem('smartInventory.language', 'vi'); sessionStorage.setItem('server.navigation', JSON.stringify({ page: 'Users', filters: {} })); });
+    await page.addInitScript(() => { document.cookie = 'django_language=vi; path=/'; sessionStorage.setItem('server.navigation', JSON.stringify({ page: 'Users', filters: {} })); });
     await page.route('**/api/**', async route => {
       const req = route.request(), url = new URL(req.url()), endpoint = url.pathname.slice(5);
       if (endpoint === 'session') return route.fulfill({ json: { authenticated: true, username: 'admin', role: 'Admin', grants: { 'user.view': ['ALL'], 'user.manage': ['ALL'] } } });

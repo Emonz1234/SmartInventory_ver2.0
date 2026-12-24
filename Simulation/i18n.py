@@ -20,7 +20,9 @@ for key, pair in MESSAGES.items():
         PATTERNS.append((sum(map(len, pieces)), re.compile('^' + '(.*?)'.join(map(re.escape, pieces)) + '$', re.S), indices, pair))
 PATTERNS.sort(key=lambda item: item[0], reverse=True)
 settings = QtCore.QSettings('SmartInventory', 'Simulation')
-_language = 'en' if settings.value('smartInventory.language', 'vi') == 'en' else 'vi'
+# Not 'smartInventory.language': older versions stored 'vi' there without the user choosing it.
+LANGUAGE_KEY = 'interface.language'
+_language = 'vi' if settings.value(LANGUAGE_KEY) == 'vi' else 'en'
 QtCore.QLocale.setDefault(QtCore.QLocale('vi_VN' if _language == 'vi' else 'en_GB'))
 
 
@@ -78,7 +80,7 @@ def set_language(value):
     if value not in ('vi', 'en'):
         return
     _language = value
-    settings.setValue('smartInventory.language', value)
+    settings.setValue(LANGUAGE_KEY, value)
     QtCore.QLocale.setDefault(QtCore.QLocale('vi_VN' if value == 'vi' else 'en_GB'))
     events.changed.emit()
 

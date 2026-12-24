@@ -1,7 +1,7 @@
 import React, { useSyncExternalStore, useState, useRef, useEffect, useId } from 'react';
 import { getLanguage, subscribe, setLanguage, t } from './locales/core.js';
 export { t, errorText, statusText, getLanguage, fieldText, recordError, getLocale, formatNumber, formatDateTime, systemText } from './locales/core.js';
-export const useLanguage = () => useSyncExternalStore(subscribe, getLanguage, () => 'vi');
+export const useLanguage = () => useSyncExternalStore(subscribe, getLanguage, () => 'en');
 const updateTitle = () => { if (globalThis.document) document.title = t('Smart Inventory · Control Center'); };
 updateTitle();
 subscribe(updateTitle);

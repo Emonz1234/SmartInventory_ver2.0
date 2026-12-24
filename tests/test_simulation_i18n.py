@@ -29,7 +29,7 @@ def test_language_roundtrip_preserves_controls_and_sensor_values(tmp_path, monke
         assert group.temperature.number == 26.5
         assert group.temperature.reading.text() == ('26,50' if language == 'vi' else '26.50')
         assert group.light.reading.text() == i18n.tr('ON')
-        assert i18n.settings.value('smartInventory.language') == language
+        assert i18n.settings.value(i18n.LANGUAGE_KEY) == language
         assert not win.rack_group
     assert len(win.uic.rackGroupList) == 22
     win.close()

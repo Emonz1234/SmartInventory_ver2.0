@@ -3,16 +3,15 @@ import systemMessages from './system.json' with { type: 'json' };
 const messages = { ...baseMessages, ...systemMessages };
 
 export const LANGUAGE_KEY = 'smartInventory.language';
-let language = 'vi';
-try { if (globalThis.localStorage?.getItem(LANGUAGE_KEY) === 'en') language = 'en'; } catch {}
 function cookieLanguage() {
   try {
     const value = globalThis.document?.cookie?.split('; ').find(part => part.startsWith('django_language='))?.split('=')[1];
     return ['vi', 'en'].includes(value) ? value : null;
   } catch { return null; }
 }
-language = cookieLanguage() || language;
-try { globalThis.localStorage?.setItem(LANGUAGE_KEY, language); } catch {}
+// Only the selector writes the cookie. localStorage just notifies other tabs: older
+// versions stored 'vi' there without the user choosing it.
+let language = cookieLanguage() || 'en';
 const listeners = new Set();
 const failures = [];
 /** Inspect this bounded list from the debugger; original payloads are retained by reference. */
@@ -54,7 +53,7 @@ export function setLanguage(next) {
 }
 if (globalThis.document) document.documentElement.lang = language;
 if (globalThis.addEventListener) globalThis.addEventListener('storage', event => {
-  if (event.key === LANGUAGE_KEY) setLanguage(event.newValue === 'en' ? 'en' : 'vi');
+  if (event.key === LANGUAGE_KEY) setLanguage(event.newValue === 'vi' ? 'vi' : 'en');
 });
 if (globalThis.addEventListener) globalThis.addEventListener('focus', () => {
   const selected = cookieLanguage();

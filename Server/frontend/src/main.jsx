@@ -336,7 +336,7 @@ function App() {
         return "Dashboard";
       }
     }),
-    [source, setSource] = useState("REAL");
+    [source, setSource] = useState("ALL");
   const [data, setData] = useState(null),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
@@ -439,7 +439,7 @@ function App() {
         setFilters({});
       }
       const scopes = session.grants[target[2]];
-      if (!scopes.includes("ALL") && !scopes.includes(source))
+      if (!scopes.includes("ALL") && scopes.length === 1)
         setSource(scopes[0]);
     }
   }, [session]);
@@ -559,7 +559,8 @@ function App() {
     setError("");
     setData(null);
     setPage(p);
-    if (f.source_type && ["REAL", "SIMULATION"].includes(f.source_type))
+    // Under ALL the filter itself narrows the page; the selector stays on ALL.
+    if (source !== "ALL" && ["REAL", "SIMULATION"].includes(f.source_type))
       setSource(f.source_type);
     setFilters(f);
     setSelection(null);
