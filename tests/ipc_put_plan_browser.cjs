@@ -18,7 +18,6 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
     const errors = []; page.on('pageerror', error => errors.push(String(error)));
     await page.addInitScript(() => {
       localStorage.setItem('smartInventory.language', 'en');
-      localStorage.setItem('token', 'test');
       localStorage.setItem('edgeOperatorSession', 'test');
     });
     const mechanical = {cabinet_index: 1, online: true, system_state: 'IDLE', current_gap: 6, racks: {}};

@@ -52,7 +52,6 @@ Sao chép `.env.example` thành `.env` trong `IPC/` và `IPCSIM/`, rồi điền
 
 | Biến | IPC | IPCSIM | Để làm gì |
 |---|---|---|---|
-| `EDGE_API_TOKEN` | Chuỗi ngẫu nhiên | Chuỗi ngẫu nhiên khác | Mã nhập ở trang đăng nhập của thiết bị |
 | `MQTT_HOST` | `127.0.0.1` | `127.0.0.1` | Địa chỉ broker |
 | `MQTT_CA` | `../deploy/secrets/ca.crt` | `../deploy/secrets/ca.crt` | Kiểm tra đúng broker |
 | `MQTT_PASSWORD` | Mật khẩu `IPC01` ở bước 2 | Mật khẩu `IPCSIM01` | Đăng nhập broker |
@@ -61,7 +60,6 @@ Sao chép `.env.example` thành `.env` trong `IPC/` và `IPCSIM/`, rồi điền
 | `HARDWARE_ENABLED`, `HARDWARE_RACK_COUNT` | `true`; 3 hoặc 6 theo firmware | Giữ nguyên | Bật điều khiển ESP32 |
 
 ```powershell
-& $py -c "import secrets; print(secrets.token_urlsafe(32))"    # sinh một EDGE_API_TOKEN
 & $py -c "import json; print(json.dumps({str(g): f'socket://127.0.0.1:{7100+g}' for g in range(1, 12)}))"   # SERIAL_GROUP_PORTS cho nhóm 1-11
 & $py tools/check_configuration.py --env IPCSIM/.env --network  # kiểm tra cấu hình, không in mật khẩu
 ```
@@ -71,7 +69,7 @@ Sao chép `.env.example` thành `.env` trong `IPC/` và `IPCSIM/`, rồi điền
 IPCSIM01 giữ tủ 1–11, IPCSIM02 giữ tủ 12–22.
 
 ```powershell
-& $py tools/create_ipcsim_instance.py --device-id IPCSIM02 --api-port 8001   # tự sinh .env, token, tài khoản MQTT
+& $py tools/create_ipcsim_instance.py --device-id IPCSIM02 --api-port 8001   # tự sinh .env và tài khoản MQTT
 dc restart mqtt                                                               # broker nhận tài khoản mới
 ```
 
@@ -94,7 +92,7 @@ dc up -d                                                     # 1. Server, cơ s�
 |---|---|---|
 | Server | `http://localhost:8080` | Tài khoản |
 | Django Admin | `http://localhost:8080/admin/` | Tài khoản Admin |
-| IPCSIM01 | `http://127.0.0.1:8000/ui/` | `EDGE_API_TOKEN` lần đầu, sau đó tài khoản |
+| IPCSIM01 | `http://127.0.0.1:8000/ui/` | Tài khoản Server |
 | IPCSIM02 | `http://127.0.0.1:8001/ui/` | Như trên |
 | IPC | `http://127.0.0.1:8002/ui/` | Như trên |
 
@@ -157,7 +155,7 @@ dc up -d                                                                       #
 | Broker khởi động lại liên tục | Thiếu hoặc không đọc được `deploy/secrets`: khôi phục, chạy lại lệnh `chmod` ở bước 2 |
 | Lỗi TLS hoặc xác thực MQTT | Kiểm tra `MQTT_CA`, `MQTT_PASSWORD`; tên tài khoản MQTT phải trùng `DEVICE_ID` |
 | `/ui/` trả 503 | Build `IPCSIM/frontend` |
-| Đăng nhập Server được, IPC không được | Sai token, tài khoản chưa có vai trò, hoặc tài khoản mới chưa đồng bộ khi IPC mất kết nối |
+| Đăng nhập Server được, IPC không được | Tài khoản chưa có vai trò, hoặc tài khoản mới chưa đồng bộ khi IPC mất kết nối |
 | Thiết bị Online nhưng không đồng bộ | Xem `dc logs worker`; kiểm tra thiết bị đã bật và đã được gán tủ |
 | Nhóm Simulation ngoại tuyến | Cầu nối chưa chạy, chưa bấm Start, hoặc thiếu nhóm trong `SERIAL_GROUP_PORTS`. Nhóm n dùng cổng 7100+n |
 | COM bận (ESP32) | Đóng Serial Monitor hoặc chương trình khác đang giữ cổng |

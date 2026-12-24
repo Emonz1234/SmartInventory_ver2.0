@@ -25,7 +25,6 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
     const firstVerification = new Promise(resolve => { release = resolve; });
     await page.addInitScript(() => {
       localStorage.setItem('smartInventory.language', 'en');
-      localStorage.setItem('token', 'fixture-device');
       localStorage.setItem('edgeOperatorSession', 'fixture-a');
       localStorage.setItem('edgeOperatorPermissions', JSON.stringify(['cabinet.control', 'ipc.view', 'inventory.view']));
       localStorage.setItem('edgeOperatorName', 'Untrusted cached name');

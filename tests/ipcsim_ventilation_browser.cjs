@@ -52,7 +52,6 @@ const wait = milliseconds => new Promise(resolve => setTimeout(resolve, millisec
 
   await page.addInitScript(() => {
     localStorage.setItem('smartInventory.language', 'en');
-    localStorage.setItem('token', 'ui-test');
     localStorage.setItem('edgeOperatorSession', 'ui-session');
     localStorage.setItem('edgeOperatorPermissions', JSON.stringify(['inventory.add_operation']));
     localStorage.setItem('edgeOperatorName', 'UI Test');

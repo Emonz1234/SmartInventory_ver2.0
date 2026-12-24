@@ -153,25 +153,22 @@ def test_backfill_existing_history_counts_episodes_not_messages(faults):
 def test_api_filters_ack_and_requires_operator_session(faults,monkeypatch):
     from fastapi.testclient import TestClient
     from ipc_core.api import app
-    from ipc_core.app.core.config import settings
     from ipc_core import operator_api
-    monkeypatch.setattr(settings, 'EDGE_API_TOKEN', 'isolated-fault-test-token')
     w=faults
     for _ in range(3):occurrence(w)
     app.state.runtime=w.runtime
     client=TestClient(app)
-    headers={'Authorization':f'Bearer {settings.EDGE_API_TOKEN}'}
-    assert client.get('/api/faults/overview',headers=headers).status_code==403
-    assert client.post('/api/operator/maintenance/acknowledge',headers=headers,json={}).status_code==403
+    assert client.get('/api/faults/overview').status_code==403
+    assert client.post('/api/operator/maintenance/acknowledge',json={}).status_code==403
     monkeypatch.setattr(operator_api,'session',lambda _, **kwargs: {'identity':{'id':1,'username':'Operator','permissions':['cabinet.control','ipc.view']}})
     with w.runtime.store.transaction() as db:
         record = {'key': 'auth:1', 'kind': 'auth', 'data': {'id': 1, 'username': 'Operator', 'permissions': ['cabinet.control','ipc.view']}}
         db.execute('INSERT INTO edge_records VALUES(?,?,?)', (w.runtime.store.device_id, 'auth:1', json.dumps(record)))
-    data=client.get('/api/faults/overview?cabinet=1&rack=3&severity=CRITICAL&status=RESOLVED',headers=headers).json()
+    data=client.get('/api/faults/overview?cabinet=1&rack=3&severity=CRITICAL&status=RESOLVED').json()
     assert data['history_total']==3
-    assert client.get(f"/api/faults/{data['history'][0]['id']}",headers=headers).json()['status']=='RESOLVED'
-    assert client.get('/api/faults/999999',headers=headers).status_code==404
-    assert client.get('/api/faults/overview?hours=0',headers=headers).status_code==422
+    assert client.get(f"/api/faults/{data['history'][0]['id']}").json()['status']=='RESOLVED'
+    assert client.get('/api/faults/999999').status_code==404
+    assert client.get('/api/faults/overview?hours=0').status_code==422
     body={'address':3,'occurrence_id':data['maintenance_warnings'][0]['latest_occurrence_id']}
-    assert client.post('/api/operator/maintenance/acknowledge',headers=headers,json=body).status_code==200
+    assert client.post('/api/operator/maintenance/acknowledge',json=body).status_code==200
     assert overview(w)['maintenance_warnings'][0]['acknowledgement']['username']=='Operator'

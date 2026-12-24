@@ -56,9 +56,8 @@ class OperatorClient:
         return self.request('session', 'POST', {'username': username, 'password': password})
 
 
-def read_edge(url, token, operator_session=''):
+def read_edge(url, operator_session=''):
     """Read the HTTP operator projection, never an internal MQTT snapshot."""
-    request = urllib.request.Request(url + '/api/device/snapshot', headers={
-        'Authorization': 'Bearer ' + token, 'X-Operator-Session': operator_session})
+    request = urllib.request.Request(url + '/api/device/snapshot', headers={'X-Operator-Session': operator_session})
     with urllib.request.urlopen(request, timeout=3) as response:
         return json.load(response)

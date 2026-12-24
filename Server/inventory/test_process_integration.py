@@ -83,7 +83,7 @@ class ProcessIntegration(TransactionTestCase):
                 edge_env = env | dict(DEVICE_ID=device.pk, DEVICE_TYPE='IPCSIM',
                     SERVER_URL=f'http://127.0.0.1:{server_port}',
                     SERIAL_GROUP_PORTS=json.dumps({'1': f'socket://127.0.0.1:{serial_port}', '2': f'socket://127.0.0.1:{serial_port_two}'}),
-                    DB_PATH=str(temp/'edge.sqlite3'), EDGE_API_TOKEN='local-test-token', SERIAL_PORT='',
+                    DB_PATH=str(temp/'edge.sqlite3'), SERIAL_PORT='',
                     EDGE_ENV_FILE=str(temp/'absent.env'))
                 edge_args = [sys.executable, '-m', 'uvicorn', 'ipc_core.api:app', '--host', '127.0.0.1', '--port', str(api_port)]
                 edge = launch('edge', edge_args, edge_env)
@@ -97,11 +97,11 @@ class ProcessIntegration(TransactionTestCase):
                     if port not in http_operator_sessions:
                         request = Request(origin + '/api/operator/login',
                             data=json.dumps({'username': 'process-operator', 'password': 'test-only-password'}).encode(),
-                            headers={'Authorization': 'Bearer local-test-token', 'Content-Type': 'application/json'})
+                            headers={'Content-Type': 'application/json'})
                         with urlopen(request, timeout=10) as response:
                             http_operator_sessions[port] = json.load(response)['session']
                     try:
-                        return read_edge(origin, 'local-test-token', http_operator_sessions[port])
+                        return read_edge(origin, http_operator_sessions[port])
                     except HTTPError as exc:
                         if exc.code == 403:
                             http_operator_sessions.pop(port, None)
@@ -126,7 +126,7 @@ class ProcessIntegration(TransactionTestCase):
                 def edge_api(path, data=None, session_token=''):
                     request = Request(f'http://127.0.0.1:{api_port}/api/operator/{path}',
                         data=json.dumps(data).encode() if data is not None else None,
-                        headers={'Authorization': 'Bearer local-test-token', 'Content-Type': 'application/json',
+                        headers={'Content-Type': 'application/json',
                                  'X-Operator-Session': session_token})
                     with urlopen(request, timeout=10) as response:
                         return json.load(response)

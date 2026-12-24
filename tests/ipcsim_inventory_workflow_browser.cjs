@@ -27,7 +27,7 @@ const readline = require('node:readline');
     browser=await chromium.launch({channel:'chrome',headless:true});
     const page=await browser.newPage({viewport:{width:1366,height:768}});
     page.on('pageerror',error=>errors.push(String(error)));
-    await page.addInitScript(()=>{localStorage.setItem('smartInventory.language','en');localStorage.setItem('token','test');localStorage.setItem('edgeOperatorSession','test');});
+    await page.addInitScript(()=>{localStorage.setItem('smartInventory.language','en');localStorage.setItem('edgeOperatorSession','test');});
     let connectionDown=false, partialDisconnect=true;
     const stockOnly=process.env.IPC_STOCK_ONLY==='1';
     const health=()=>({device_type:'IPCSIM',serial_connected:!connectionDown,simulation_online:!connectionDown,simulation_states:data.states.map(state=>connectionDown?{...state,online:false,system_state:'COMMUNICATION_LOST'}:partialDisconnect&&state.cabinet_index===2?{...state,online:false,system_state:'COMMUNICATION_LOST',fault_context:{error_code:'COMMUNICATION_LOST'}}:state),local_operation_available:!connectionDown});

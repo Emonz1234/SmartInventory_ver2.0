@@ -12,7 +12,6 @@ const fs = require('node:fs');
     fs.mkdirSync('test-results/react', {recursive:true});
     for (const [base, expected, name] of [[origin, 21, 'simulation'], [physicalOrigin, 6, 'physical']]) {
       await page.goto(`${base}/ui/cabinets`);
-      await page.getByLabel('Edge API token').fill('local-test-token');
       await page.getByLabel('Tên đăng nhập').fill('process-operator');
       await page.getByLabel('Mật khẩu').fill('test-only-password');
       await page.getByRole('button', {name:'Đăng nhập', exact:true}).click();

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), vm = require('node:vm');
 const ts = require('../IPCSIM/frontend/node_modules/typescript');
 const diagnostics = [], events = [];
-const storage = new Map([['token', 'fixture-secret-device'], ['edgeOperatorSession', 'fixture-secret-operator']]);
+const storage = new Map([['edgeOperatorSession', 'fixture-secret-operator']]);
 let rejectResponse, clearCount = 0;
 const api = { interceptors: { request: { use() {} }, response: { use(ok, failure) { rejectResponse = failure; } } } };
 const source = fs.readFileSync('IPCSIM/frontend/src/api/client.ts', 'utf8')
@@ -21,7 +21,7 @@ const sandbox = {
 vm.runInNewContext(code, sandbox);
 (async () => {
   const original = {
-    config: { headers: { Authorization: 'fixture-secret-device', 'X-Operator-Session': 'fixture-secret-operator' }, data: '{"password":"fixture-secret-password"}' },
+    config: { headers: { 'X-Operator-Session': 'fixture-secret-operator' }, data: '{"password":"fixture-secret-password"}' },
     response: { status: 403, data: { detail: 'Operator permission denied' } },
   };
   await assert.rejects(rejectResponse(original), error => {

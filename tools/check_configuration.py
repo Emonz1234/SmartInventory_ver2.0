@@ -13,7 +13,7 @@ def check(path, network=False):
         return {'configuration_file': False}
     values = dotenv_values(path)
     edge = 'DEVICE_ID' in values
-    required = ['DEVICE_ID', 'DB_PATH', 'EDGE_API_TOKEN', 'MQTT_PASSWORD'] if edge else [
+    required = ['DEVICE_ID', 'DB_PATH', 'MQTT_PASSWORD'] if edge else [
         'DJANGO_SECRET_KEY', 'DJANGO_ALLOWED_HOSTS', 'POSTGRES_PASSWORD', 'MQTT_PASSWORD']
     result = {key + '_configured': bool(values.get(key)) and not str(values[key]).startswith(('replace-', 'your-')) for key in required}
     host = values.get('MQTT_HOST', '')

@@ -15,11 +15,6 @@ const apiClient = axios.create({
 // Request interceptor
 apiClient.interceptors.request.use(
   (config) => {
-    // Add auth token if available
-    const token = localStorage.getItem('token')
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`
-    }
     const path = (config.url || '').split('?')[0]
     const savedSession = localStorage.getItem('edgeOperatorSession') || ''
     if (savedSession && !config.headers['X-Operator-Session']) config.headers['X-Operator-Session'] = savedSession
@@ -40,7 +35,7 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     // Error diagnostics must not retain Axios config/request bodies containing
-    // the edge token, operator token or the login password.
+    // the operator token or the login password.
     const detail = error.response?.data?.detail
     const safeDetail = typeof detail === 'string' ? detail : Array.isArray(detail)
       ? detail.map((item: any) => ({ loc: item.loc, msg: item.msg, type: item.type })) : 'Edge request failed'
@@ -49,14 +44,6 @@ apiClient.interceptors.response.use(
       response: error.response ? { status: error.response.status, data: { detail: safeDetail } } : undefined,
     })
     recordError(failure)
-    if (error.response?.status === 401 && error.response?.data?.detail === 'Edge API token required') {
-      localStorage.removeItem('token')
-      localStorage.removeItem('edgeOperatorSession')
-      localStorage.removeItem('edgeOperatorPermissions')
-      localStorage.removeItem('edgeOperatorName')
-      clearOperator()
-      window.location.href = import.meta.env.BASE_URL
-    }
     const rejectedSession = String(error.config?.headers?.['X-Operator-Session'] || '')
     const sessionRejected = /session|account|sign in/i.test(String(error.response?.data?.detail || ''))
     if (error.response?.status === 403 && sessionRejected && rejectedSession && rejectedSession === localStorage.getItem('edgeOperatorSession')) {

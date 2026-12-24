@@ -24,7 +24,6 @@ const roles = { Admin: [...common, ...technical, ...stock], Operator: [...common
       page.on('pageerror', error => errors.push(String(error)));
       await page.addInitScript(() => {
         localStorage.setItem('smartInventory.language', 'en');
-        localStorage.setItem('token', 'test');
         localStorage.setItem('edgeOperatorSession', 'test');
       });
       await page.route('**/api/**', async route => {

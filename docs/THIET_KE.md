@@ -66,7 +66,7 @@ IPC và IPCSIM chạy cùng mã, phân biệt bằng `DEVICE_TYPE`. Dữ liệu 
 
 - Có Server: kiểm tra tài khoản trực tiếp qua `SERVER_URL`. Server từ chối thì từ chối, không chuyển sang chế độ ngoại tuyến. Chỉ lỗi mạng mới được dùng dữ liệu đã đồng bộ.
 - Mất Server: dùng tài khoản và quyền đã đồng bộ, kèm chữ ký của Server (`grant`). Khi đối soát, Server kiểm tra lại quyền hiện tại.
-- Phiên có hạn 8 giờ. `EDGE_API_TOKEN` xác định thiết bị, không thay cho đăng nhập.
+- Phiên có hạn 8 giờ. Khi chưa đăng nhập, API của IPC chỉ trả mã và loại thiết bị. `EDGE_API_HOST` giữ `127.0.0.1`; muốn mở ra mạng LAN thì cần thêm giới hạn số lần nhập sai mật khẩu.
 - Giới hạn chấp nhận: chữ ký không có thời hạn riêng, nên IPC đang mất kết nối không biết tài khoản vừa bị thu hồi quyền.
 
 ## 7. Thông số chính

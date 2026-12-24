@@ -25,7 +25,6 @@ const path = require('node:path');
     page.on('pageerror', error => errors.push(String(error)));
     await page.addInitScript(() => {
       localStorage.setItem('smartInventory.language', 'en');
-      localStorage.setItem('token', 'isolated-test');
       localStorage.setItem('edgeOperatorSession', 'isolated-session');
     });
     const cabinets = [

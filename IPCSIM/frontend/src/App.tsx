@@ -1,5 +1,5 @@
 import { t as localeText } from "./i18n";
-import { t as uiText, errorText, useLanguage, recordError } from './i18n';
+import { t as uiText, errorText, useLanguage } from './i18n';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import { Alert, Box, CircularProgress, CssBaseline, Stack, ThemeProvider, Typography, createTheme } from '@mui/material'
 import { FormEvent, useEffect, useMemo, useState } from 'react'
@@ -78,8 +78,6 @@ const theme = createTheme({
 function App() {
   const language = useLanguage();
   const localizedTheme = useMemo(() => createTheme(theme, language === 'vi' ? viVN : enUS), [language])
-  const [authenticated, setAuthenticated] = useState(!!localStorage.getItem('token'))
-  const [token, setToken] = useState('')
   const [operatorSession, setOperatorSession] = useState(() => localStorage.getItem(OPERATOR_SESSION_KEY) || '')
   const [operatorName, setOperatorName] = useState('')
   const [operatorPermissions, setOperatorPermissions] = useState<string[]>([])
@@ -90,7 +88,7 @@ function App() {
   const [sessionWarning, setSessionWarning] = useState('')
 
   useEffect(() => {
-    if (!authenticated || !operatorSession) {
+    if (!operatorSession) {
       setCheckingSession(false)
       return
     }
@@ -135,7 +133,7 @@ function App() {
     void verify()
     const timer = setInterval(verify, 5000)
     return () => { cancelled = true; clearInterval(timer) }
-  }, [authenticated, operatorSession])
+  }, [operatorSession])
 
   useEffect(() => {
     const invalidate = (event: Event) => {
@@ -163,27 +161,6 @@ function App() {
     setOperatorBusy(true)
     setOperatorError('')
     try {
-      if (!authenticated) {
-        const base = (import.meta as any).env.VITE_EDGE_API_URL || '/api'
-        const response = await fetch(base + '/system/health', { headers: { Authorization: `Bearer ${token}` } })
-        if (!response.ok) {
-          let detail = ''
-          let responseData: any = {}
-          try {
-            responseData = await response.json()
-            detail = responseData.detail || ''
-          } catch {
-          }
-          if (response.status === 401) {
-            localStorage.removeItem('token')
-            setToken('')
-            setAuthenticated(false)
-          }
-          throw recordError(Object.assign(new Error(detail || 'Edge API token không hợp lệ hoặc thiết bị chưa sẵn sàng.'), { response: { status: response.status, data: responseData } }))
-        }
-        localStorage.setItem('token', token)
-        setAuthenticated(true)
-      }
       const { data } = await api.post('/operator/login', operatorLogin)
       clearAccountCache()
       const identity = acceptOperator(data.session, data)
@@ -225,8 +202,8 @@ function App() {
   }
   if (checkingSession) return <ThemeProvider theme={localizedTheme}><CssBaseline /><Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: 2 }}><Stack alignItems="center" spacing={2}><CircularProgress /><Typography>{uiText("Đang xác minh phiên đăng nhập")}</Typography></Stack></Box></ThemeProvider>
 
-  if (!authenticated || !operatorSession) return <ThemeProvider theme={localizedTheme}><CssBaseline />
-    <OperatorLogin authenticated={authenticated} token={token} onTokenChange={setToken} login={operatorLogin} onLoginChange={setOperatorLogin} error={operatorError} busy={operatorBusy} onSubmit={submitOperatorLogin} />
+  if (!operatorSession) return <ThemeProvider theme={localizedTheme}><CssBaseline />
+    <OperatorLogin login={operatorLogin} onLoginChange={setOperatorLogin} error={operatorError} busy={operatorBusy} onSubmit={submitOperatorLogin} />
   </ThemeProvider>
 
   const home = localHome(operatorPermissions)

@@ -18,7 +18,6 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
     page.on('pageerror', error => errors.push(String(error)));
     await page.addInitScript(() => {
       localStorage.setItem('smartInventory.language', 'en');
-      localStorage.setItem('token', 'test');
       localStorage.setItem('edgeOperatorSession', 'test');
     });
     const cabinet = {id: 47, cabinet_index: 1, cabinet_code: 'IPC01-C01', cabinet_name: 'IPC cabinet', rack_count: 6, status: 'ACTIVE'};

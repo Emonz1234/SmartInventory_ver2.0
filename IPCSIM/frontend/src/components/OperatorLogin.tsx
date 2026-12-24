@@ -2,12 +2,9 @@ import { t as localeText } from "../i18n";
 import { t as uiText, errorText, useLanguage, LanguageSelector } from '../i18n';
 import { FormEvent, useState } from 'react'
 import { Alert, Box, Button, CircularProgress, IconButton, InputAdornment, Paper, Stack, TextField, Typography } from '@mui/material'
-import { ArrowForward, Inventory2Outlined, KeyOutlined, LockOutlined, PersonOutline, VisibilityOffOutlined, VisibilityOutlined } from '@mui/icons-material'
+import { ArrowForward, Inventory2Outlined, LockOutlined, PersonOutline, VisibilityOffOutlined, VisibilityOutlined } from '@mui/icons-material'
 
 type Props = {
-  authenticated: boolean
-  token: string
-  onTokenChange: (value: string) => void
   login: { username: string; password: string }
   onLoginChange: (value: { username: string; password: string }) => void
   error: any
@@ -15,7 +12,7 @@ type Props = {
   onSubmit: (event: FormEvent) => void
 }
 
-export function OperatorLogin({ authenticated, token, onTokenChange, login, onLoginChange, error, busy, onSubmit }: Props) {
+export function OperatorLogin({ login, onLoginChange, error, busy, onSubmit }: Props) {
   useLanguage();
   const [showPassword, setShowPassword] = useState(false)
 
@@ -34,7 +31,6 @@ export function OperatorLogin({ authenticated, token, onTokenChange, login, onLo
         </Stack>
         {error && <Alert severity="error" sx={{ mb: 2, overflowWrap: 'anywhere' }}>{errorText(error)}</Alert>}
         <Stack spacing={2}>
-          {!authenticated && <TextField label={localeText("Edge API token")} type="password" size="small" autoComplete="off" value={token} onChange={event => onTokenChange(event.target.value)} required fullWidth helperText={uiText("Nhập token được cấu hình cho thiết bị IPCSIM.")} InputProps={{ startAdornment: <InputAdornment position="start"><KeyOutlined fontSize="small" /></InputAdornment> }} />}
           <TextField label={uiText("Tên đăng nhập")} size="small" autoComplete="username" value={login.username} onChange={event => onLoginChange({ ...login, username: event.target.value })} required autoFocus fullWidth InputProps={{ startAdornment: <InputAdornment position="start"><PersonOutline fontSize="small" /></InputAdornment> }} />
           <TextField label={uiText("Mật khẩu")} size="small" type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={login.password} onChange={event => onLoginChange({ ...login, password: event.target.value })} required fullWidth InputProps={{
             startAdornment: <InputAdornment position="start"><LockOutlined fontSize="small" /></InputAdornment>,

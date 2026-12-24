@@ -48,7 +48,7 @@ def main():
     base = read_env(template)
     values = {'DEVICE_ID': args.device_id, 'EDGE_API_PORT': str(args.api_port),
               'DB_PATH': f'runtime/{args.device_id}.sqlite3', 'SERIAL_PORT': args.serial_port,
-              'SERIAL_GROUP_PORTS': '{}', 'EDGE_API_TOKEN': secrets.token_urlsafe(32)}
+              'SERIAL_GROUP_PORTS': '{}'}
     if base.get('MQTT_CA'):
         # Relative paths resolve from the instance directory (see ipc_core/launcher.py).
         ca = (template.parent / base['MQTT_CA']).resolve()

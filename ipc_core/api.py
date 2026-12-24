@@ -1,6 +1,5 @@
 """One edge application used by both launchers; existing read APIs are retained."""
 import asyncio
-import hmac
 import json
 from contextlib import asynccontextmanager, suppress
 from fastapi import FastAPI, Request
@@ -47,9 +46,6 @@ app = FastAPI(title="Smart Inventory Edge", lifespan=lifespan)
 async def ownership(request: Request, call_next):
     if request.method == 'GET' and (request.url.path == '/ui' or request.url.path.startswith('/ui/')):
         return await call_next(request)
-    token = request.headers.get("Authorization", "").removeprefix("Bearer ")
-    if not settings.EDGE_API_TOKEN or not hmac.compare_digest(token, settings.EDGE_API_TOKEN):
-        return JSONResponse({"detail": "Edge API token required"}, status_code=401)
     # Old GET command routes must not bypass central operation authorization.
     is_command = request.url.path.endswith(("/open", "/close", "/ventilate", "/clear-breakdown"))
     if (request.method not in {"GET", "HEAD", "OPTIONS"} or is_command) and not request.url.path.startswith('/api/operator/'):
@@ -69,7 +65,7 @@ async def ownership(request: Request, call_next):
             body = b''.join([chunk async for chunk in response.body_iterator])
             data = await run_in_threadpool(project_operator, path, json.loads(body), request.app.state.runtime, permissions)
             return JSONResponse(data, status_code=response.status_code,
-                                headers={'Cache-Control': 'no-store', 'Vary': 'Authorization, X-Operator-Session'})
+                                headers={'Cache-Control': 'no-store', 'Vary': 'X-Operator-Session'})
         except HTTPException as exc:
             return JSONResponse({'detail': exc.detail}, status_code=exc.status_code, headers={'Cache-Control': 'no-store'})
     return await call_next(request)

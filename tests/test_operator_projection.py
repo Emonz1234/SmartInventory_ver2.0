@@ -32,8 +32,6 @@ def records():
 @pytest.fixture
 def http_fixture(monkeypatch, records):
     from ipc_core.api import ownership
-    from ipc_core.app.core.config import settings
-    monkeypatch.setattr(settings, 'EDGE_API_TOKEN', 'fixture-device')
     auth = AuthService(None)
     auth.identity = Mock(return_value={'id': 7, 'version': 'v1', 'permissions': []})
     runtime = SimpleNamespace(auth=auth, online=False, settings=SimpleNamespace(SERVER_URL=''),
@@ -90,15 +88,15 @@ def http_fixture(monkeypatch, records):
 
     with TestClient(app) as client:
         yield SimpleNamespace(client=client, runtime=runtime, permit=permit, payloads=payloads,
-            headers={'Authorization': 'Bearer fixture-device', 'X-Operator-Session': 'projection-fixture'})
+            headers={'X-Operator-Session': 'projection-fixture'})
     assert records == original, 'Operator projection must never mutate the sync/offline store'
     sessions.clear()
     sessions.update(previous)
 
 
-def test_token_only_and_frontend_flags_cannot_select_internal_mode(http_fixture):
+def test_missing_session_and_frontend_flags_cannot_select_internal_mode(http_fixture):
     w = http_fixture
-    headers = {'Authorization': 'Bearer fixture-device', 'X-Internal-Sync': 'true', 'X-Service-Account': 'true'}
+    headers = {'X-Internal-Sync': 'true', 'X-Service-Account': 'true'}
     response = w.client.get('/api/device/snapshot?internal=1&mode=machine', headers=headers)
     assert response.status_code == 403
     assert 'SECRET' not in response.text
@@ -178,7 +176,7 @@ def test_foreign_detail_unknown_diagnostics_and_write_methods_are_denied(http_fi
     assert w.client.get('/api/private-debug', headers=w.headers).status_code == 403
     for method in ('POST', 'PUT', 'PATCH', 'DELETE'):
         assert w.client.request(method, '/api/items', headers=w.headers, json={}).status_code == 409
-    assert w.client.head('/api/telemetry/operation', headers={'Authorization': 'Bearer fixture-device'}).status_code == 403
+    assert w.client.head('/api/telemetry/operation').status_code == 403
 
 
 def test_technical_diagnostics_exclude_unassigned_groups_and_connection_secret(http_fixture):

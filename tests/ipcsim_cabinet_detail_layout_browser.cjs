@@ -13,7 +13,7 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
   try {
     browser=await chromium.launch({channel:'chrome',headless:true});
     const page=await browser.newPage({viewport:{width:1366,height:768}});
-    await page.addInitScript(()=>{if(!localStorage.getItem('smartInventory.language'))localStorage.setItem('smartInventory.language','en');localStorage.setItem('token','test');localStorage.setItem('edgeOperatorSession','test');});
+    await page.addInitScript(()=>{if(!localStorage.getItem('smartInventory.language'))localStorage.setItem('smartInventory.language','en');localStorage.setItem('edgeOperatorSession','test');});
     const errors=[],writes=[];page.on('pageerror',error=>errors.push(String(error)));
     const cabinets=Array.from({length:22},(_,i)=>({id:i+1,cabinet_index:i+1,cabinet_name:`Cabinet ${String(i+1).padStart(2,'0')}`,cabinet_code:`C${i+1}`,rack_count:6,status:'ACTIVE'}));
     const racks=cabinets.flatMap(c=>Array.from({length:6},(_,i)=>({id:(c.id-1)*6+i+1,cabinet_id:c.id,rack_index:i+1,rack_code:String((c.id-1)*6+i+1),status:'READY'})));

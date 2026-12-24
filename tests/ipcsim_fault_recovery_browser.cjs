@@ -35,7 +35,6 @@ const readline = require('node:readline');
     page.on('pageerror', error => errors.push(String(error)));
     await page.addInitScript(() => {
       localStorage.setItem('smartInventory.language', 'en');
-      localStorage.setItem('token', 'test');
       localStorage.setItem('edgeOperatorSession', 'test');
     });
     const racks = Array.from({ length: 6 }, (_, i) => ({ id: 101 + i, rack_code: String(i + 1), rack_index: i + 1, cabinet_index: 1 }));

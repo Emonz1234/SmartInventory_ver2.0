@@ -22,7 +22,6 @@ class Settings(BaseSettings):
     MQTT_PASSWORD: str = ""
     MQTT_CA: str = ""
     MQTT_TLS: bool = True
-    EDGE_API_TOKEN: str = ""
     EDGE_API_HOST: str = "127.0.0.1"
     EDGE_API_PORT: int = 8000
     SERVER_URL: str = ""
@@ -42,8 +41,6 @@ class Settings(BaseSettings):
             ports = self.SERIAL_GROUP_PORTS
             if self.DEVICE_TYPE != 'IPCSIM' or self.SERIAL_PORT or any(k < 1 or k > GROUP_COUNT or not v for k, v in ports.items()) or len(set(ports.values())) != len(ports):
                 raise ValueError(f'SERIAL_GROUP_PORTS requires IPCSIM, unique ports, groups 1..{GROUP_COUNT} and empty SERIAL_PORT')
-        if not self.EDGE_API_TOKEN:
-            raise ValueError("EDGE_API_TOKEN is required")
         if self.SERVER_URL:
             from urllib.parse import urlsplit
             url = urlsplit(self.SERVER_URL)

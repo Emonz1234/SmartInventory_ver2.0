@@ -139,25 +139,22 @@ def test_unavailable_snapshot_never_falls_back_to_cached_session(local_client):
     ('/api/faults/overview', 'ipc.view'),
     ('/api/faults/12', 'ipc.view'),
 ])
-def test_device_token_does_not_grant_user_read_access(local_client, monkeypatch, path, permission):
+def test_read_access_requires_session_and_permission(local_client, monkeypatch, path, permission):
     # A separate app has no edge lifespan, DB initialization, Serial or MQTT.
     from ipc_core.api import ownership
-    from ipc_core.app.core.config import settings
     _, runtime = local_client
     sessions['rbac-test-session']['identity']['permissions'] = [permission]
     app = FastAPI()
     app.state.runtime = runtime
     app.middleware('http')(ownership)
     app.get(path)(lambda: {'fixture': True})
-    monkeypatch.setattr(settings, 'EDGE_API_TOKEN', 'fixture-device-token')
     # This pre-existing test isolates the gate. Projections have dedicated
     # tests exercising the real middleware with device-scoped records.
     monkeypatch.setattr('ipc_core.api.project_operator', lambda path, data, runtime, permissions: data)
     with TestClient(app) as client:
-        token = {'Authorization': 'Bearer fixture-device-token'}
-        assert client.get(path, headers=token).status_code == 403
+        assert client.get(path).status_code == 403
         runtime.auth.authorize.assert_not_called()
-        headers = {**token, 'X-Operator-Session': 'rbac-test-session'}
+        headers = {'X-Operator-Session': 'rbac-test-session'}
         runtime.auth.authorize.side_effect = ValueError('Local permission denied')
         assert client.get(path, headers=headers).status_code == 403
         runtime.auth.authorize.assert_called_with(7, permission)

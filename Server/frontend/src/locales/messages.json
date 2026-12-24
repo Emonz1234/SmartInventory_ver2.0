@@ -2519,10 +2519,6 @@
     "JSON không hợp lệ",
     "Invalid JSON"
   ],
-  "Edge API token không hợp lệ hoặc thiết bị chưa sẵn sàng.": [
-    "Edge API token không hợp lệ hoặc thiết bị chưa sẵn sàng.",
-    "The Edge API token is invalid or the device is not ready."
-  ],
   "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.": [
     "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
     "Your session has expired. Please sign in again."
@@ -2566,10 +2562,6 @@
   "Ẩn mật khẩu": [
     "Ẩn mật khẩu",
     "Hide password"
-  ],
-  "Nhập token được cấu hình cho thiết bị IPCSIM.": [
-    "Nhập token được cấu hình cho thiết bị IPCSIM.",
-    "Enter the token configured for the IPCSIM device."
   ],
   "Sử dụng tài khoản Server đã đồng bộ về IPC để tiếp tục.": [
     "Sử dụng tài khoản Server đã đồng bộ về IPC để tiếp tục.",
@@ -3654,10 +3646,6 @@
   "Local permission denied": [
     "Không có quyền thao tác cục bộ",
     "Local permission denied"
-  ],
-  "Edge API token required": [
-    "Cần token Edge API",
-    "Edge API token required"
   ],
   "Insufficient stock": [
     "Không đủ tồn kho",
