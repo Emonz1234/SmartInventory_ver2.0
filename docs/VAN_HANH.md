@@ -101,10 +101,10 @@ Chạy được khi hệ thống đang hoạt động. Công cụ chỉ đọc c
 
 ```powershell
 & $py tools/backup.py server runtime/backup/server-20261224.dump
-& $py tools/backup.py edge runtime/IPC01.sqlite3 runtime/backup/IPC01-20261224.sqlite3
+& $py tools/backup.py edge IPC/runtime/IPC01.sqlite3 runtime/backup/IPC01-20261224.sqlite3
 ```
 
-- Đường dẫn SQLite là `DB_PATH` trong `.env` của từng IPC, IPCSIM.
+- Đường dẫn SQLite là `DB_PATH` trong `.env` của từng IPC, IPCSIM, tính từ thư mục chứa `.env` đó.
 - Bản sao Server được phục hồi thử vào một cơ sở dữ liệu tạm rồi so số bản ghi của mọi bảng; lệnh chỉ báo xong khi khớp. Bản sao SQLite được kiểm tra toàn vẹn và ghi số bản ghi, mã SHA-256 vào file `.json` bên cạnh.
 - Không sao chép tay file `.sqlite3` khi IPC đang chạy, vì dữ liệu mới còn nằm trong file `-wal`.
 
