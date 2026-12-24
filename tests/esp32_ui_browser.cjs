@@ -66,6 +66,8 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
     await page.getByText(/ESP32 Master will operate racks in order: R3 → R2\./).waitFor();
     await page.getByRole('button', {name: /Confirm.*Open Rack/}).click();
     await page.waitForFunction(() => document.body.innerText.includes('Waiting for the next ESP32 rack confirmation'));
+    // The panel shows this text while the command is still queued, before the request leaves.
+    for (let i = 0; !commandId && i < 50; i++) await page.waitForTimeout(100);
     assert(commandId, 'Original Open R1 control sends OPEN to the existing API');
     assert.equal(writes.filter(url => url.endsWith('/operator/device-commands')).length, 1);
     assert.equal(await page.getByRole('button', {name: 'RESET', exact:true}).count(), 0, 'No replacement hardware button layout');
