@@ -57,6 +57,7 @@ const theme = createTheme({
   },
   components: {
     MuiCardContent: { styleOverrides: { root: { padding: 16, '&:last-child': { paddingBottom: 16 } } } },
+    MuiIconButton: { styleOverrides: { root: { minWidth: 40, minHeight: 40 } } },
     MuiTablePagination: { styleOverrides: { toolbar: { minHeight: 44 } } },
     MuiCard: { defaultProps: { elevation: 0 }, styleOverrides: { root: { borderRadius: 16, border: '1px solid #e0e8eb' } } },
     MuiPaper: { styleOverrides: { rounded: { borderRadius: 12 } } },
@@ -67,7 +68,7 @@ const theme = createTheme({
       styleOverrides: {
         root: {
           textTransform: 'none',
-          minHeight: 36,
+          minHeight: 40,
           borderRadius: 8,
           paddingLeft: 14,
           paddingRight: 14
@@ -90,6 +91,7 @@ function App() {
   }, [device])
   const [operatorSession, setOperatorSession] = useState(() => localStorage.getItem(OPERATOR_SESSION_KEY) || '')
   const [operatorName, setOperatorName] = useState('')
+  const [operatorRoles, setOperatorRoles] = useState<string[]>([])
   const [operatorPermissions, setOperatorPermissions] = useState<string[]>([])
   const [checkingSession, setCheckingSession] = useState(() => !!localStorage.getItem(OPERATOR_SESSION_KEY))
   const [operatorLogin, setOperatorLogin] = useState({ username: '', password: '' })
@@ -119,6 +121,7 @@ function App() {
         const identity = acceptOperator(operatorSession, data)
         identitySignature = signature
         setOperatorName(identity.username)
+        setOperatorRoles(identity.roles)
         setOperatorPermissions(identity.permissions)
         setSessionWarning('')
       })
@@ -177,6 +180,7 @@ function App() {
       localStorage.setItem(OPERATOR_SESSION_KEY, data.session)
       setOperatorSession(data.session)
       setOperatorName(identity.username)
+      setOperatorRoles(identity.roles)
       setOperatorPermissions(identity.permissions)
       setOperatorLogin({ username: operatorLogin.username, password: '' })
       setSessionWarning('')
@@ -226,7 +230,7 @@ function App() {
         <Router basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
           <SimulationFaultMonitor session={operatorSession} permissions={operatorPermissions} onSessionExpired={expireOperatorSession} />
           <CommandApprovalDialog session={operatorSession} permissions={operatorPermissions} onSessionExpired={expireOperatorSession} />
-          <Layout device={device} operatorName={operatorName} permissions={operatorPermissions} onLogout={() => void logoutOperator()}>
+          <Layout device={device} operatorName={operatorName} operatorRoles={operatorRoles} permissions={operatorPermissions} onLogout={() => void logoutOperator()}>
             {sessionWarning && <Alert severity="warning" sx={{ mb: 2 }}>{errorText(sessionWarning)}</Alert>}
             <Routes>
               <Route path="/" element={guardPage('/', <Dashboard />)} />

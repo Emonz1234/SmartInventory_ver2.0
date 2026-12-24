@@ -2494,8 +2494,8 @@
     "The cabinet is no longer active. Select a location in an active cabinet."
   ],
   "Tài khoản không có quyền inventory.move.": [
-    "Tài khoản không có quyền inventory.move.",
-    "This account does not have inventory.move permission."
+    "Tài khoản không có quyền nhập, xuất hàng.",
+    "This account cannot put or pick stock."
   ],
   "Serial offline. Không thể gửi lệnh tới rack.": [
     "Serial offline. Không thể gửi lệnh tới rack.",

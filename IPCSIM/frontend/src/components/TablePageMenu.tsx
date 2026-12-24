@@ -5,7 +5,7 @@ import { t, useLanguage } from '../i18n'
 type PageMenuProps = Pick<TablePaginationProps, 'count' | 'page' | 'rowsPerPage' | 'onPageChange' | 'onRowsPerPageChange' | 'rowsPerPageOptions' | 'labelRowsPerPage'>
 
 // Bound rendering without changing the dataset used by summaries or operations.
-export function useTablePage(count: number, resetKey: string, initialRowsPerPage = 5) {
+export function useTablePage(count: number, resetKey: string, initialRowsPerPage = 10) {
   const [requestedPage, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(initialRowsPerPage)
   useEffect(() => { setPage(0) }, [resetKey])

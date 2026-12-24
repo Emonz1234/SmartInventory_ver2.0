@@ -11,4 +11,4 @@ export const PageHeader = ({ title, description, action }: { title: string; desc
   </Stack>
 )
 
-export const EmptyState = ({ text }: { text: string }) => <Box sx={{ py: 3, textAlign: 'center' }}><Typography fontWeight={600}>{uiText(text)}</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{uiText("Thử đổi bộ lọc hoặc chờ dữ liệu mới.")}</Typography></Box>
+export const EmptyState = ({ text, hint = 'Thử đổi bộ lọc hoặc chờ dữ liệu mới.' }: { text: string; hint?: string }) => <Box sx={{ py: 3, textAlign: 'center' }}><Typography fontWeight={600}>{uiText(text)}</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{uiText(hint)}</Typography></Box>

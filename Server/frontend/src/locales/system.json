@@ -1,4 +1,20 @@
 {
+  "Số loại sản phẩm": [
+    "Số loại sản phẩm",
+    "Product types"
+  ],
+  "Thiết bị đang có lỗi. Xử lý tại trang Sự cố & bảo trì trước khi nhập, xuất hàng.": [
+    "Thiết bị đang có lỗi. Xử lý tại trang Sự cố & bảo trì trước khi nhập, xuất hàng.",
+    "The device has a fault. Resolve it on the Faults & maintenance page before moving stock."
+  ],
+  "Mất liên lạc với IPC. Kiểm tra kết nối rồi thử lại.": [
+    "Mất liên lạc với IPC. Kiểm tra kết nối rồi thử lại.",
+    "IPC connection lost. Check the connection and retry."
+  ],
+  "Chưa có tủ sẵn sàng. Kiểm tra kết nối thiết bị hoặc chờ lệnh hiện tại hoàn tất.": [
+    "Chưa có tủ sẵn sàng. Kiểm tra kết nối thiết bị hoặc chờ lệnh hiện tại hoàn tất.",
+    "No cabinet is ready. Check the device connection or wait for the current command to finish."
+  ],
   "Product created successfully.": [
     "Đã tạo sản phẩm thành công.",
     "Product created successfully."
