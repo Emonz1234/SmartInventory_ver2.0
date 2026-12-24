@@ -686,7 +686,7 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
       {device?.device_type === 'IPC' && device?.hardware_racks?.[1]?.last_confirmed_state && (!connected || device.hardware_racks[1].position_stale) &&
         <Alert severity="info" sx={{ mb: 1.5 }}>{getLanguage() === 'vi' ? 'Đang giữ trạng thái đóng/mở đã xác nhận gần nhất; chờ ESP32 xác nhận vị trí hiện tại.' : 'Showing the last confirmed rack position; waiting for ESP32 to confirm the current position.'}</Alert>}
       {isSimulation && !simulationAvailable && <Alert severity="error" sx={{ mb: 1.5 }}>{uiText("Simulation unavailable. GAP commands are disabled.")}</Alert>}
-      {racks.length !== 6 && <Alert severity="warning" sx={{ mb: 1.5 }}>{uiText("Cần đúng 6 rack theo thứ tự địa chỉ để dùng sơ đồ GAP. tủ hiện có")} {displayNumber(racks.length)} rack.</Alert>}
+      {sortedRacks.length !== 6 && <Alert severity="warning" sx={{ mb: 1.5 }}>{uiText("Cần đúng 6 rack theo thứ tự địa chỉ để dùng sơ đồ GAP. tủ hiện có")} {displayNumber(sortedRacks.length)} rack.</Alert>}
       {blocked && <Alert severity="info" sx={{ mb: 1.5 }}>{uiText("Điều khiển GAP tạm khóa trong khi thao tác tủ khác đang chạy.")}</Alert>}
       {device?.device_type === 'IPC' && topologyValid && unavailableHardwareRacks.length > 0 && <Alert severity="info" sx={{ mb: 1.5 }}>{getLanguage() === 'vi' ? `Đang chờ trạng thái ESP32 cho ${unavailableHardwareRacks.map(rack => `R${rackNumber(rack)}`).join(', ')}. Các lệnh cần những rack này đang khóa.` : `Waiting for ESP32 status from ${unavailableHardwareRacks.map(rack => `R${rackNumber(rack)}`).join(', ')}. Commands requiring them are disabled.`}</Alert>}
       {!isSimulation && current?.phase === 'ERROR' && <Alert severity="error" sx={{ mb: 1.5 }} action={<Button color="inherit" size="small" startIcon={<StopCircle />} onClick={resetLocalOperation}>{uiText("I checked · reset")}</Button>}>
@@ -698,7 +698,7 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
             <Typography variant="subtitle2" fontWeight={750}>{ventilationMode ? uiText('Thông gió · 5 khoảng hở') : uiText('Sơ đồ rack & lối đi')}</Typography>
             <Chip size="small" color={stateColor as any} label={uiText(stateLabel)} />
           </Stack>
-          <Box aria-label={uiText("Six-rack GAP arrangement")} sx={{ position: 'relative', width: '100%', height: { xs: 100, sm: 120 }, mb: 1 }}>
+          <Box aria-label={uiText("Six-rack GAP arrangement")} sx={{ position: 'relative', width: '100%', height: { xs: 100, sm: 150 } }}>
             {racks.map((rack, index) => {
               const physical = mechanical?.racks?.[String(rack.rack_code)]
               const isMoving = physical ? !mechanicalLocked && physical.is_moving : displayMovingRack?.id === rack.id
@@ -710,7 +710,7 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
               const startUnits = rackPositionUnits(index, layoutFromGap)
               const endUnits = movingStep?.rack.id === rack.id ? rackPositionUnits(index, movingStep.toGap) : startUnits
               const rackLeft = startUnits + (endUnits - startUnits) * movementProgress / 100
-              const rackState = physical ? mechanical.online ? physical.access_state : 'Offline' : isError ? 'ERROR' : isMoving ? !isSimulation ? `MOVING ${displayDirection || ''}` : `MOVING ${displayDirection || ''} · ${Math.round(movementProgress)}%` : isSpread ? 'SPREAD' : ventilationMode ? 'WAITING' : isActive ? 'ACTIVE' : 'IDLE'
+              const rackState = physical ? mechanical.online ? physical.access_state : 'Offline' : isError ? 'ERROR' : isMoving ? !isSimulation ? `MOVING ${displayDirection || ''}` : `MOVING ${displayDirection || ''} · ${Math.round(movementProgress)}%` : isSpread ? 'SPREAD' : ventilationMode ? 'WAITING' : isActive ? isSimulation ? 'ACTIVE' : 'OPENED' : isSimulation ? 'IDLE' : isHardwareRackUnsupported(rack) ? 'No hardware' : hardwareRackState(rack) || 'UNKNOWN'
               const rackWidth = physical ? 100 / 7 : ventilationMode ? 500 / 35 : 200 / 13
               const rackLeftPercent = physical ? physical.position_mm / 700 * 100 : ventilationMode ? index * 6 / 35 * 100 : rackLeft / 13 * 100
               return <Box key={rack.id} title={localeTemplate("Rack {0}: {1}{2}", index + 1, uiText(rackState), isLightOn ? uiText(' · LIGHT ON') : '')} sx={{
@@ -739,16 +739,26 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
                 transition: 'left 120ms linear', zIndex: 3, display: 'grid', placeItems: 'center', pointerEvents: 'none'
               }}><Typography variant="caption" fontWeight={800} color="info.dark" sx={{ fontSize: { xs: 10, sm: 12 }, writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>{uiText("GAP")}</Typography></Box>}
           </Box>
-          <Stack direction="row" spacing={{ xs: 0.75, sm: 1.5 }} useFlexGap flexWrap="wrap" alignItems="center" sx={{ minHeight: 24, px: 0.5, py: 0.35, borderRadius: 0.75, bgcolor: 'action.hover' }}>
-            <Typography variant="caption" noWrap><b>{uiText("Active:")}</b> {ventilationMode ? '—' : activeRackId ? `R${currentActiveOrder + 1}` : '—'}</Typography>
-            <Typography variant="caption" noWrap><b>{uiText("GAP:")}</b> {ventilationMode ? uiText('5 × 20 mm · even spacing') : uiText(formatGap(currentGap, rackCount, homeGap))}</Typography>
-            <Typography variant="caption" noWrap><b>{uiText("State:")}</b> {uiText(stateLabel)}</Typography>
+          <Box className="rack-operation-status" sx={{ mt: 1.25, p: 1.25, bgcolor: 'background.paper', borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
+            <Stack direction="row" justifyContent="space-between" spacing={1} sx={{ mb: 0.75 }}>
+              <Typography variant="subtitle2" fontWeight={750}>{uiText('Operation status')}</Typography>
+              <Typography variant="caption" color="text.secondary">{uiText('Light: Auto')}</Typography>
+            </Stack>
+            <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' }, gap: 1 }}>
+              {[
+                [uiText('Current action'), mechanical?.current_command?.action || (current ? current.kind === 'HOME' ? 'HOME' : 'OPEN' : ventilationActive ? 'VENTILATE' : '')],
+                [uiText('Selected rack'), confirmation?.kind === 'OPEN' ? `R${rackNumber(confirmation.rack)}` : current && current.kind !== 'HOME' ? `R${rackNumber(current.rack)}` : activeRackId ? `R${currentActiveOrder + 1}` : ''],
+                [uiText('Access gap'), ventilationMode ? uiText('5 × 20 mm · even spacing') : uiText(formatGap(currentGap, rackCount, homeGap))]
+              ].map(([label, value]) => <Box key={label}><Typography component="dt" variant="caption" color="text.secondary">{label}</Typography><Typography component="dd" variant="body2" fontWeight={650} sx={{ m: 0, overflowWrap: 'anywhere' }}>{value ? uiText(value) : uiText('None')}</Typography></Box>)}
+            </Box>
+          </Box>
+          {(displayMovingRack || current) && <Stack direction="row" spacing={{ xs: 0.75, sm: 1.5 }} useFlexGap flexWrap="wrap" alignItems="center" sx={{ mt: 1, minHeight: 24, px: 0.5, py: 0.35, borderRadius: 0.75, bgcolor: 'action.hover' }}>
             {displayMovingRack && <Typography variant="caption" noWrap color="warning.dark"><b>{uiText("Moving:")}</b> R{rackNumber(displayMovingRack)} {uiText(displayDirection)}{!isSimulation && current ? ` · ${getLanguage() === 'vi' ? `bước ${hardwareStepNumber}/${current.sequenceRacks.length}` : `step ${hardwareStepNumber}/${current.sequenceRacks.length}`}` : ` · ${Math.round(movementProgress)}%`}</Typography>}
             {current && <Typography variant="caption" noWrap color="text.secondary">
               {remainingSeconds !== null ? uiText("~{0} s left", formatNumber(remainingSeconds, { minimumFractionDigits: 1, maximumFractionDigits: 1 })) : current.sourceGap === current.targetGap ? uiText('No movement') : uiText('Awaiting telemetry')}
               {movingEvent ? ` · ${speedMmPerSecond !== null ? `~${formatNumber(speedMmPerSecond, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} mm/s · 100 mm` : uiText("speed {0}", formatNumber(wireSpeed, { minimumFractionDigits: 1, maximumFractionDigits: 1 }))}` : ''}
             </Typography>}
-          </Stack>
+          </Stack>}
           {current && <LinearProgress variant="determinate" value={overallProgress} sx={{ mt: 0.45, height: 3, borderRadius: 3 }} />}
           {ventilation && <Box sx={{ mt: 0.75 }}>
             <Stack direction="row" justifyContent="space-between" spacing={1}>
@@ -765,35 +775,24 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
         <Box className="rack-operation-controls" sx={{ flex: 1, minWidth: { xs: 0, lg: 290 }, borderLeft: { lg: '1px solid' }, borderColor: { lg: 'divider' }, pl: { lg: 1.5 } }}>
           <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
             <Typography variant="subtitle2" fontWeight={750}>{uiText("Mở rack")}</Typography>
-<Chip size="small" label={current ? `${current.kind === 'HOME' ? uiText('RETURN_HOME') : `R${rackNumber(current.rack)}`} / ${uiText(current.phase)} / ${uiText("Queue")} ${queue.length}` : `${uiText("Queue")} ${queue.length}`} color={current?.phase === 'ERROR' ? 'error' : current ? 'info' : 'default'} variant="outlined" />
+            {(current || queue.length > 0) && <Chip size="small" label={current ? `${current.kind === 'HOME' ? uiText('RETURN_HOME') : `R${rackNumber(current.rack)}`} / ${uiText(current.phase)} / ${uiText("Queue")} ${queue.length}` : `${uiText("Queue")} ${queue.length}`} color={current?.phase === 'ERROR' ? 'error' : current ? 'info' : 'default'} variant="outlined" />}
           </Stack>
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 0.75 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1 }}>
             {canOperate && racks.map((rack, index) => {
               const duplicateOpen = hasPendingOpen(rack.id)
               const alreadyActive = isRackAlreadyActive(rack.id)
               const unsupported = isHardwareRackUnsupported(rack)
               const disabled = !ready || !!current?.error || !!confirmation || duplicateOpen || alreadyActive || unsupported || !hardwareSequenceReady
-              return <Button key={rack.id} size="small" aria-label={uiText("Open R{0}", index + 1)} title={unsupported ? (getLanguage() === 'vi' ? `Firmware không hỗ trợ Rack ${index + 1}` : `Firmware does not support Rack ${index + 1}`) : duplicateOpen ? uiText("Rack {0} already has an open command pending", index + 1) : alreadyActive ? uiText("Rack {0} is already active", index + 1) : uiText("Open Rack {0}", index + 1)} color={duplicateOpen ? 'info' : activeRackId === rack.id ? 'success' : 'primary'} variant={activeRackId === rack.id || duplicateOpen ? 'contained' : 'outlined'} disabled={disabled} onClick={() => requestCommand('OPEN', rack)} sx={{ minWidth: 0, minHeight: 36, px: 0.25, py: 0, fontSize: 14, fontWeight: 700, borderRadius: 2, boxShadow: 'none' }}>
+              return <Button key={rack.id} size="small" aria-label={uiText("Open R{0}", index + 1)} title={unsupported ? (getLanguage() === 'vi' ? `Firmware không hỗ trợ Rack ${index + 1}` : `Firmware does not support Rack ${index + 1}`) : duplicateOpen ? uiText("Rack {0} already has an open command pending", index + 1) : alreadyActive ? uiText("Rack {0} is already active", index + 1) : uiText("Open Rack {0}", index + 1)} color={duplicateOpen ? 'info' : activeRackId === rack.id ? 'success' : 'primary'} variant={activeRackId === rack.id || duplicateOpen ? 'contained' : 'outlined'} disabled={disabled} onClick={() => requestCommand('OPEN', rack)} sx={{ minWidth: 0, minHeight: 52, px: 0.25, py: 0, fontSize: 16, fontWeight: 700, borderRadius: 2, boxShadow: 'none' }}>
                 R{index + 1}
               </Button>
             })}
           </Box>
-          <Box className="rack-operation-status" sx={{ mt: 1.25, p: 1.25, bgcolor: '#f7fafb', borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
-            <Typography variant="subtitle2" fontWeight={750} sx={{ mb: 0.75 }}>{uiText('Operation status')}</Typography>
-            <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.2fr)', columnGap: 1, rowGap: 0.5 }}>
-              {[
-                [uiText('Current action'), mechanical?.current_command?.action || (current ? current.kind === 'HOME' ? 'HOME' : 'OPEN' : ventilationActive ? 'VENTILATE' : '—')],
-                [uiText('Selected rack'), confirmation?.kind === 'OPEN' ? `R${rackNumber(confirmation.rack)}` : current && current.kind !== 'HOME' ? `R${rackNumber(current.rack)}` : activeRackId ? `R${currentActiveOrder + 1}` : '—'],
-                [uiText('GAP:'), ventilationMode ? uiText('5 × 20 mm · even spacing') : uiText(formatGap(currentGap, rackCount, homeGap))],
-                [uiText('Movement state'), uiText(stateLabel)],
-                [uiText('Queue'), String(queue.length)]
-              ].map(([label, value]) => <Box key={label} sx={{ display: 'contents' }}><Typography component="dt" variant="body2" color="text.secondary">{label}</Typography><Typography component="dd" variant="body2" fontWeight={650} sx={{ m: 0, textAlign: 'right', overflowWrap: 'anywhere' }}>{value}</Typography></Box>)}
-            </Box>
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75, pt: 0.75, borderTop: '1px solid', borderColor: 'divider' }}>{uiText('Light: Auto')}</Typography>
-          </Box>
-          {canOperate && <Tooltip title={isAlreadyHome() ? uiText('The cabinet is already at HOME') : hasPendingHome() ? uiText('A HOME command is already pending') : !ready || !homeSequenceReady ? uiText('Check the cabinet before retrying.') : uiText('Return Home')}><Box><Button fullWidth variant="outlined" color="primary" startIcon={<Home />} title={isAlreadyHome() ? uiText('The cabinet is already at HOME') : hasPendingHome() ? uiText('A HOME command is already pending') : uiText('Return Home')} disabled={!ready || !homeSequenceReady || !!current?.error || !!confirmation || hasPendingHome() || isAlreadyHome()} onClick={() => requestCommand('HOME')} sx={{ mt: 1.25, minHeight: 38, borderRadius: 2, fontWeight: 700, '&.Mui-disabled': { bgcolor: '#f1f4f5', color: 'text.secondary', borderColor: '#ccd8dc' } }}> {getLanguage() === 'vi' ? `Về HOME · bên phải R${homeGap}` : `Return Home · GAP right of R${homeGap}`} </Button></Box></Tooltip>}
+          {canOperate && <Tooltip title={isAlreadyHome() ? uiText('The cabinet is already at HOME') : hasPendingHome() ? uiText('A HOME command is already pending') : !ready || !homeSequenceReady ? uiText('Check the cabinet before retrying.') : uiText('Return Home')}><Box><Button fullWidth variant="outlined" color="primary" startIcon={<Home />} title={isAlreadyHome() ? uiText('The cabinet is already at HOME') : hasPendingHome() ? uiText('A HOME command is already pending') : uiText('Return Home')} disabled={!ready || !homeSequenceReady || !!current?.error || !!confirmation || hasPendingHome() || isAlreadyHome()} onClick={() => requestCommand('HOME')} sx={{ mt: 1.25, minHeight: 44, borderRadius: 2, fontWeight: 700, '&.Mui-disabled': { bgcolor: '#f1f4f5', color: 'text.secondary', borderColor: '#ccd8dc' } }}> {getLanguage() === 'vi' ? `Về HOME · bên phải R${homeGap}` : `Return Home · GAP right of R${homeGap}`} </Button></Box></Tooltip>}
 
-          {!canOperate && <Typography variant="caption" color="warning.main" display="block" sx={{ mt: 1 }}>{uiText("Operator permission is required.")}</Typography>}
+          {!canOperate ? <Alert severity="info">{uiText("Operator permission is required.")}</Alert>
+            : isAlreadyHome() && ready && <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>{uiText('The cabinet is already at HOME')}. {uiText('Choose a rack above to open it.')}</Typography>}
+          {canOperate && ready && !current && !!activeRackId && <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>{uiText('R{0} is open. Return Home to close the cabinet, or choose another rack.', currentActiveOrder + 1)}</Typography>}
         </Box>
       </Stack>
     </Paper>
@@ -883,7 +882,7 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
         <Box sx={{ flex: 1 }}>
           <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
             <Typography variant="subtitle2" fontWeight={750}>{uiText("Hàng đợi lệnh")}</Typography>
-            <Chip size="small" label={uiText("{0} waiting", queue.length)} color={queue.length ? 'warning' : 'default'} variant="outlined" />
+            {queue.length > 0 && <Chip size="small" label={uiText("{0} waiting", queue.length)} color="warning" variant="outlined" />}
           </Stack>
           <Stack spacing={0.5}>
             {current && <Stack direction="row" justifyContent="space-between" sx={{ px: 1, py: 0.6, bgcolor: 'action.hover', borderRadius: 0.75 }}>

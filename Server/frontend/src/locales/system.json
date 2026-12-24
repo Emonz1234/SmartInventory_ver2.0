@@ -1,4 +1,36 @@
 {
+  "Xem trạng thái từng tủ. Mở chi tiết để mở, đóng rack hoặc thông gió.": [
+    "Xem trạng thái từng tủ. Mở chi tiết để mở, đóng rack hoặc thông gió.",
+    "See the status of each cabinet. Open details to open, close or ventilate racks."
+  ],
+  "Số tủ": [
+    "Số tủ",
+    "Total cabinets"
+  ],
+  "Tủ đang hoạt động": [
+    "Tủ đang hoạt động",
+    "Active cabinets"
+  ],
+  "R{0} is open. Return Home to close the cabinet, or choose another rack.": [
+    "R{0} đang mở. Về HOME để đóng tủ, hoặc chọn rack khác.",
+    "R{0} is open. Return Home to close the cabinet, or choose another rack."
+  ],
+  "Access gap": [
+    "Khe tiếp cận",
+    "Access gap"
+  ],
+  "None": [
+    "Không có",
+    "None"
+  ],
+  "No hardware": [
+    "Không có phần cứng",
+    "No hardware"
+  ],
+  "Choose a rack above to open it.": [
+    "Chọn một rack ở trên để mở.",
+    "Choose a rack above to open it."
+  ],
   "Số loại sản phẩm": [
     "Số loại sản phẩm",
     "Product types"

@@ -5,8 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { cabinetAPI } from '@api/cabinet'
-import { Alert, Avatar, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, LinearProgress, Snackbar, Stack, Typography } from '@mui/material'
-import { Air, ArrowBack, CheckCircle, ErrorOutline, Lightbulb, Lock, LockOpen, Storage } from '@mui/icons-material'
+import { Alert, Avatar, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Divider, LinearProgress, Skeleton, Snackbar, Stack, Typography } from '@mui/material'
+import { Air, ArrowBack, CheckCircle, ErrorOutline, Lightbulb, Lock, LockOpen } from '@mui/icons-material'
 import api from '@api/client'
 import { systemAPI } from '@api/system'
 import { RackOperationPanel } from '@components/RackOperationPanel'
@@ -71,7 +71,8 @@ export const CabinetDetail = ({ session, permissions, onSessionExpired, cabinetI
     setLightFeedback(null)
   }, [resetSimulationOperation])
   const query = useQuery({ queryKey: ['cabinet', id, 'racks'], queryFn: async () => (await cabinetAPI.getRacks(Number(id))).data, refetchInterval: 2000 })
-  const racks: any[] = query.data || []
+  const racks: any[] = Array.isArray(query.data) ? query.data : []
+  const loading = query.isLoading || cabinetStatus.isLoading
   const health = useQuery({
     queryKey: ['cabinet-operation-health'],
     queryFn: async () => (await api.get('/system/health')).data,
@@ -293,12 +294,11 @@ export const CabinetDetail = ({ session, permissions, onSessionExpired, cabinetI
     <Box className="cabinet-detail-heading" sx={{ pb: 0.5 }}>
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} spacing={1.25}>
         <Stack direction="row" alignItems="center" spacing={1} minWidth={0}>
-          {!cabinetId && <Button size="small" startIcon={<ArrowBack />} onClick={() => navigate('/cabinets')} sx={{ minHeight: 36, px: 1.5, flexShrink: 0, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', borderRadius: 2.5 }}>{uiText("Tủ & rack")}</Button>}
+          {!cabinetId && <Button size="small" startIcon={<ArrowBack />} onClick={() => navigate('/cabinets')} sx={{ px: 1.5, flexShrink: 0, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', borderRadius: 2.5 }}>{uiText("Tủ & rack")}</Button>}
           <Box sx={{ minWidth: 0 }}>
             <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
-              <Typography variant="h4" sx={{ fontWeight: 750, lineHeight: 1.2, letterSpacing: '-0.035em', fontSize: { xs: 24, md: 26 } }}>{uiText("Tủ")} {((racks[0]?.cabinet_index ?? racks[0]?.cabinet_code) ?? id)}</Typography>
-              <Chip size="small" icon={<Storage />} label={uiText("{0} racks", racks.length)} variant="outlined" />
-              <Chip size="small" label={statusText(health.isError ? 'Unknown' : simulationState?.online === false ? 'Offline' : simulationState?.system_state || (health.data?.device_type === 'IPC' ? health.data?.hardware_status === 'FAULT' ? 'Fault' : health.data?.serial_connected ? 'Connected' : 'Offline' : 'Unknown'))} variant="outlined" />
+              <Typography variant="h4" sx={{ fontWeight: 750, lineHeight: 1.2, letterSpacing: '-0.035em', fontSize: { xs: 24, md: 26 } }}>{localeTemplate("Cabinet {0}", racks[0]?.cabinet_index ?? racks[0]?.cabinet_code ?? id)}</Typography>
+              {!loading && !!cabinet && health.data?.device_type === 'IPC' && <Chip size="small" label={statusText(health.isError ? 'Unknown' : health.data?.hardware_status === 'FAULT' ? 'Fault' : health.data?.serial_connected ? 'Connected' : 'Offline')} variant="outlined" />}
               {!canOperate && <Chip size="small" label={uiText("Operator access required")} color="warning" variant="outlined" />}
             </Stack>
 
@@ -307,20 +307,21 @@ export const CabinetDetail = ({ session, permissions, onSessionExpired, cabinetI
       </Stack>
     </Box>
     {query.isError && <Alert severity="error">{uiText("Could not load cabinet racks. Check the local IPC connection and retry.")}</Alert>}
-    {!query.isLoading && !query.data?.length && <Alert severity="warning">{uiText("No racks are configured for this cabinet.")}</Alert>}
-    {!cabinetStatus.isLoading && !cabinetActive && <Alert severity="warning">{uiText('Cabinet inactive. Controls are unavailable.')}</Alert>}
-    <Box component="fieldset" disabled={!cabinetActive} sx={{ border: 0, p: 0, m: 0, minWidth: 0, opacity: cabinetActive ? 1 : 0.45 }}>
+    {loading && <Skeleton variant="rounded" height={360} />}
+    {!loading && !query.isError && !cabinetStatus.isError && !cabinet && <Alert severity="warning">{uiText('Cabinet not found')}</Alert>}
+    {!loading && !query.isError && cabinet && !racks.length && <Alert severity="warning">{uiText("No racks are configured for this cabinet.")}</Alert>}
+    {!loading && cabinet && !cabinetActive && <Alert severity="warning">{uiText('Cabinet inactive. Controls are unavailable.')}</Alert>}
+    {!!cabinet && !!racks.length && <Box component="fieldset" disabled={!cabinetActive} sx={{ border: 0, p: 0, m: 0, minWidth: 0, opacity: cabinetActive ? 1 : 0.45 }}>
     <RackOperationPanel utilities={health.data?.device_type === 'IPC' ? undefined : utilitiesDisabled => <Button
-          variant="contained"
-          color="info"
+          variant="outlined"
           size="small"
           startIcon={<Air />}
           disabled={utilitiesDisabled || !cabinetActive || !canOperate || operationBusy || !!operation || rackPanelBusy || cabinetVentilated || !racks.length}
           onClick={() => requestOperation('VENTILATE', racks)}
           title={uiText("Thông gió toàn bộ tủ")}
-          sx={{ minHeight: 36, px: 2, borderRadius: 2.5, boxShadow: 'none', alignSelf: { xs: 'stretch', sm: 'center' }, flexShrink: 0 }}
+          sx={{ px: 2, borderRadius: 2.5, boxShadow: 'none', alignSelf: { xs: 'stretch', sm: 'center' }, flexShrink: 0 }}
         > {uiText("Ventilate cabinet")} </Button>} cabinetActive={cabinetActive} cabinetId={id} racks={racks} session={session} permissions={permissions} onSessionExpired={onSessionExpired} onLightRequest={sendLightCommand} lightBusy={lightCommandBusy} ventilation={operation?.kind === 'VENTILATE' ? { phase: operationPhase, baselineId: baselineOperationId, sentRackIds, completedRackIds } : null} externalVentilated={operation?.kind === 'VENTILATE' && operationPhase === 'success'} onBusyChange={setRackPanelBusy} onSimulationRestart={resetSimulationOperation} onFaultVisibilityChange={setFaultModalOpen} onRecoveryStarted={recoveryStarted} externalError={operationPhase === 'uncertain' ? operationError || failedRacks[0]?.message || 'Operation could not be confirmed.' : lightFeedback?.severity === 'error' ? lightFeedback.message : undefined} onVentilatedChange={setCabinetVentilated} externalGapInvalidation={operation?.kind === 'VENTILATE' && ['success', 'uncertain'].includes(operationPhase) ? operation.requestKey : ''} blocked={!!operation} />
-    </Box>
+    </Box>}
     <Snackbar open={!!lightFeedback} autoHideDuration={3500} onClose={() => setLightFeedback(null)} anchorOrigin={{ vertical: 'top', horizontal: 'center' }}>
       {lightFeedback ? <Alert severity={lightFeedback.severity} variant="filled" onClose={() => setLightFeedback(null)}>{lightFeedback.severity === 'success' ? uiText(lightFeedback.message) : errorText(lightFeedback.message)}</Alert> : <span />}
     </Snackbar>
@@ -391,11 +392,11 @@ export const CabinetDetail = ({ session, permissions, onSessionExpired, cabinetI
       </DialogContent>
       <DialogActions>
         {operationPhase === 'success' || operationPhase === 'sent' || operationPhase === 'uncertain' ? (
-          <Button onClick={closeOperationDialog} variant="contained" sx={{ minHeight: 36, px: 2 }}>{uiText("Done")}</Button>
+          <Button onClick={closeOperationDialog} variant="contained" sx={{ px: 2 }}>{uiText("Done")}</Button>
         ) : (
           <>
-            {operationPhase === 'confirm' && <Button onClick={closeOperationDialog} disabled={operationBusy} sx={{ minHeight: 36 }}>{uiText("Cancel")}</Button>}
-            <Button onClick={() => void confirmOperation()} variant="contained" disabled={!cabinetActive || operationBusy || operationPhase !== 'confirm'} sx={{ minHeight: 36, px: 2 }}>
+            {operationPhase === 'confirm' && <Button onClick={closeOperationDialog} disabled={operationBusy}>{uiText("Cancel")}</Button>}
+            <Button onClick={() => void confirmOperation()} variant="contained" disabled={!cabinetActive || operationBusy || operationPhase !== 'confirm'} sx={{ px: 2 }}>
               {operationBusy ? <CircularProgress size={20} color="inherit" /> : operation?.kind === 'VENTILATE' ? uiText('Ventilate cabinet') : uiText('Confirm command')}
             </Button>
           </>
