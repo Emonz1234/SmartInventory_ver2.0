@@ -289,3 +289,5 @@ def run_worker(stop=None):
         client.loop_stop()
         from django.db import connections
         connections.close_all()
+        import gc
+        gc.collect()  # frees the connection of the stopped network thread

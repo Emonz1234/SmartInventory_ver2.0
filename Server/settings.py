@@ -23,7 +23,9 @@ TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "APP
 DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql",
              "NAME": os.environ.get("POSTGRES_DB", "inventory"), "USER": os.environ.get("POSTGRES_USER", "inventory"),
              "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""), "HOST": os.environ.get("POSTGRES_HOST", "localhost"),
-             "PORT": os.environ.get("POSTGRES_PORT", "5432")}}
+             "PORT": os.environ.get("POSTGRES_PORT", "5432"),
+             # The MQTT worker would otherwise open one connection per message.
+             "CONN_MAX_AGE": 60, "CONN_HEALTH_CHECKS": True}}
 # Explicit, test-only override. Deployed Server always uses PostgreSQL.
 if os.environ.get("SERVER_TEST_SQLITE") == "1":
     DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
