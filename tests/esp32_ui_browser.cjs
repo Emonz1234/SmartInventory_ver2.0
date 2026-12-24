@@ -94,7 +94,11 @@ const http = require('node:http'), fs = require('node:fs'), path = require('node
     // Server commands wait for the operator, who must first confirm the movement area is clear.
     const dialog = page.getByRole('dialog'), confirm = dialog.getByRole('button', {name: 'Confirm', exact: true});
     const area = dialog.getByRole('checkbox', {name: /checked the movement area/});
-    permissions = [...permissions, 'inventory.move'];
+    // cabinet.control approves manual commands but never goods movements.
+    approvals = [{id: 'srv-0', state: 'pending', kind: 'PUT', action: 'OPEN', address: 2, quantity: 1}];
+    await page.goto(base);
+    await dialog.getByText('The current account cannot approve commands.', {exact: true}).waitFor();
+    assert(await confirm.isDisabled());
     approvals = [{id: 'srv-1', state: 'pending', kind: null, action: 'CLOSE', address: 2}];
     await page.goto(base);
     await dialog.getByText('Close rack', {exact: true}).waitFor();

@@ -16,7 +16,7 @@ export function CommandApprovalDialog({ session, permissions, onSessionExpired }
   useLanguage()
   const copy = (vi: string, en: string) => getLanguage() === 'en' ? en : vi
   const headers = { 'X-Operator-Session': session }
-  const approvals = useQuery({ queryKey: ['command-approvals', session], enabled: !!session && permissions.includes('inventory.view'),
+  const approvals = useQuery({ queryKey: ['command-approvals', session], enabled: !!session && (permissions.includes('inventory.view') || permissions.includes('cabinet.control')),
     queryFn: async () => (await api.get('/operator/command-approvals', { headers })).data, refetchInterval: 1000, retry: false })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<any>('')
@@ -33,7 +33,9 @@ export function CommandApprovalDialog({ session, permissions, onSessionExpired }
   const current: any = tracked && !dismissed.includes(tracked.id)
     ? (live?.state === 'approved' ? live : tracked)
     : rows.find(row => row.state === 'approved') || rows[0]
-  const canMove = permissions.includes('inventory.move')
+  // Manual OPEN/CLOSE commands carry no kind and no goods details.
+  const goods = !!current?.kind
+  const canDecide = permissions.includes('inventory.move') || (!goods && permissions.includes('cabinet.control'))
   const approved = current?.state === 'approved'
   const execution = current?.execution
   const failed = approved && ['fault', 'paused', 'failed'].includes(execution)
@@ -75,8 +77,6 @@ export function CommandApprovalDialog({ session, permissions, onSessionExpired }
     }
   }
 
-  // Manual OPEN/CLOSE commands carry no kind and no goods details.
-  const goods = !!current?.kind
   const kind = current?.kind === 'PUT' ? copy('Nhập hàng', 'Stock in') : current?.kind === 'PICK' ? copy('Xuất hàng', 'Stock out')
     : goods ? copy('Điều chỉnh tồn', 'Adjustment') : current?.action === 'CLOSE' ? copy('Đóng giá', 'Close rack') : copy('Mở giá', 'Open rack')
   const details: [string, any][] = !current ? [] : !goods ? [
@@ -123,16 +123,16 @@ export function CommandApprovalDialog({ session, permissions, onSessionExpired }
       {lost && <Alert severity="warning">{untracked
         ? copy('IPC không còn báo tiến trình của lệnh này. Kiểm tra kết quả tại trang Giao dịch.', 'The IPC no longer reports progress for this command. Check the outcome on the Transactions page.')
         : copy('Mất kết nối với thiết bị; đang chờ kết nối lại để xác định kết quả.', 'Device connection lost; waiting to reconnect to determine the outcome.')}</Alert>}
-      {!approved && canMove && <FormControlLabel
+      {!approved && canDecide && <FormControlLabel
         control={<Checkbox checked={areaChecked === current?.id} disabled={busy} onChange={event => setAreaChecked(event.target.checked ? current.id : '')} />}
         label={copy('Đã kiểm tra vùng dịch chuyển, không có người hoặc vật cản', 'I checked the movement area; no people or obstacles')} />}
-      {!approved && !canMove && <Alert severity="warning">{copy('Tài khoản hiện tại không có quyền phê duyệt lệnh.', 'The current account cannot approve commands.')}</Alert>}
+      {!approved && !canDecide && <Alert severity="warning">{copy('Tài khoản hiện tại không có quyền phê duyệt lệnh.', 'The current account cannot approve commands.')}</Alert>}
       {error && <Alert severity="error">{errorText(error)}</Alert>}
     </Stack></DialogContent>
     <DialogActions>
       {!approved ? <>
-        <Button color="inherit" disabled={busy || !canMove} onClick={() => void decide(false)}>{copy('Hủy', 'Cancel')}</Button>
-        <Button variant="contained" disabled={busy || !canMove || areaChecked !== current?.id} onClick={() => void decide(true)}
+        <Button color="inherit" disabled={busy || !canDecide} onClick={() => void decide(false)}>{copy('Hủy', 'Cancel')}</Button>
+        <Button variant="contained" disabled={busy || !canDecide || areaChecked !== current?.id} onClick={() => void decide(true)}
           startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}>{copy('Xác nhận', 'Confirm')}</Button>
       </> : failed || lost
         ? <Button onClick={() => finish(current.id)}>{copy('Đóng', 'Close')}</Button>

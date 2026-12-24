@@ -9,7 +9,8 @@ Khai báo tại `Server/inventory/permissions.py`. Mỗi tài khoản có đúng
 | Điều khiển trực tiếp, STOP, RESET, phục hồi lỗi | `cabinet.control` | Có | Có | Không |
 | Quản lý thiết bị, ngưỡng, xác nhận cảnh báo | `ipc.manage`, `system.manage`, `alarm.acknowledge` | Có | Có | Không |
 | Xem và quản lý hàng hóa, vị trí | `inventory.view`, `inventory.create`, `inventory.update`, `inventory.delete` | Có | Không | Có |
-| Nhập, xuất, phê duyệt lệnh tại IPC | `inventory.move` | Có | Không | Có |
+| Nhập, xuất, phê duyệt lệnh nhập, xuất, điều chỉnh tại IPC | `inventory.move` | Có | Không | Có |
+| Phê duyệt OPEN, CLOSE thủ công tại IPC | `cabinet.control` hoặc `inventory.move` | Có | Có | Có |
 | Tài khoản, vai trò, nhật ký | `user.view`, `user.manage`, `role.manage`, `audit.view` | Có | Không | Không |
 
 ## Quy tắc

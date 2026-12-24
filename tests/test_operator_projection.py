@@ -228,3 +228,31 @@ def test_firmware_capability_reaches_only_users_with_device_access():
     data = {'device_type': 'IPC', 'hardware_capability': capability}
     assert health_projection(data, {'ipc.view'}, scope)['hardware_capability'] == capability
     assert 'hardware_capability' not in health_projection(data, {'inventory.view'}, scope)
+
+
+@pytest.mark.parametrize('permissions,visible,allowed', [
+    (('cabinet.control',), {'manual'}, {'manual'}),
+    (('inventory.view', 'inventory.move'), {'manual', 'goods'}, {'manual', 'goods'}),
+    (('inventory.view', 'cabinet.control'), {'manual', 'goods'}, {'manual'}),
+    (('inventory.view',), {'manual', 'goods'}, set()),
+])
+def test_command_approval_permission_depends_on_the_command(http_fixture, permissions, visible, allowed):
+    import threading
+    from ipc_core.operator_api import router
+    w = http_fixture
+    w.client.app.include_router(router)
+    w.permit(*permissions)
+    w.runtime.operation_lock = threading.RLock()
+    w.runtime.pending_approvals = lambda: [
+        {'id': 'manual', 'state': 'pending', 'kind': None, 'action': 'OPEN', 'address': 1},
+        {'id': 'goods', 'state': 'pending', 'kind': 'PUT', 'action': 'OPEN', 'address': 1, 'item_code': 'X'},
+        {'id': 'foreign', 'state': 'pending', 'kind': None, 'action': 'OPEN', 'address': 49}]
+    w.runtime.decide_approval = Mock(return_value='sent')
+    rows = w.client.get('/api/operator/command-approvals', headers=w.headers).json()
+    assert {r['id'] for r in rows} == visible
+    for command_id in ('manual', 'goods', 'foreign'):
+        w.permit(*permissions)
+        w.runtime.decide_approval.reset_mock()
+        response = w.client.post(f'/api/operator/command-approvals/{command_id}', json={'approve': True}, headers=w.headers)
+        assert response.status_code == (200 if command_id in allowed else 403)
+        assert w.runtime.decide_approval.called == (command_id in allowed)

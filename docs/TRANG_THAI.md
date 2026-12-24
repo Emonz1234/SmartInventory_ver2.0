@@ -27,7 +27,7 @@ Chưa kiểm chứng: OPEN và CLOSE trên ESP32 thật; hai IPCSIM chạy cùng
 
 - Phần cứng thật gồm 1 Master và 2 Slave, dùng servo và công tắc hành trình để giả lập đóng, mở. Thiết kế cho 6 giá, thử thật 3 giá.
 - IPC và IPCSIM dùng chung một luồng: Server gửi yêu cầu → người tại IPC phê duyệt → chuyển động → người tại IPC xác nhận hàng hóa → Server cập nhật tồn kho.
-- Với IPC, phê duyệt cả OPEN và CLOSE từ Server.
+- Với IPC, phê duyệt cả OPEN và CLOSE từ Server. Lệnh thủ công cần `cabinet.control` hoặc `inventory.move`; lệnh hàng hóa cần `inventory.move`.
 - Kết quả hàng hóa đã xác nhận phải được giữ và gửi về Server, kể cả khi đóng giá lỗi. Lỗi đóng giá ghi riêng.
 - E-Stop dùng tiếp điểm thường đóng và cắt trực tiếp nguồn servo. Chưa đấu nối.
 - `AutomaticMovementEnabled` giữ `false` cho đến khi đấu nối và kiểm tra xong E-Stop, IR trên các Slave.

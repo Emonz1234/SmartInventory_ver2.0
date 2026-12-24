@@ -324,8 +324,7 @@ def simulation_stop(request: Request, data: dict):
 @router.get('/command-approvals')
 def command_approvals(request: Request):
     """Server commands held until the local operator confirms the Serial write."""
-    identity = session(request)['identity']
-    authorize(request, identity, 'inventory.view')
+    authorize_read(request)
     return request.app.state.runtime.pending_approvals()
 
 
@@ -333,14 +332,18 @@ def command_approvals(request: Request):
 def decide_command_approval(command_id: str, request: Request, data: dict):
     identity = session(request)['identity']
     runtime = request.app.state.runtime
-    authorize(request, identity, 'inventory.move', force=True)
-    if type(data.get('approve')) is not bool:
-        raise HTTPException(400, 'approve must be true or false')
     from ipc_core.operator_projection import Scope
-    held = next((r for r in runtime.pending_approvals() if r['id'] == command_id), None)
-    if held and str(held.get('address')) not in Scope(runtime).addresses:
-        raise HTTPException(403, 'Command outside local assignment')
-    try:
-        return {'id': command_id, 'state': runtime.decide_approval(command_id, data['approve'])}
-    except ValueError as exc:
-        raise HTTPException(409, str(exc)) from None
+    with runtime.operation_lock:
+        held = next((r for r in runtime.pending_approvals() if r['id'] == command_id), None)
+        # Manual OPEN/CLOSE have no kind and move no goods, so rack control is enough.
+        manual = not (held and held.get('kind'))
+        authorize(request, identity, 'cabinet.control' if manual and 'cabinet.control' in identity.get('permissions', [])
+                  else 'inventory.move', force=True)
+        if type(data.get('approve')) is not bool:
+            raise HTTPException(400, 'approve must be true or false')
+        if held and str(held.get('address')) not in Scope(runtime).addresses:
+            raise HTTPException(403, 'Command outside local assignment')
+        try:
+            return {'id': command_id, 'state': runtime.decide_approval(command_id, data['approve'])}
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from None

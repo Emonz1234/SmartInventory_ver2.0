@@ -71,7 +71,7 @@ def read_permission(path):
         if path == '/api/operator/simulation-state':
             return ('ipc.view',)
         if path == '/api/operator/command-approvals':
-            return ('inventory.view',)
+            return ('inventory.view', 'cabinet.control')
         raise HTTPException(403, 'Operator read endpoint is not authorized')
     if (re.match(r'^/api/(?:faults|operation|breakdown|telemetry/(?:operation|breakdown)|rack|racks)(?:/|$)', path)
             or path in {'/serial/status', '/api/serial/status', '/health', '/api/operations/pending'}):
@@ -242,7 +242,7 @@ def project(path, data, runtime, permissions):
     if path == '/api/operator/operations':
         return transaction_rows(data, scope)
     if path == '/api/operator/command-approvals':
-        return [r for r in data if str(r.get('address')) in scope.addresses]
+        return [r for r in data if str(r.get('address')) in scope.addresses and (inventory or not r.get('kind'))]
     if path == '/api/operator/simulation-state':
         return {'states': [mechanical_projection(s, scope) for s in data.get('states', []) if s.get('cabinet_index') in scope.groups],
                 'history': [pick(r, 'id cabinet_index timestamp event') | {'body': pick(decode_object(r.get('body')), 'action operation address command_id request_id fault_id')}
