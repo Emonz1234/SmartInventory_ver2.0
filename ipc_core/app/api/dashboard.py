@@ -12,8 +12,6 @@ from ipc_core.app.database.models.inventory import Cabinet
 from ipc_core.app.database.models.inventory import Item
 from ipc_core.app.database.models.inventory import ItemLocation
 from ipc_core.app.database.models.inventory import Rack
-from ipc_core.app.database.models.runtime import BreakdownSnapshot
-from ipc_core.app.database.models.runtime import OperationSnapshot
 from ipc_core.app.serial import serial_manager
 from ipc_core.app.core.config import settings
 from ipc_core.app.serial.protocol.parser import normalize_smoke_value
@@ -49,9 +47,6 @@ def get_environment_summary(db: Session, rack_ids):
 def get_dashboard_summary(request: Request, db: Session = Depends(get_db)) -> Dict[str, object]:
     cabinet_count = db.query(func.count(Cabinet.id)).scalar() or 0
     rack_count = db.query(func.count(Rack.id)).scalar() or 0
-    environment_count = db.query(func.count(EnvironmentSnapshot.id)).scalar() or 0
-    operation_count = db.query(func.count(OperationSnapshot.id)).scalar() or 0
-    breakdown_count = db.query(func.count(BreakdownSnapshot.id)).scalar() or 0
 
     total_items = db.query(func.count(Item.id)).scalar() or 0
     total_stock = db.query(func.coalesce(func.sum(ItemLocation.quantity), 0)).scalar() or 0

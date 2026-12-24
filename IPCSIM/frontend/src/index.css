@@ -4,10 +4,6 @@
   box-sizing: border-box;
 }
 
-@media (max-width: 600px) {
-  .MuiToolbar-root .language-selector-caption { display: none; }
-}
-
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu',
     'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
@@ -32,20 +28,6 @@ code {
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
-}
-
-/* Sneat-like helpers */
-.app-brand {
-  height: 64px;
-  display: flex;
-  align-items: center;
-  padding-left: 16px;
-}
-
-.large-btn {
-  min-height: 64px;
-  padding: 0 20px;
-  border-radius: 8px;
 }
 
 .inventory-workspace {
@@ -130,25 +112,6 @@ code {
   display: grid;
   grid-template-columns: minmax(190px, 0.9fr) minmax(250px, 1.5fr) auto auto;
   gap: 12px;
-  align-items: center;
-}
-
-.inventory-workspace .inventory-title-group {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.inventory-workspace .inventory-title {
-  font-size: 23px;
-  font-weight: 720;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-
-.inventory-workspace .inventory-connection-status {
   align-items: center;
 }
 
@@ -655,10 +618,6 @@ code {
     grid-template-columns: minmax(170px, 1fr) minmax(220px, 1.4fr) auto;
   }
 
-  .inventory-workspace .inventory-title-group {
-    grid-column: 1;
-  }
-
   .inventory-workspace .inventory-search {
     grid-column: 2;
   }
@@ -681,10 +640,6 @@ code {
 @media (max-width: 850px) {
   .inventory-workspace .inventory-toolbar-heading {
     grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .inventory-workspace .inventory-title-group {
-    grid-column: 1 / -1;
   }
 
   .inventory-workspace .inventory-search {
@@ -785,16 +740,6 @@ code {
 @media (max-width: 600px) {
   .inventory-workspace .inventory-toolbar {
     padding: 11px;
-  }
-
-  .inventory-workspace .inventory-title-group {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .inventory-workspace .inventory-title {
-    font-size: 21px;
   }
 
   .inventory-workspace .inventory-filters {
@@ -980,9 +925,6 @@ code {
 .cabinet-detail .rack-operation-main { box-shadow: 0 4px 24px rgba(23, 52, 58, 0.025); }
 .rack-operation-panel .MuiChip-root { border-radius: 8px; }
 .rack-operation-panel .rack-operation-main > .MuiStack-root:first-child { margin-bottom: 16px; }
-.rack-operation-panel .rack-operation-lights { padding: 6px 8px; border: 1px solid #e0e8eb; background: #f7fafb; border-radius: 12px; justify-content: space-between; }
-.rack-operation-panel .rack-operation-lights .MuiIconButton-root { border-radius: 10px; }
-.rack-operation-panel .rack-operation-lights .MuiIconButton-colorWarning { background: #fff0d6; }
 .rack-operation-panel .rack-operation-history .MuiTypography-subtitle2 { color: #17343a; }
 .rack-operation-panel .rack-operation-history .MuiTypography-caption { line-height: 1.6; }
 .cabinet-operation-dialog .MuiDialog-paper { border-radius: 18px; }
@@ -997,7 +939,6 @@ code {
   .cabinet-operation-dialog .MuiDialogTitle-root { font-size: 19px; padding: 20px 18px 16px; }
   .cabinet-operation-dialog .MuiDialogContent-root { padding: 20px 18px; }
   .cabinet-operation-dialog .MuiDialogActions-root { padding: 14px 18px 18px; }
-  .rack-operation-panel .rack-operation-lights { padding: 8px 4px; }
   .rack-operation-panel .rack-operation-controls { padding-top: 4px; }
 }
 

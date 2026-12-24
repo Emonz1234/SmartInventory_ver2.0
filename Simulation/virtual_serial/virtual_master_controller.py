@@ -60,7 +60,7 @@ class MasterCom:
         self.error_racks = [[] for _ in self.rack_ids]
         self.ventilating_racks_status = [[0.0, 0] for _ in self.rack_ids]
         self.lights = [False for _ in self.rack_ids]
-        self.ventilating_racks, self.opening_racks, self.closing_racks = [], [], []
+        self.ventilating_racks, self.opening_racks = [], []
         self.env_messages = [f'ENVSTT|{r}|20.0|40.0|80.0|0' for r in self.rack_ids]
         self.opr_messages = [f'OPRSTT|{r}|0.0|0.0|0|1|-1' for r in self.rack_ids]
         self.brk_messages = [f'BRKSTT|{r}|0|0|0' for r in self.rack_ids]
@@ -152,7 +152,6 @@ class MasterCom:
             commands.append(self.gap_controller.current_command[:2])
         commands.extend(self.gap_controller.pending_commands)
         self.opening_racks = [rack_id for rack_id, action in commands if action == 1]
-        self.closing_racks = [rack_id for rack_id, action in commands if action in (2, 4)]
         self.ventilating_racks = [rack_id for rack_id, action in commands if action == 3]
         self.is_rack_operation = bool(commands or self.gap_controller.current_step is not None)
 

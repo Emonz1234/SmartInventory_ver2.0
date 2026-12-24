@@ -37,15 +37,6 @@ class InventoryService:
             "bin_name": bin_obj.bin_name,
             "capacity": bin_obj.capacity
         }
-        bin_obj = self.location_repository.get_bin(db, bin_id)
-        if bin_obj is None:
-            raise ValueError("Bin not found")
-        return {
-            "id": bin_obj.id,
-            "bin_code": bin_obj.bin_code,
-            "bin_name": bin_obj.bin_name,
-            "capacity": bin_obj.capacity
-        }
 
     def create_bin(self, db: Session, bin_data: dict) -> dict:
         existing = self.location_repository.get_bin_by_code(db, bin_data["bin_code"])

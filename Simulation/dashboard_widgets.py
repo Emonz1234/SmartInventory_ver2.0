@@ -1,7 +1,7 @@
 try:
-    from .i18n import Label, Button, CheckBox, ComboBox, tr, events, language, set_language
+    from .i18n import Label, tr, events
 except ImportError:
-    from i18n import Label, Button, CheckBox, ComboBox, tr, events, language, set_language
+    from i18n import Label, tr, events
 
 """Presentation widgets. No generated readings and no hardware control logic."""
 from collections import deque

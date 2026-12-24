@@ -28,9 +28,7 @@
       "@/*": ["src/*"],
       "@components/*": ["src/components/*"],
       "@pages/*": ["src/pages/*"],
-      "@store/*": ["src/store/*"],
       "@api/*": ["src/api/*"],
-      "@hooks/*": ["src/hooks/*"],
       "@types/*": ["src/types/*"],
       "@utils/*": ["src/utils/*"]
     }

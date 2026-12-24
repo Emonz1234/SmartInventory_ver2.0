@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from ipc_core.auth_service import AuthService
 from ipc_core.operator_api import sessions
-from ipc_core.operator_projection import Scope, health_projection, project
+from ipc_core.operator_projection import health_projection
 
 
 @pytest.fixture

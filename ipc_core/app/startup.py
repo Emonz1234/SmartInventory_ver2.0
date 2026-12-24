@@ -1,6 +1,3 @@
-from ipc_core.app.database.database import Base
-from ipc_core.app.database.database import engine
-
 # Import models for SQLAlchemy metadata registration before ensure_schema().
 from ipc_core.app.database.models.auth import User
 from ipc_core.app.database.models.system import Device
@@ -9,7 +6,6 @@ from ipc_core.app.database.models.runtime import OperationSnapshot, BreakdownSna
 
 import asyncio
 
-from ipc_core.app.serial import serial_manager
 from ipc_core.app.serial.listener import SerialListener
 
 

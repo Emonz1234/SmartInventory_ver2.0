@@ -320,7 +320,7 @@ class Runtime:
                     self.sync.reconciled()
                 if result != 'deferred':
                     self.remote_revision = max(self.remote_revision or 0, message["revision"])
-            except (RevisionGap, ValueError, KeyError) as exc:
+            except (RevisionGap, ValueError, KeyError):
                 self.request_sync()
                 raise
         elif kind == "command.finalize":

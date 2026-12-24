@@ -486,12 +486,10 @@ class ThreadClass(QtCore.QThread):
     ready = pyqtSignal(str)
     failed = pyqtSignal(str)
 
-    def __init__(self, index=0, rack_id=None, err_numbers=None, port=None):
+    def __init__(self, index=0, port=None):
         super().__init__()
         self.index = index
         self.master_controller = MasterCom(rack_group_id=index, port=port)
-        self.rack_id = rack_id if rack_id is not None else index * MAX_RACK_NUMBER + 1
-        self.err_numbers = list(err_numbers or [])
         self.failure = ''
 
     def run(self):
@@ -535,12 +533,6 @@ class ThreadClass(QtCore.QThread):
     def stop(self):
         # The worker closes its own Serial handle, never QThread.terminate().
         self.master_controller.stop_event.set()
-
-    def run_error(self):
-        self.master_controller.requests.put(('fault', (self.rack_id, self.err_numbers)))
-
-    def stop_error(self):
-        self.master_controller.requests.put(('fault', (self.rack_id, [])))
 
 
 if __name__ == '__main__':
