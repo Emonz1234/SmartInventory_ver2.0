@@ -393,10 +393,11 @@ class MasterCom:
     def read_serial_once(self):
         if self.ser is None:
             return
-        count = min(self.ser.in_waiting, 4096)
-        if not count:
-            return
-        for byte in self.ser.read(count):
+        # pyserial socket:// reports in_waiting as 0 or 1, so read until nothing is left.
+        data = bytearray()
+        while len(data) < 4096 and (count := self.ser.in_waiting):
+            data += self.ser.read(min(count, 4096 - len(data)))
+        for byte in data:
             if byte == 10:
                 if not self._discard_line:
                     self.determine_operationInformation(self._rx.decode('utf-8', errors='replace'))

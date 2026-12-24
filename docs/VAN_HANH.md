@@ -9,7 +9,7 @@ $py = ".venv/Scripts/python.exe"
 
 ## 1. Cài đặt lần đầu
 
-Cần có: Git, Python 3.12 64-bit, Node.js 22.12 trở lên, Docker Desktop (Linux containers), OpenSSL, driver cặp COM ảo cho Simulation, driver USB Serial và PlatformIO cho ESP32.
+Cần có: Git, Python 3.12 64-bit, Node.js 22.12 trở lên, Docker Desktop (Linux containers), OpenSSL, driver USB Serial và PlatformIO cho ESP32.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -48,7 +48,7 @@ Sao chép `.env.example` thành `.env` trong `IPC/` và `IPCSIM/`, rồi điền
 | `EDGE_API_TOKEN` | Sinh riêng: `& $py -c "import secrets; print(secrets.token_urlsafe(32))"` | Sinh riêng |
 | `MQTT_PASSWORD` | Mật khẩu tài khoản `IPCSIM01` | Mật khẩu tài khoản `IPC01` |
 | `SERIAL_PORT` | Để trống khi dùng nhiều nhóm | Cổng của Master |
-| `SERIAL_GROUP_PORTS` | `{"1":"COM2","2":"COM4"}` | `{}` |
+| `SERIAL_GROUP_PORTS` | `{"1":"socket://127.0.0.1:7101","2":"socket://127.0.0.1:7102"}` | `{}` |
 | `SERIAL_BAUDRATE` | 9600 | 115200 |
 | `HARDWARE_ENABLED`, `HARDWARE_RACK_COUNT` | Không dùng | `true`; 3 hoặc 6 theo firmware đã nạp |
 
@@ -63,7 +63,9 @@ IPCSIM01 giữ tủ 1–11, IPCSIM02 giữ tủ 12–22.
 dc restart mqtt
 ```
 
-Mỗi nhóm cần một cặp COM ảo riêng: IPCSIM giữ một đầu, Simulation giữ đầu kia. Khóa trong `SERIAL_GROUP_PORTS` là số nhóm 1–22; biến `SIMULATION_SERIAL_PORT_<n>` của Simulation đánh số từ 0, tức nhóm 12 là `_11`. Nhóm không khai báo thì ngoại tuyến.
+IPCSIM và Simulation nối nhau qua `tools/serial_bridge.py`: nhóm n dùng `socket://127.0.0.1:<7100+n>` ở cả hai phía (nhóm 1 là 7101, nhóm 22 là 7122), không cần driver. Cặp COM ảo vẫn dùng được, mỗi nhóm một cặp, nhưng Windows 11 bật Secure Boot chặn driver com0com (Code 52); không tắt Secure Boot để cài.
+
+Khóa trong `SERIAL_GROUP_PORTS` là số nhóm 1–22; biến `SIMULATION_SERIAL_PORT_<n>` của Simulation đánh số từ 0, tức nhóm 12 là `_11`. Nhóm không khai báo thì ngoại tuyến.
 
 Cơ sở dữ liệu cũ còn để IPCSIM01 giữ cả 22 tủ: sao lưu trước, xử lý hết lệnh đang chờ, rồi vào System Configuration đặt lại số tủ Simulation là 22.
 
@@ -74,7 +76,8 @@ dc up -d postgres mqtt; dc up -d server worker web          # Cửa sổ 1: Serv
 & $py IPC/main.py                                            # Cửa sổ 2: IPC
 & $py IPCSIM/main.py                                         # Cửa sổ 3: IPCSIM01
 & $py IPCSIM/main.py --env IPCSIM/instances/IPCSIM02/.env    # Cửa sổ 4: IPCSIM02
-$env:SIMULATION_SERIAL_PORT_0='COM1'; & $py Simulation/main.py   # Cửa sổ 5: chọn COM, bấm Start
+& $py tools/serial_bridge.py                                 # Cửa sổ 5: cầu nối, mở trước Simulation
+0..21 | % { Set-Item "env:SIMULATION_SERIAL_PORT_$_" "socket://127.0.0.1:$(7101+$_)" }; & $py Simulation/main.py   # Cửa sổ 6: bấm Start
 ```
 
 | Giao diện | Địa chỉ | Đăng nhập |
