@@ -2,7 +2,7 @@ import { formatNumber as displayNumber } from "../i18n";
 import { t as localeTemplate } from "../i18n";
 import { t as localeText } from "../i18n";
 import { TablePageMenu, useTablePage } from '@components/TablePageMenu'
-import { t as uiText, errorText, statusText, useLanguage, LanguageSelector } from '../i18n';
+import { t as uiText, getLanguage, errorText, statusText, useLanguage, LanguageSelector } from '../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions,
@@ -672,7 +672,10 @@ function OperationDialog({ busy, operation, hasNext, onNext, onKeepOpen, onClose
         <Typography>{uiText("Tồn kho đã cập nhật. Chọn giữ tủ mở hoặc đóng tủ.")}</Typography>
       </Stack>}
       {phase === 'closing' && <Stack spacing={1.5}><LinearProgress /><Typography>{uiText("Đang đóng tủ. Chờ Simulation xác nhận CLOSED.")}</Typography></Stack>}
-      {phase === 'done' && <Alert severity="success">{uiText(operation?.phase === 'KEEP_OPEN' ? "Giao dịch hoàn tất. tủ vẫn OPEN / ACTIVE." : "Giao dịch hoàn tất. tủ đã đóng.")}</Alert>}
+      {phase === 'done' && operation?.phase === 'CLOSE_FAILED' && <Alert severity="warning">{getLanguage() === 'en'
+        ? 'The goods result is recorded and will be sent to the Server. The cabinet did not close; inspect it before continuing.'
+        : 'Kết quả hàng hóa đã được ghi nhận và sẽ gửi về Server. Đóng tủ không thành công; kiểm tra tủ trước khi tiếp tục.'}</Alert>}
+      {phase === 'done' && operation?.phase !== 'CLOSE_FAILED' && <Alert severity="success">{uiText(operation?.phase === 'KEEP_OPEN' ? "Giao dịch hoàn tất. tủ vẫn OPEN / ACTIVE." : "Giao dịch hoàn tất. tủ đã đóng.")}</Alert>}
       {phase === 'failed' && <Alert severity="warning">{uiText("Thao tác đang dừng. Trạng thái xác nhận hàng và tồn kho được giữ nguyên.")}</Alert>}
     </DialogContent>
     <DialogActions>

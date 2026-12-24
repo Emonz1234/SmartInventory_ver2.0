@@ -176,3 +176,83 @@ def test_approved_command_shows_hardware_failure(physical):
     receive(w, 'ACK op 3 OPEN')
     receive(w, 'RESULT op 3 FAILED')
     assert progress(w)[0][:2] == ('fault', True)
+
+
+def confirmed(w, kind='PICK'):
+    """PUT/PICK with the rack open and the goods counted, waiting for the close decision."""
+    row = w.start(kind=kind)
+    tid, key = row['transaction_id'], row['motion_command_id']
+    receive(w, f'ACK {key} 3 OPEN')
+    receive(w, f'RESULT {key} 3 SUCCESS')
+    w.tx.confirm(1, tid, True, 'Physical count verified', decision_pending=True)
+    return tid
+
+
+def assert_sent_to_server(w, tid, close_result, quantity=8):
+    """The goods result survives the failed close, exactly once, with its OPEN evidence."""
+    row = w.tx.get(tid)
+    evidence = json.loads(row['evidence'])
+    assert (row['operation_status'], row['phase'], w.qty()) == ('COMPLETED', 'CLOSE_FAILED', quantity)
+    assert (evidence['hardware_command'], evidence['hardware_result'], evidence['close_result']) == ('OPEN', 'SUCCESS', close_result)
+    w.runtime.sync.ready, w.runtime.sync.hello_at = True, time.time()
+    message = w.runtime.sync.next_message()
+    assert (message['message_type'], message['message_id']) == ('events.transaction', tid)
+    with w.runtime.store.transaction() as db:
+        assert w.tx.repo.active(db) is None
+    return evidence
+
+
+@pytest.mark.parametrize('kind,quantity', [('PICK', 8), ('PUT', 12)])
+@pytest.mark.parametrize('result', ['FAILED', 'ABORTED'])
+def test_failed_close_keeps_the_confirmed_goods_result(physical, result, kind, quantity):
+    w = physical
+    tid = confirmed(w, kind)
+    w.tx.finish(1, tid, 'CLOSE')
+    key = w.tx.get(tid)['motion_command_id']
+    receive(w, f'ACK {key} 3 CLOSE')
+    receive(w, f'ERROR {key} 3 CLOSE_TIMEOUT')
+    receive(w, f'RESULT {key} 3 {result}')
+    assert assert_sent_to_server(w, tid, result, quantity)['close_error'] == 'CLOSE_TIMEOUT'
+
+
+def test_link_lost_while_closing_keeps_the_confirmed_goods_result(physical):
+    w = physical
+    tid = confirmed(w)
+    w.tx.finish(1, tid, 'CLOSE')
+    w.runtime.serial.disconnect()
+    assert_sent_to_server(w, tid, 'UNKNOWN')
+
+
+def test_serial_write_failure_on_close_keeps_the_confirmed_goods_result(physical):
+    w = physical
+    tid = confirmed(w)
+    w.runtime.serial.serial.write.side_effect = lambda data: len(data) - 1
+    with pytest.raises(ValueError, match='uncertain'):
+        w.tx.finish(1, tid, 'CLOSE')
+    assert_sent_to_server(w, tid, 'UNKNOWN')
+
+
+def test_restart_while_closing_keeps_the_confirmed_goods_result(physical):
+    w = physical
+    tid = confirmed(w)
+    w.tx.finish(1, tid, 'CLOSE')
+    writes = w.runtime.serial.serial.write.call_count
+    w.tx.recover()
+    assert w.runtime.serial.serial.write.call_count == writes
+    assert_sent_to_server(w, tid, 'UNKNOWN')
+
+
+def test_refused_close_was_never_sent_and_can_be_chosen_again(physical):
+    w = physical
+    tid = confirmed(w)
+    w.runtime.serial.rack_states.setdefault(3, {})['infrared_detected'] = True
+    with pytest.raises(ValueError, match='infrared'):
+        w.tx.finish(1, tid, 'CLOSE')
+    row = w.tx.get(tid)
+    assert (row['operation_status'], row['phase'], w.qty()) == ('CONFIRMED', 'DECISION', 8)
+    w.runtime.serial.rack_states[3]['infrared_detected'] = False
+    w.tx.finish(1, tid, 'CLOSE')
+    receive(w, f"ACK {row['motion_command_id']} 3 CLOSE")
+    receive(w, f"RESULT {row['motion_command_id']} 3 SUCCESS")
+    row = w.tx.get(tid)
+    assert (row['operation_status'], row['phase'], w.qty()) == ('COMPLETED', 'CLOSE', 8)

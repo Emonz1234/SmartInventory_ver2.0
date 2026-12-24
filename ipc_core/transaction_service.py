@@ -18,6 +18,11 @@ class TransactionService:
 
     def recover(self):
         with self.store.transaction() as db:
+            if self.store.device_type == 'IPC':
+                # Simulation snapshots settle these later; the ESP32 never reports an old CLOSE again.
+                db.execute("UPDATE local_transactions SET operation_status='CONFIRMED' WHERE operation_status='PREPARED' AND phase='DECISION' AND inventory_applied=1")
+                for row in db.execute("SELECT * FROM local_transactions WHERE operation_status IN ('EXECUTING','UNCERTAIN') AND phase='CLOSE' AND inventory_applied=1").fetchall():
+                    self._close_failed(db, row, 'UNKNOWN', 'IPC_RESTARTED')
             db.execute("UPDATE local_transactions SET operation_status='UNCERTAIN', moving=0 WHERE operation_status IN ('PREPARED','EXECUTING','AWAITING_CONFIRMATION')")
             db.execute("UPDATE local_transactions SET sync_status='PENDING' WHERE sync_status='SYNCING'")
 
@@ -119,10 +124,16 @@ class TransactionService:
                 db.execute('UPDATE local_transactions SET motion_sent=1 WHERE transaction_id=?', (tid,))
         except ValueError:
             with self.store.transaction() as db:
-                db.execute("UPDATE local_transactions SET operation_status='PREPARED' WHERE transaction_id=? AND operation_status='EXECUTING'", (tid,))
+                if self._confirmed_close(phase, row):
+                    # Nothing was sent, so the operator may choose again.
+                    db.execute("UPDATE local_transactions SET operation_status='CONFIRMED',phase='DECISION' WHERE transaction_id=? AND operation_status='EXECUTING'", (tid,))
+                else:
+                    db.execute("UPDATE local_transactions SET operation_status='PREPARED' WHERE transaction_id=? AND operation_status='EXECUTING'", (tid,))
             raise
         except Exception:
             with self.store.transaction() as db:
+                if self._confirmed_close(phase, row) and self._row(db, tid)['operation_status'] == 'EXECUTING':
+                    self._close_failed(db, row, 'UNKNOWN', 'COMMUNICATION_LOST')
                 db.execute("UPDATE local_transactions SET operation_status='UNCERTAIN',motion_sent=1 WHERE transaction_id=? AND operation_status='EXECUTING'", (tid,))
             raise ValueError('Serial result uncertain; inspect hardware, do not repeat the command') from None
 
@@ -195,6 +206,16 @@ class TransactionService:
             db.execute("UPDATE local_transactions SET operation_status='PREPARED' WHERE transaction_id=?", (tid,))
         self.dispatch(tid, 'HOME' if self.recovery else 'CLOSE')
         return self.get(tid)
+
+    def _confirmed_close(self, phase, row):
+        return self.store.device_type == 'IPC' and phase == 'CLOSE' and row['inventory_applied']
+
+    @staticmethod
+    def _close_failed(db, row, result, error):
+        """The goods were already confirmed: send them to the Server and record the rack failure apart."""
+        evidence = {**json.loads(row['evidence']), 'close_result': result, 'close_error': error}
+        db.execute("UPDATE local_transactions SET operation_status='COMPLETED',phase='CLOSE_FAILED',moving=0,completed_at=?,evidence=? WHERE transaction_id=?",
+                   (now(), json.dumps(evidence), row['transaction_id']))
 
     @staticmethod
     def _apply_inventory(db, row):
@@ -290,7 +311,9 @@ class TransactionService:
                     payload.get('hardware_command') != row['phase']):
                 return
             evidence = json.dumps(payload)
-            if result != 'SUCCESS':
+            if result != 'SUCCESS' and self._confirmed_close(row['phase'], row):
+                self._close_failed(db, row, result, payload.get('hardware_error'))
+            elif result != 'SUCCESS':
                 status = 'UNCERTAIN' if result == 'UNKNOWN' else 'FAILED'
                 db.execute("UPDATE local_transactions SET operation_status=?,moving=0,evidence=? WHERE transaction_id=?",
                            (status, evidence, tid))

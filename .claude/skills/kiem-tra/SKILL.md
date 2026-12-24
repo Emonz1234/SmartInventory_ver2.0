@@ -57,7 +57,7 @@ pio run -d ESP32/slave -e slave_2 -e slave_3
 
 Thêm file `Server/inventory/test_*.py` mới thì đưa vào S1, S2 hoặc S3; ba nhóm phải phủ đủ các module.
 
-Thời gian khi chạy song song: E1 khoảng 30 giây; E2, S1, S2, S3 khoảng 1 phút mỗi nhóm; F khoảng 1 phút mỗi env. Số test: E1 233, E2 221, S1 59, S2 52, S3 45.
+Thời gian khi chạy song song: E1 khoảng 30 giây; E2, S1, S2, S3 khoảng 1 phút mỗi nhóm; F khoảng 1 phút mỗi env. Số test: E1 241, E2 221, S1 59, S2 52, S3 45.
 
 Test Node: `node tests/<tên>.cjs`. `ipcsim_inventory_workflow_browser` và `ipcsim_fault_recovery_browser` cần đặt `TEST_PYTHON=.venv\Scripts\python.exe` và `PYTHONPATH` là thư mục gốc. Tệp `*_browser.cjs` cần Playwright trong `.tools/ui` và phần lớn đọc `dist/` có sẵn, nên phải build lại trước thì kết quả mới phản ánh mã vừa sửa. Báo trước khi ghi đè `dist/`. `ipcsim_ventilation_browser` cần chạy trước `npx vite preview --port 3001 --host 127.0.0.1` trong `IPCSIM/frontend`. `edge_browser`, `server_browser`, `mqtt_broker` do test tích hợp của Server gọi, không chạy riêng.
 
@@ -69,7 +69,7 @@ Windows, 22/12/2026, đo tại commit `6f497ad6`, cập nhật sau khi giao di�
 
 | Nhóm | Kết quả | Test lỗi |
 |---|---|---|
-| E1 + E2 | 452 đạt, 2 lỗi | `test_launchers.py::test_both_launchers_use_shared_api_and_database`; `test_simulation_i18n.py::test_catalog_has_both_languages_and_matching_placeholders` |
+| E1 + E2 | 460 đạt, 2 lỗi | `test_launchers.py::test_both_launchers_use_shared_api_and_database`; `test_simulation_i18n.py::test_catalog_has_both_languages_and_matching_placeholders` |
 | S1 + S2 + S3 | 156 test, 11 không đạt, 6 bỏ qua | 10 test trong `OfflineHardwareWorkflowTests` (`Successful OPEN evidence is required`); `test_ui_locale` … `test_api_password_validation_remains_stable_under_both_cookies` |
 | U1 | Đạt | |
 | U2 | Đạt | |

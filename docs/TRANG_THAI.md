@@ -6,6 +6,7 @@ Cập nhật 24/12/2026, nhánh `fix/dong-bo-bao-cao`. Sửa file này mỗi khi
 
 - Nhập, xuất, phê duyệt, phục hồi lỗi và làm việc khi mất kết nối trên IPCSIM và Simulation, theo test tự động.
 - Phê duyệt tại IPC cho mọi lệnh OPEN, CLOSE từ Server, theo test với Serial giả lập.
+- IPC giữ và gửi kết quả hàng hóa đã xác nhận khi đóng giá lỗi, mất Serial hoặc khởi động lại, theo test với Serial giả lập.
 - Giao diện IPC build được; số giá lấy từ khung `CAP` của firmware.
 - Firmware build được cho 3 và 6 giá.
 
@@ -16,8 +17,7 @@ Chưa kiểm chứng: OPEN và CLOSE trên ESP32 thật; hai IPCSIM chạy cùng
 | Lỗi | Ảnh hưởng | Vị trí |
 |---|---|---|
 | Server từ chối `events.command_result` từ ESP32 vì thiếu `state`, rồi suy kết quả từ `STATE` | Lệnh thất bại có thể được ghi thành công; lệnh mở giá 1 hết hạn dù đã xong | `Runtime.report_hardware_command`; `mqtt.receive` |
-| Server đòi bằng chứng kiểu cũ khi đối soát giao dịch từ ESP32 | Giao dịch thành CONFLICT | `offline.replay` |
-| Đóng giá lỗi sau khi đã xác nhận hàng | Server không nhận được giao dịch. Nếu mất Serial thì IPC không nhận nhập, xuất mới, khởi động lại không hết | `TransactionService.observe_hardware`, `confirm`, `finish` |
+| Server đòi bằng chứng kiểu cũ khi đối soát giao dịch từ ESP32, gồm cả giao dịch đóng giá lỗi (`CLOSE_FAILED`) | Giao dịch thành CONFLICT, IPC giữ lại và gửi lại | `offline.replay` |
 | Master luôn báo giá 1 là `UNKNOWN` | Giao dịch ở giá 1 bị hủy sau khoảng 2 giây chờ xác nhận | `TransactionService.observe_hardware` |
 | Lệnh đã gửi mà quá hạn bị ghi thất bại | Sai khi kết quả đến muộn, chủ yếu ở cấu hình 6 giá | `services.expire_operations` |
 | Ngưỡng nhiệt độ, độ ẩm ở firmware và Server khác nhau | Cảnh báo không khớp | `master_config.h`; `monitoring.py` |

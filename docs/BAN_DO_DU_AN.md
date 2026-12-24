@@ -107,7 +107,9 @@ Trường `operation_status`, đổi trong `ipc_core/transaction_service.py`:
 | `PREPARED`, `EXECUTING`, `AWAITING_CONFIRMATION` | `UNCERTAIN` | Chương trình khởi động lại | `recover` |
 | `UNCERTAIN` | `EXECUTING`, `AWAITING_CONFIRMATION` hoặc `COMPLETED` | Snapshot Simulation xác nhận trạng thái thật (chỉ IPCSIM) | `reconcile` |
 | `EXECUTING` | `AWAITING_CONFIRMATION` | OPEN thành công | `observe_hardware`, `reconcile` |
-| `EXECUTING` | `FAILED` | OPEN hoặc CLOSE báo lỗi (IPC) | `observe_hardware` |
+| `EXECUTING` | `FAILED` | OPEN báo lỗi (IPC) | `observe_hardware` |
+| `EXECUTING` | `COMPLETED` (`CLOSE_FAILED`) | Đóng giá lỗi hoặc không rõ kết quả sau khi đã xác nhận hàng hóa (IPC) | `observe_hardware`, `dispatch`, `recover` |
+| `EXECUTING` | `CONFIRMED` | Lệnh đóng bị từ chối, chưa gửi; được chọn lại (IPC) | `dispatch` |
 | `AWAITING_CONFIRMATION` | `UNCERTAIN` | Mất liên kết, STOP hoặc lỗi an toàn khi giá đang mở (IPC) | `observe_hardware` |
 | `AWAITING_CONFIRMATION` | `CONFIRMED` | Xác nhận thành công, đã cập nhật tồn kho cục bộ | `confirm` |
 | Chưa kết thúc và chưa xác nhận | `CANCELLED` | Xác nhận thất bại | `confirm` |
@@ -115,10 +117,10 @@ Trường `operation_status`, đổi trong `ipc_core/transaction_service.py`:
 | `CONFIRMED` | `PREPARED` → `EXECUTING` | Chọn đóng giá | `finish`, `dispatch` |
 | `EXECUTING` | `COMPLETED` | Đóng xong | `observe_hardware`, `reconcile` |
 
-- `phase`: `OPEN`, `OPEN_REUSED`, `CLOSE_PREVIOUS`, `DECISION`, `KEEP_OPEN`, `CLOSE`, `HOME`, `RECOVERY_HOME`. IPC đóng giá bằng `CLOSE`, IPCSIM bằng `HOME`.
+- `phase`: `OPEN`, `OPEN_REUSED`, `CLOSE_PREVIOUS`, `DECISION`, `KEEP_OPEN`, `CLOSE`, `HOME`, `RECOVERY_HOME`, `CLOSE_FAILED`. IPC đóng giá bằng `CLOSE`, IPCSIM bằng `HOME`.
 - `sync_status`: `PENDING` → `SYNCING` → `SYNCED`, hoặc `FAILED` khi Server từ chối. Mất MQTT thì `SYNCING` trở về `PENDING`.
 
-**Giới hạn hiện tại:** chỉ giao dịch `COMPLETED` được gửi về Server. Đóng giá lỗi sau khi đã xác nhận hàng hóa làm giao dịch thành `FAILED`, nên tồn kho edge đã đổi mà Server không nhận được.
+Chỉ giao dịch `COMPLETED` được gửi về Server. Khi đóng giá lỗi sau khi đã xác nhận hàng hóa (IPC), `phase` là `CLOSE_FAILED`; `evidence` giữ kết quả OPEN và thêm `close_result`, `close_error`.
 
 ### Master ESP32
 
