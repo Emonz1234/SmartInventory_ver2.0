@@ -1,4 +1,52 @@
 {
+  "Close Rack {0}": [
+    "Đóng rack {0}",
+    "Close Rack {0}"
+  ],
+  "ON": [
+    "BẬT",
+    "ON"
+  ],
+  "OFF": [
+    "TẮT",
+    "OFF"
+  ],
+  "Displacement": [
+    "Quãng đường",
+    "Displacement"
+  ],
+  "Movement stopped": [
+    "Đã dừng di chuyển",
+    "Movement stopped"
+  ],
+  "Start this group to see readings.": [
+    "Khởi động nhóm này để xem số đo.",
+    "Start this group to see readings."
+  ],
+  "Select another fault type": [
+    "Chọn loại lỗi khác",
+    "Select another fault type"
+  ],
+  "Start this group first.": [
+    "Khởi động nhóm này trước.",
+    "Start this group first."
+  ],
+  "Choose a fault type first.": [
+    "Chọn loại lỗi trước.",
+    "Choose a fault type first."
+  ],
+  "Uncheck the faults above, then apply.": [
+    "Bỏ chọn các lỗi ở trên rồi bấm áp dụng.",
+    "Uncheck the faults above, then apply."
+  ],
+  "No fault to fix.": [
+    "Không có lỗi cần khắc phục.",
+    "No fault to fix."
+  ],
+  "Available after the fault is fixed.": [
+    "Dùng được sau khi đã khắc phục lỗi.",
+    "Available after the fault is fixed."
+  ],
   "Chọn kết quả": [
     "Chọn kết quả",
     "Choose an outcome"
@@ -859,29 +907,25 @@
     "Nhóm {0}  /  Giám sát rack",
     "Group {0}  /  Rack monitoring"
   ],
-  "SMART INVENTORY   /   SIMULATION WORKSPACE": [
-    "SMART INVENTORY   /   KHÔNG GIAN MÔ PHỎNG",
-    "SMART INVENTORY   /   SIMULATION WORKSPACE"
+  "RACK OVERVIEW": [
+    "TỔNG QUAN RACK",
+    "RACK OVERVIEW"
   ],
-  "01   RACK OVERVIEW": [
-    "01   TỔNG QUAN RACK",
-    "01   RACK OVERVIEW"
+  "CONNECTION & CONTROL": [
+    "KẾT NỐI VÀ ĐIỀU KHIỂN",
+    "CONNECTION & CONTROL"
   ],
-  "02   CONNECTION & CONTROL": [
-    "02   KẾT NỐI VÀ ĐIỀU KHIỂN",
-    "02   CONNECTION & CONTROL"
+  "ENVIRONMENT & SENSORS": [
+    "MÔI TRƯỜNG VÀ CẢM BIẾN",
+    "ENVIRONMENT & SENSORS"
   ],
-  "03   ENVIRONMENT & SENSORS": [
-    "03   MÔI TRƯỜNG VÀ CẢM BIẾN",
-    "03   ENVIRONMENT & SENSORS"
+  "OPERATION · LIVE HISTORY": [
+    "VẬN HÀNH · LỊCH SỬ TRỰC TIẾP",
+    "OPERATION · LIVE HISTORY"
   ],
-  "04   OPERATION · LIVE HISTORY": [
-    "04   VẬN HÀNH · LỊCH SỬ TRỰC TIẾP",
-    "04   OPERATION · LIVE HISTORY"
-  ],
-  "05   FAULT SIMULATION": [
-    "05   MÔ PHỎNG LỖI",
-    "05   FAULT SIMULATION"
+  "FAULT SIMULATION": [
+    "MÔ PHỎNG LỖI",
+    "FAULT SIMULATION"
   ],
   "Click a rack to select · Green: open / ventilated · Yellow: light on": [
     "Bấm để chọn rack · Xanh: mở / thông gió · Vàng: đèn bật",
@@ -911,17 +955,9 @@
     "Chưa có dữ liệu vận hành",
     "No operation data"
   ],
-  "Readings from the selected simulated rack": [
-    "Số đo từ rack mô phỏng đang chọn",
-    "Readings from the selected simulated rack"
-  ],
   "Hard Locked": [
     "Khóa cứng",
     "Hard locked"
-  ],
-  "Binary state": [
-    "Trạng thái bật/tắt",
-    "Binary state"
   ],
   "Select a rack to inspect physical movement": [
     "Chọn rack để xem chuyển động thực tế",
@@ -930,10 +966,6 @@
   "Apply / clear faults": [
     "Áp dụng / xóa lỗi",
     "Apply / clear faults"
-  ],
-  "Physical checkboxes": [
-    "Lỗi cơ khí được đánh dấu",
-    "Physical checkboxes"
   ],
   "Temporary stop": [
     "Dừng tạm thời",
@@ -994,10 +1026,6 @@
   "Stopping...": [
     "Đang dừng…",
     "Stopping…"
-  ],
-  "Serial error - see details": [
-    "Lỗi Serial - xem chi tiết",
-    "Serial error - see details"
   ],
   "Turn light off": [
     "Tắt đèn",

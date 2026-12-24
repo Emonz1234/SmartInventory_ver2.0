@@ -63,6 +63,7 @@ class MainWindow(QMainWindow):
             group.clearFaultButton.clicked.connect(partial(self.clear_extended_fault, i))
             group.resumeFaultButton.clicked.connect(partial(self.resume_standalone, i))
             self.uic.rackGroupList[i].homeButton.clicked.connect(partial(self.send_local_command, i, 4))
+            group.faultKind.currentIndexChanged.connect(partial(self.fault_kind_changed, i))
             for rack_button in self.uic.rackGroupList[i].rackButtons:
                 rack_button.clicked.connect(partial(self.select_rack, i, rack_button))
         events.changed.connect(self.retranslate_views)
@@ -74,6 +75,12 @@ class MainWindow(QMainWindow):
             group = self.uic.rackGroupList[index]
             if group.rackGroupImage.gap_state:
                 self.render_gap_labels(group, group.rackGroupImage.gap_state)
+                worker = self.rack_group.get(index)
+                if worker and not worker.isRunning():
+                    group.rackGroupStateLineEdit.setText('Stopped')
+
+    def fault_kind_changed(self, index, _):
+        self.update_operation_controls(index)
 
     # Khởi động một luồng điều khiển mới cho mỗi GROUP
     # [index] tương ứng [rack_group_id] trong file 'virtual_master_controller.py'
@@ -123,7 +130,7 @@ class MainWindow(QMainWindow):
         worker.failed.connect(self.controller_failed)
         worker.finished.connect(self.controller_finished)
         group.connectionStatus.setText('Starting...')
-        self.uic.set_group_status(index, 'active', 'STARTING')
+        self.uic.set_group_status(index, 'active', 'Starting')
         group.runButton.setEnabled(False)
         group.stopButton.setEnabled(True)
         group.serialPort.setEnabled(False)
@@ -137,7 +144,7 @@ class MainWindow(QMainWindow):
         group.connectionStatus.setText(status)
         group.connectionStatus.setToolTip(status)
         group.speedGraph.start_session(worker.master_controller.session_started)
-        self.uic.set_group_status(worker.index, 'normal', 'RUNNING')
+        self.uic.set_group_status(worker.index, 'normal', 'Running')
         group.simulatorErrorButton.setEnabled(True)
         group.homeButton.setEnabled(not worker.master_controller.port)
         for button in group.localButtons:
@@ -148,11 +155,21 @@ class MainWindow(QMainWindow):
         worker = self.sender()
         if self.rack_group.get(worker.index) is worker:
             group = self.uic.rackGroupList[worker.index]
-            group.connectionStatus.setText('Serial error - see details')
+            reason = message if len(message) <= 70 else message[:69] + '…'
+            group.connectionStatus.setText(f"{tr('Serial error')}: {reason}")
+            if group.speedGraph.origin is None:  # Never connected: the initial values are not readings.
+                self.environment_data[worker.index].clear()
+                self.operation_data[worker.index].clear()
+                self.light_data[worker.index].clear()
+                group.rackGroupImage.set_gap_state(None)
+                for card in (group.temperature, group.weight, group.humidity, group.smoke, group.light,
+                             group.isHardLock, group.movementSpeed, group.displacement):
+                    card.clear()
+                group.motionDetails.setText('Start this group to see readings.')
             group.connectionStatus.setToolTip(message)
             group.speedGraph.stop_session()
             group.homeButton.setEnabled(False)
-            self.uic.set_group_status(worker.index, 'error', 'SERIAL ERROR')
+            self.uic.set_group_status(worker.index, 'error', 'Serial error')
 
     def controller_finished(self):
         worker = self.sender()
@@ -168,6 +185,7 @@ class MainWindow(QMainWindow):
             button.setEnabled(False)
         if not worker.failure:
             group.connectionStatus.setText('Stopped')
+        self.update_operation_controls(worker.index)
         group.rackGroupStateLineEdit.setText('Stopped')
         group.speedGraph.stop_session()
         if not worker.failure:
@@ -206,12 +224,13 @@ class MainWindow(QMainWindow):
             group = self.uic.rackGroupList[index]
             group.connectionStatus.setText('Stopping...')
             group.speedGraph.stop_session()
-            self.uic.set_group_status(index, 'muted', 'STOPPING')
+            self.uic.set_group_status(index, 'muted', 'Stopping')
             group.stopButton.setEnabled(False)
             group.simulatorErrorButton.setEnabled(False)
             group.homeButton.setEnabled(False)
             for button in group.localButtons:
                 button.setEnabled(False)
+            self.update_operation_controls(index)
 
     def start_simulate_error(self, index):
         worker = self.rack_group.get(index)
@@ -264,22 +283,14 @@ class MainWindow(QMainWindow):
         rack_id, is_obstructed, is_skewed, is_overload_motor = int(brk_list[1]), int(brk_list[2]), int(brk_list[3]), int(brk_list[4])
         return rack_id, is_obstructed, is_skewed, is_overload_motor
 
-    # Hiển thị trạng thái vận hành mỗi GROUP
-    def display_rack_group_state(self, rack_id, rack_group_id, rack_group_state):
-        group = self.uic.rackGroupList[rack_group_id]
-        worker = self.rack_group.get(rack_group_id)
-        running = worker and worker.isRunning() and not worker.master_controller.stop_event.is_set()
-        snapshot = group.rackGroupImage.gap_state or {}
-        physical = snapshot.get('racks', {}).get(rack_id, {})
-        state = physical.get('access_state', 'CLOSED')
-        if snapshot.get('system_state') == 'VENTILATING':
-            state = 'VENTILATING GROUP'
-        elif physical.get('is_moving'):
-            state = physical['movement_state'].replace('_', ' ')
-        if any(self.breakdown_data[rack_group_id].get(rack_id, ())):
-            state = 'Fault - movement paused'
-        light = 'LIGHT ON' if self.light_data[rack_group_id].get(rack_id, False) else 'LIGHT OFF'
-        group.rackGroupStateLineEdit.setText(f"{tr('Rack {0}', f'{rack_id:02d}')} / {tr(state)} / {tr(light)}" + ('' if running else ' / ' + tr('Stopped')))
+    def update_group_status(self, index):
+        state = (self.uic.rackGroupList[index].rackGroupImage.gap_state or {}).get('system_state')
+        if state == 'ERROR' or any(any(v) for v in self.breakdown_data[index].values()):
+            self.uic.set_group_status(index, 'error', 'FAULT')
+        elif state == 'RECOVERING':
+            self.uic.set_group_status(index, 'warning', 'RECOVERING')
+        else:
+            self.uic.set_group_status(index, 'normal', 'Running')
 
     def update_operation_controls(self, index):
         group = self.uic.rackGroupList[index]
@@ -290,14 +301,29 @@ class MainWindow(QMainWindow):
         busy = bool(state.get('current_command') or state.get('pending_commands'))
         healthy = state.get('system_state') != 'ERROR' and not any(any(v) for v in self.breakdown_data[index].values())
         available = ready and not busy and healthy
-        group.resumeFaultButton.setEnabled(ready and state.get('system_state') == 'RECOVERING')
+        running = bool(worker and worker.isRunning() and not worker.master_controller.stop_event.is_set())
+        faulted = state.get('system_state') == 'ERROR'
+        checked_faults = any(any(v) for v in self.breakdown_data[index].values())
+        not_running = '' if running else 'Start this group first.'
+        for button, enabled, tip in (
+            (group.simulatorErrorButton, group.simulatorErrorButton.isEnabled(), ''),
+            (group.injectFaultButton, running and group.faultKind.currentData() is not None, 'Choose a fault type first.'),
+            (group.clearFaultButton, running and faulted and not checked_faults,
+             'Uncheck the faults above, then apply.' if checked_faults else 'No fault to fix.'),
+            (group.resumeFaultButton, ready and state.get('system_state') == 'RECOVERING',
+             'Connected mode: send commands from IPCSIM.' if running and worker.master_controller.port else 'Available after the fault is fixed.'),
+        ):
+            button.setEnabled(enabled)
+            button.setToolTip('' if enabled else not_running or tip)
         ventilated = state.get('system_state') == 'VENTILATED'
         active = state.get('active_rack') == group.selected_rack_id
         rack_id = group.selected_rack_id
         physical = state.get('racks', {}).get(rack_id, {})
-        rack_status = physical.get('access_state', 'CLOSED').replace('_', ' ').title()
-        if any(self.breakdown_data[index].get(rack_id, ())):
-            rack_status = 'Fault'
+        rack_status = physical.get('access_state', 'CLOSED')
+        if any(self.breakdown_data[index].get(rack_id, ())) or physical.get('movement_state') == 'ERROR':
+            rack_status = 'FAULT'
+        elif rack_status == 'ERROR':
+            rack_status = 'STOPPED'
         group.selectedRackLabel.setText(f"{tr('Rack {0}', rack_id)} · {tr(rack_status)}")
         group.localButtons[0].setText(tr('Open Rack {0}', rack_id))
         group.localButtons[0].setEnabled(available and not active)
@@ -326,7 +352,7 @@ class MainWindow(QMainWindow):
         for button in group.rackButtons:
             number = int(button.text())
             info = state.get('racks', {}).get(number, {})
-            status = info.get('access_state', 'CLOSED').title()
+            status = info.get('access_state', 'CLOSED')
             button.setToolTip(f"{tr('Rack {0}', number)} · {tr(status)} · {tr('LIGHT ON' if self.light_data[index].get(number) else 'LIGHT OFF')}")
         group.homeButton.setEnabled(available and (state.get('current_gap') != 6 or state.get('active_rack') is not None))
 
@@ -344,6 +370,8 @@ class MainWindow(QMainWindow):
                                             rack['speed_mm_s'], rack['displacement_mm'])
         group.rackGroupImage.set_gap_state(state)
         self.render_gap_labels(group, state)
+        if worker.isRunning() and not worker.master_controller.stop_event.is_set():
+            self.update_group_status(worker.index)
         group.light.display(self.light_data[worker.index].get(group.selected_rack_id, False))
         self.display_physical_motion(worker.index)
         self.update_operation_controls(worker.index)
@@ -363,10 +391,12 @@ class MainWindow(QMainWindow):
                 text += '  /  ' + tr('{0} RACK {1}', tr(command['action']), command['rack_id'])
         elif state.get('system_state') == 'ERROR':
             text = tr('ERROR') + '  /  ' + tr(state.get('last_error') or 'Movement stopped')
+        elif state.get('system_state') in ('RECOVERING', 'STOPPED'):
+            text = state['system_state']
         elif command:
             text = tr('{0} RACK {1}', tr(command['action']), command['rack_id'])
         elif state.get('active_rack') is not None:
-            text = f"RACK {state['active_rack']} OPEN"
+            text = tr('Rack {0}', state['active_rack']) + '  /  ' + tr('OPEN')
         elif state.get('system_state') == 'VENTILATED':
             text = 'GROUP VENTILATED'
         else:
@@ -413,12 +443,10 @@ class MainWindow(QMainWindow):
 
         operation_values = self.operation_data[group_index].get(rack_id)
         if operation_values:
-            movement_speed, displacement, is_hard_locked, _, rack_group_state = operation_values
+            movement_speed, displacement, is_hard_locked, _, _ = operation_values
             rack_group.movementSpeed.display('{:.02f}'.format(movement_speed))
             rack_group.displacement.display('{:.02f}'.format(displacement))
             rack_group.isHardLock.display(is_hard_locked)
-
-            self.display_rack_group_state(rack_id, group_index, rack_group_state)
         if rack_id in self.light_data[group_index]:
             rack_group.light.display(self.light_data[group_index][rack_id])
         self.show_selected_breakdown(group_index)
@@ -450,7 +478,6 @@ class MainWindow(QMainWindow):
             group.displacement.display(displacement)
             group.isHardLock.display(locked)
             group.light.display(light)
-            self.display_rack_group_state(rack_id, index, state)
             self.display_physical_motion(index)
         self.update_operation_controls(index)
 
@@ -470,11 +497,8 @@ class MainWindow(QMainWindow):
             group.rackGroupImage.set_rack(rack_id, faults=flags)
             self.show_selected_breakdown(worker.index)
             self.update_operation_controls(worker.index)
-            if rack_id == group.selected_rack_id and rack_id in self.operation_data[worker.index]:
-                self.display_rack_group_state(rack_id, worker.index, self.operation_data[worker.index][rack_id][-1])
             if worker.isRunning() and not worker.master_controller.stop_event.is_set():
-                faults = any(any(v) for v in self.breakdown_data[worker.index].values())
-                self.uic.set_group_status(worker.index, 'error' if faults else 'normal', 'FAULT' if faults else 'RUNNING')
+                self.update_group_status(worker.index)
 
 
 class ThreadClass(QtCore.QThread):
