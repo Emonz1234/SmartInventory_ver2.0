@@ -624,7 +624,9 @@ export default function Inventory({
               {uiText(
                 visibleProducts?.size === 0
                   ? "productFilter.noneSelected"
-                  : "Không có sản phẩm phù hợp. Hãy đổi bộ lọc.",
+                  : data?.products?.length
+                    ? "Không có sản phẩm phù hợp. Hãy đổi bộ lọc."
+                    : "Chưa có sản phẩm. Bấm Thêm sản phẩm để tạo.",
               )}
             </p>
           )}
@@ -718,7 +720,7 @@ export default function Inventory({
       )}
       <p className="muted">
         {uiText(
-          "Tồn kho tách theo nguồn. Tổng của sản phẩm bao gồm mọi vị trí trong nguồn đã chọn; bộ lọc IPC/tủ giúp tìm nơi chứa hàng. Available loại trừ vị trí BUSY / FAULT.",
+          "Tồn khả dụng không tính các vị trí đang bận hoặc đang lỗi.",
         )}
       </p>
       {detailSelection && detailSelection.scope === source && (
