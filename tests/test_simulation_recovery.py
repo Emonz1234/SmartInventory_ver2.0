@@ -394,3 +394,22 @@ def test_resumed_close_commits_local_inventory_once(tmp_path):
         assert db.execute('SELECT operation_status FROM local_transactions').fetchone()[0]=='COMPLETED'
         assert db.execute('SELECT quantity FROM item_locations').fetchone()[0]==8
         assert db.execute('SELECT count(*) FROM inventory_transactions').fetchone()[0]==1
+
+
+def test_serial_frames_do_not_wait_for_an_operator_request(tmp_path):
+    """An approval holds operation_lock while it asks the Server; Serial must keep the snapshot fresh."""
+    import threading
+    from ipc_core.runtime import Runtime
+    sim, setup = pair(tmp_path)
+    runtime = Runtime(SimpleNamespace(DB_PATH=setup.store.path, DEVICE_ID='sim-a', DEVICE_TYPE='IPCSIM'), setup.serial)
+    runtime.recovery.poll()
+    sim.publish_state()
+    def feed():
+        while not sim.messages.empty():
+            runtime.record_serial(SimulationAdapter().parse(sim.messages.get_nowait()))
+    serial = threading.Thread(target=feed, daemon=True)
+    with runtime.operation_lock:
+        serial.start()
+        serial.join(timeout=5)
+        assert not serial.is_alive()
+        assert runtime.recovery.guard(1)['online']

@@ -467,9 +467,13 @@ class Runtime:
                         self.faults.observe(state)
                     if state:
                         self.report_simulation_command(state)
-                    if state:
-                        with self.operation_lock:
+                    # An operator request may hold the lock across a Server round trip. Waiting here
+                    # would stall every Serial link; the next snapshot (2 s) reconciles instead.
+                    if state and self.operation_lock.acquire(blocking=False):
+                        try:
                             self.transactions.reconcile(state)
+                        finally:
+                            self.operation_lock.release()
             return
         if message.msg_type not in {"telemetry", "event", "ack"}:
             return

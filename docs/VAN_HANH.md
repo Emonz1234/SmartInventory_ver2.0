@@ -161,6 +161,7 @@ dc up -d                                                                       #
 | Đăng nhập Server được, IPC không được | Tài khoản chưa có vai trò, hoặc tài khoản mới chưa đồng bộ khi IPC mất kết nối |
 | Thiết bị Online nhưng không đồng bộ | Xem `dc logs worker`; kiểm tra thiết bị đã bật và đã được gán tủ |
 | Nhóm Simulation ngoại tuyến | Cầu nối chưa chạy, chưa bấm Start, hoặc thiếu nhóm trong `SERIAL_GROUP_PORTS`. Nhóm n dùng cổng 7100+n |
+| Phê duyệt lệnh báo `Reconcile a fresh Simulation snapshot`, giao diện IPC chậm | `SERVER_URL` trong `.env` phải dùng `127.0.0.1`, không dùng `localhost`: Windows mất thêm 2 giây cho mỗi lần gọi Server. Sửa rồi chạy lại IPC, IPCSIM |
 | COM bận (ESP32) | Đóng Serial Monitor hoặc chương trình khác đang giữ cổng |
 | `Wait for a fresh, safe Simulation state` | Chờ vài giây, hoặc xử lý lỗi của nhóm trên giao diện |
 | `Resolve pending operation` | Đối chiếu thực tế rồi xác nhận lệnh cũ. Không xóa dữ liệu để bỏ khóa |
