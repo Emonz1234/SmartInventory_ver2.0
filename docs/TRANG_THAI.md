@@ -18,7 +18,6 @@ Chưa kiểm chứng: OPEN và CLOSE trên ESP32 thật; hai IPCSIM chạy cùng
 | Lỗi | Ảnh hưởng | Vị trí |
 |---|---|---|
 | Master luôn báo giá 1 là `UNKNOWN` | Giao dịch ở giá 1 bị hủy sau khoảng 2 giây chờ xác nhận | `TransactionService.observe_hardware` |
-| Lệnh đã gửi mà quá hạn bị ghi thất bại | Sai khi kết quả đến muộn, chủ yếu ở cấu hình 6 giá | `services.expire_operations` |
 | Ngưỡng nhiệt độ, độ ẩm ở firmware và Server khác nhau | Cảnh báo không khớp | `master_config.h`; `monitoring.py` |
 | Server cho sửa tồn kho khi thiết bị mất kết nối | Có thể lệch với IPC | `stock.transact` |
 
@@ -28,6 +27,7 @@ Chưa kiểm chứng: OPEN và CLOSE trên ESP32 thật; hai IPCSIM chạy cùng
 - IPC và IPCSIM dùng chung một luồng: Server gửi yêu cầu → người tại IPC phê duyệt → chuyển động → người tại IPC xác nhận hàng hóa → Server cập nhật tồn kho.
 - Với IPC, phê duyệt cả OPEN và CLOSE từ Server. Lệnh thủ công cần `cabinet.control` hoặc `inventory.move`; lệnh hàng hóa cần `inventory.move`.
 - Kết quả hàng hóa đã xác nhận phải được giữ và gửi về Server, kể cả khi đóng giá lỗi. Lỗi đóng giá ghi riêng.
+- Lệnh Server quá hạn: chắc chắn chưa gửi thì ghi thất bại; đã gửi thì chuyển sang chưa xác định, chờ kết quả đến muộn hoặc người có quyền kết luận. Trong lúc đó thiết bị không nhận lệnh mới từ Server.
 - E-Stop dùng tiếp điểm thường đóng và cắt trực tiếp nguồn servo. Chưa đấu nối.
 - `AutomaticMovementEnabled` giữ `false` cho đến khi đấu nối và kiểm tra xong E-Stop, IR trên các Slave.
 

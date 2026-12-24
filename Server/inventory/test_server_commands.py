@@ -153,7 +153,7 @@ class ServerCommandIntegration(TransactionTestCase):
                 Operation.objects.filter(pk=response.json()['id']).update(expires_at=timezone.now()-timedelta(minutes=2))
                 expire_operations()
                 op = Operation.objects.get(pk=response.json()['id'])
-                self.assertEqual((op.state, op.execution_state), ('failed', 'timeout'))
+                self.assertEqual((op.state, op.execution_state), ('uncertain', 'timeout'))
         finally:
             stop.set()
             if edge:

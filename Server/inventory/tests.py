@@ -111,14 +111,82 @@ class InventoryTests(TestCase):
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.json(), {"device_id": "registered-sim"})
 
-    def test_timeout_fails_command_without_inventory_change(self):
+    def expire(self, op):
         from .services import expire_operations
-        op = self.command()
         Outbox.objects.filter(body__command_id=str(op.pk)).update(attempts=1)
         Operation.objects.filter(pk=op.pk).update(expires_at=timezone.now()-timedelta(minutes=2))
         expire_operations()
         op.refresh_from_db()
-        self.assertEqual((op.state, op.execution_state), ('failed', 'timeout'))
+        return op.state, op.execution_state
+
+    def rack_command(self, index=1, kind='OPEN'):
+        d, c, r, b = self.devices[index]
+        return create_operation(self.user, dict(device_id=d.pk, rack_id=r.pk, kind=kind, request_key=f'{kind}-{index}'))
+
+    def execution(self, op, execution):
+        d = op.device
+        receive(topic(d.pk, 'up', 'events'), encode(envelope(d.pk, d.device_type, 'events.command_result', dict(
+            state='sent', execution_state=execution, address=op.rack.address, action=op.kind, cabinet_index=1), command_id=str(op.pk))))
+        op.refresh_from_db()
+        return op.state, op.execution_state
+
+    def test_moving_command_timeout_is_uncertain_and_late_result_still_counts(self):
+        from .models import AuditLog
+        for index, result, final in ((1, 'completed', ('confirmed', 'completed')), (2, 'fault', ('sent', 'fault'))):
+            op = self.rack_command(index)
+            self.result(op)
+            self.execution(op, 'moving')
+            self.assertEqual(self.expire(op), ('uncertain', 'timeout'))
+            self.assertFalse(Outbox.objects.filter(body__message_type='command.finalize', body__command_id=str(op.pk)).exists())
+            # Later sweeps neither fail it nor log it again, and the device takes no new command.
+            self.assertEqual(self.expire(op), ('uncertain', 'timeout'))
+            self.assertEqual(AuditLog.objects.filter(action='operation.uncertain', object_id=str(op.pk)).count(), 1)
+            with self.assertRaisesMessage(ValueError, 'Resolve pending operation'):
+                self.rack_command(index, 'CLOSE')
+            self.assertEqual(self.execution(op, result), final)
+
+    def test_late_progress_restarts_the_response_window(self):
+        from .services import expire_operations
+        op = self.rack_command()
+        self.result(op)
+        self.expire(op)
+        self.assertEqual(self.execution(op, 'moving'), ('sent', 'moving'))
+        expire_operations()
+        op.refresh_from_db()
+        self.assertEqual((op.state, op.execution_state), ('sent', 'moving'))
+
+    def test_unanswered_command_is_released_by_the_late_edge_answer(self):
+        from .services import expire_operations
+        # Never executed: the edge received it after its deadline.
+        op = self.command()
+        self.assertEqual(self.expire(op), ('uncertain', 'timeout'))
+        execute = Outbox.objects.filter(body__message_type='command.execute', body__command_id=str(op.pk), acknowledged=False)
+        self.assertTrue(execute.exists())
+        self.result(op, 'expired')
+        self.assertFalse(execute.exists())
+        expire_operations()
+        op.refresh_from_db()
+        self.assertEqual(op.state, 'failed')
+        # Held for the local operator: back to waiting for the approval.
+        d, c, r, b = self.devices[2]
+        held = self.command(2)
+        self.expire(held)
+        self.result(held, 'awaiting_approval')
+        held.refresh_from_db()
+        self.assertEqual((held.state, held.execution_state), ('queued', 'awaiting_operator'))
+        # A stale copy never pulls back a command that was already released to the rack.
+        self.result(held)
+        self.expire(held)
+        self.result(held, 'awaiting_approval')
+        held.refresh_from_db()
+        self.assertEqual((held.state, held.execution_state), ('uncertain', 'timeout'))
+        self.assertEqual(Stock.objects.get(bin=b).quantity, 10)
+
+    def test_uncertain_command_is_resolved_by_an_authorized_person(self):
+        op = self.command()
+        self.assertEqual(self.expire(op), ('uncertain', 'timeout'))
+        self.assertEqual(Stock.objects.get(bin=op.bin).quantity, 10)
+        confirm_operation(self.user, op.pk, 'Inspected: the rack never opened', success=False)
         self.assertEqual(Stock.objects.get(bin=op.bin).quantity, 10)
         finalize = Outbox.objects.get(body__message_type='command.finalize', body__command_id=str(op.pk))
         self.assertEqual(finalize.body['payload']['state'], 'failed')

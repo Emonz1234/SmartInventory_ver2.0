@@ -74,7 +74,7 @@ IPC và IPCSIM chạy cùng mã, phân biệt bằng `DEVICE_TYPE`. Dữ liệu 
 |---|---|---|
 | MQTT | QoS 1, TLS cổng 8883, heartbeat khoảng 10 giây | `ipc_core/runtime.py` |
 | Hạn trực tuyến | IPC 35 giây, Server 45 giây | `Server/inventory/mqtt.py`, `services.py` |
-| Hạn lệnh Server | 30 giây, thêm 30 giây rồi ghi thất bại | `services.py` |
+| Hạn lệnh Server | 30 giây, thêm 30 giây rồi ghi thất bại nếu chưa gửi, hoặc chưa xác định nếu đã gửi | `services.py` |
 | Gửi lại Outbox | 5 giây | `mqtt.py` |
 | Serial ESP32 | 115200, PING 1 giây, mất liên kết sau 5 giây, chờ kết quả 70 giây | `serial_manager.py` |
 | Master và Slave | Heartbeat 0,5 giây, mất liên kết sau 2,5 giây | `ESP32/common/firmware_protocol.h` |

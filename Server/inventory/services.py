@@ -264,12 +264,15 @@ AUTO_FAIL_NOTE = 'Tự động ghi nhận không thành công: quá thời gian 
 
 
 def expire_operations():
-    """Timed-out commands are resolved as failed so the IPC accepts new commands.
+    """Fail timed-out commands that surely never ran; mark the others uncertain.
 
-    Failure never changes inventory. A rack that reported completion or a fault
-    keeps waiting for the operator: goods may have moved or recovery is needed.
-    execution_state keeps the evidence: not_sent means the execute message was
-    never handed to MQTT (the worker counts an attempt before every publish)."""
+    An uncertain command holds the IPC until a late result arrives or a person
+    checks the rack and resolves it. Neither case changes inventory. A rack that
+    reported completion or a fault keeps waiting for the operator.
+    not_sent means the execute message was never handed to MQTT (the worker
+    counts an attempt before every publish)."""
+    from .models import AuditLog
+    from .permissions import source
     cutoff = timezone.now() - timedelta(seconds=30)
     with transaction.atomic():
         for device in Device.objects.select_for_update().order_by('pk'):
@@ -277,22 +280,29 @@ def expire_operations():
                     device=device, state='sent', execution_state='completed', kind__in=RACK_COMMANDS)]):
                 refresh(device)
             ops = list(Operation.objects.select_for_update().select_related('rack').filter(
-                device=device, state__in=['queued', 'sent', 'uncertain', 'expired'], expires_at__lt=cutoff,
+                device=device, state__in=['queued', 'sent', 'expired'], expires_at__lt=cutoff,
             ).exclude(execution_state__in=['completed', 'fault', 'awaiting_operator']))
             if not ops:
                 continue
             ids = [str(op.pk) for op in ops]
             attempted = {str(pk) for pk in Outbox.objects.filter(device=device, body__message_type='command.execute',
                          body__command_id__in=ids, attempts__gt=0).values_list('body__command_id', flat=True)}
-            Outbox.objects.filter(device=device, body__message_type='command.execute',
-                                  body__command_id__in=ids).update(acknowledged=True)
             for op in ops:
-                if op.state == 'queued' and str(op.pk) not in attempted:
-                    fail_operation(op, AUTO_FAIL_NOTE, 'not_sent')
-                elif op.execution_state in {'awaiting_device', 'sent_to_serial', 'moving'}:
-                    fail_operation(op, AUTO_FAIL_NOTE, 'timeout')
-                else:
+                if op.state == 'expired':
                     fail_operation(op, AUTO_FAIL_NOTE)
+                elif op.state == 'queued' and str(op.pk) not in attempted:
+                    Outbox.objects.filter(device=device, body__message_type='command.execute',
+                                          body__command_id=str(op.pk)).update(acknowledged=True)
+                    fail_operation(op, AUTO_FAIL_NOTE, 'not_sent')
+                else:
+                    # An unanswered execute message stays in the outbox: past its deadline the edge
+                    # only reports what happened and never runs it.
+                    before = {'state': op.state, 'execution_state': op.execution_state}
+                    op.state, op.execution_state, op.execution_updated_at = 'uncertain', 'timeout', timezone.now()
+                    op.save(update_fields=['state', 'execution_state', 'execution_updated_at'])
+                    AuditLog.objects.create(actor=None, action='operation.uncertain', resource='operation', object_id=str(op.pk),
+                                            source_type=source(device.device_type), before=before,
+                                            after={'state': 'uncertain', 'execution_state': 'timeout'})
             refresh(device)
 
 

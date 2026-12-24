@@ -104,16 +104,18 @@ def receive(route, raw):
                 raise ValueError("Device cannot confirm official inventory")
             if state == 'awaiting_approval':
                 # The IPC holds the command until its operator confirms; nothing reached Serial yet.
-                if op.state == 'queued' and op.execution_state == 'awaiting_device':
-                    op.execution_state, op.execution_updated_at = 'awaiting_operator', timezone.now()
-                    op.save(update_fields=['execution_state', 'execution_updated_at'])
-            elif op.state == "queued" or (op.state == "uncertain" and state == "sent"):
+                unanswered = op.execution_state == 'timeout' and Outbox.objects.filter(device=device, acknowledged=False,
+                    body__message_type='command.execute', body__command_id=str(op.pk)).exists()
+                if op.state == 'queued' and op.execution_state == 'awaiting_device' or op.state == 'uncertain' and unanswered:
+                    op.state, op.execution_state, op.execution_updated_at = 'queued', 'awaiting_operator', timezone.now()
+                    op.save(update_fields=['state', 'execution_state', 'execution_updated_at'])
+            elif op.state == "queued" or (op.state == "uncertain" and state in {"sent", "expired"}):
                 op.state = state
-                if op.execution_state == 'awaiting_operator':
-                    # The response window starts when the operator releases the command.
+                if op.execution_state == 'awaiting_operator' or op.execution_state == 'timeout' and state == 'sent':
+                    # The response window starts when the operator releases the command, or on late progress.
                     op.expires_at = timezone.now() + timedelta(seconds=30)
                     op.save(update_fields=['expires_at'])
-                if op.execution_state in {'awaiting_device', 'awaiting_operator'}:
+                if op.execution_state in {'awaiting_device', 'awaiting_operator', 'timeout'}:
                     op.execution_state = 'sent_to_serial' if state == 'sent' else state
                     op.execution_updated_at = timezone.now()
                 op.save(update_fields=["state", "execution_state", "execution_updated_at"])

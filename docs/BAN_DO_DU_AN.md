@@ -77,7 +77,10 @@ Trường `state`:
 | `sent` | `confirmed` | Lệnh thiết bị báo `completed` | `complete_command` |
 | `sent`, `uncertain` | `confirmed` | Người dùng xác nhận thành công | `confirm_operation` |
 | `sent`, `uncertain`, `expired` | `failed` | Người dùng xác nhận thất bại | `confirm_operation` |
-| `queued`, `sent`, `uncertain`, `expired` | `failed` | Quá hạn thêm 30 giây | `expire_operations` |
+| `queued` chưa gửi, `expired` | `failed` | Quá hạn thêm 30 giây | `expire_operations` |
+| `queued` đã gửi, `sent` | `uncertain` (`timeout`) | Quá hạn thêm 30 giây, chưa rõ kết quả | `expire_operations` |
+| `uncertain` | `expired` | Edge báo muộn là không thực hiện | `mqtt.receive` |
+| `uncertain` | `queued` (`awaiting_operator`) | Edge báo muộn là đang chờ phê duyệt | `mqtt.receive` |
 
 `confirmed`, `failed`, `cancelled` là trạng thái kết thúc. Hiện không có hàm nào chuyển `Operation` sang `cancelled`.
 
