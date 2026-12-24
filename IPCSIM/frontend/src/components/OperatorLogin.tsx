@@ -1,11 +1,12 @@
 import { t as localeText } from "../i18n";
 import { t as uiText, errorText, useLanguage, LanguageSelector } from '../i18n';
-import { FormEvent, useEffect, useState } from 'react'
+import { FormEvent, useState } from 'react'
 import { Alert, Box, Button, CircularProgress, IconButton, InputAdornment, Paper, Stack, TextField, Typography } from '@mui/material'
-import { ArrowForward, Inventory2Outlined, LockOutlined, PersonOutline, VisibilityOffOutlined, VisibilityOutlined } from '@mui/icons-material'
-import api from '@api/client'
+import { ArrowForward, LockOutlined, PersonOutline, VisibilityOffOutlined, VisibilityOutlined } from '@mui/icons-material'
+import { DeviceIdentity, deviceIcon } from '../deviceIcon'
 
 type Props = {
+  device: DeviceIdentity
   login: { username: string; password: string }
   onLoginChange: (value: { username: string; password: string }) => void
   error: any
@@ -13,19 +14,15 @@ type Props = {
   onSubmit: (event: FormEvent) => void
 }
 
-export function OperatorLogin({ login, onLoginChange, error, busy, onSubmit }: Props) {
+export function OperatorLogin({ device, login, onLoginChange, error, busy, onSubmit }: Props) {
   useLanguage();
   const [showPassword, setShowPassword] = useState(false)
-  const [device, setDevice] = useState<{ device_id?: string; device_type?: string }>({})
-  useEffect(() => {
-    api.get('/system/health').then(({ data }) => setDevice(data)).catch(() => {})
-  }, [])
 
   return <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: { xs: 2, sm: 3 }, background: 'radial-gradient(ellipse at top left, #e3f1ef 0%, #f4f7f9 55%)' }}>
     <Box sx={{ width: '100%', maxWidth: 440 }}>
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}><LanguageSelector /></Box>
       <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 2.5 }}>
-        <Box sx={{ width: 44, height: 44, display: 'grid', placeItems: 'center', bgcolor: 'primary.main', color: 'white', borderRadius: 2.5 }}><Inventory2Outlined /></Box>
+        {device.device_id && <Box component="img" src={deviceIcon(device)} alt="" sx={{ width: 44, height: 44 }} />}
         <Box><Typography fontWeight={750}>Smart Inventory</Typography><Typography variant="body2" color="text.secondary">{device.device_id || 'Edge'}{device.device_type && ` · ${device.device_type === 'IPC' ? uiText('Điều khiển thiết bị') : uiText('Mô phỏng vận hành')}`}</Typography></Box>
       </Stack>
 

@@ -2,9 +2,6 @@ import React, { useSyncExternalStore, useState, useRef, useEffect, useId } from 
 import { getLanguage, subscribe, setLanguage, t } from './locales/core.js';
 export { t, errorText, statusText, getLanguage, fieldText, recordError, getLocale, formatNumber, formatDateTime, systemText } from './locales/core.js';
 export const useLanguage = () => useSyncExternalStore(subscribe, getLanguage, () => 'en');
-const updateTitle = () => { if (globalThis.document) document.title = t('Smart Inventory · Control Center'); };
-updateTitle();
-subscribe(updateTitle);
 export function LanguageSelector() {
   const language = useLanguage();
   const [open, setOpen] = useState(false);

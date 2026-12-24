@@ -282,16 +282,6 @@ aside {
   color: var(--color-muted);
   margin-top: 6px;
 }
-.logo {
-  display: inline-grid;
-  place-items: center;
-  background: var(--color-primary-soft);
-  color: var(--color-primary-ink);
-  border-radius: var(--radius);
-  min-width: 38px;
-  height: 38px;
-  font-weight: 700;
-}
 nav {
   display: grid;
   gap: 4px;
@@ -601,9 +591,6 @@ dd {
 }
 .login fieldset {
   display: grid;
-}
-.login .logo {
-  margin-bottom: 12px;
 }
 footer {
   text-align: center;
@@ -1036,10 +1023,6 @@ footer {
   font-size: 10px;
   color: var(--muted);
   letter-spacing: 1.4px;
-}
-.logo {
-  background: var(--color-primary-soft);
-  color: var(--color-primary-ink);
 }
 .shell .collapse-button {
   margin: 0;
@@ -1493,14 +1476,6 @@ tbody tr:hover {
   font-size: 10px;
   color: var(--muted);
   letter-spacing: 1px;
-}
-.shell .logo {
-  background: var(--accent);
-  color: var(--color-primary-ink);
-  border-radius: 12px;
-  width: 38px;
-  height: 38px;
-  font-size: 15px;
 }
 .shell .collapse-button {
   color: var(--muted);
@@ -2555,3 +2530,5 @@ footer {
 .fault-action { display: grid; gap: 4px; justify-items: start; }
 .fault-action label { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; }
 .fault-message { margin: 0; padding: 8px 10px; border-radius: 8px; background: #eef6ff; }
+.app-icon { width: 30px; height: 30px; flex-shrink: 0; }
+.login .app-icon { width: 48px; height: 48px; margin-bottom: 12px; }

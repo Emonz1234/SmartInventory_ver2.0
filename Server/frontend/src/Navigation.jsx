@@ -2,6 +2,7 @@ import { formatNumber as displayNumber } from "./i18n";
 import React, { useEffect, useRef, useState } from "react";
 import { LanguageSelector, useLanguage, systemText } from "./i18n";
 import { Icon } from "./ui.jsx";
+import serverIcon from "./server-icon.svg";
 
 const entry = (route, vi, en, mode = "") => ({ route, vi, en, mode });
 const submenuIcons = {
@@ -229,6 +230,7 @@ export default function Navigation({
         >
           <Icon name="list" />
         </button>
+        <img className="app-icon" src={serverIcon} alt="" />
         <strong className="system-name">Smart Inventory</strong>
         <div className="topbar-actions">
           <LanguageSelector />

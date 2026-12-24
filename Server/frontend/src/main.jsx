@@ -14,6 +14,7 @@ import {
 } from "./i18n";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import serverIcon from "./server-icon.svg";
 import "./style.css";
 import "./server-layout.css";
 import "./server-tables.css";
@@ -585,7 +586,7 @@ function App() {
     return (
       <main className="login">
         <LanguageSelector />
-        <div className="logo">SI</div>
+        <img className="app-icon" src={serverIcon} alt="" />
         <p className="eyebrow">{uiText("SMART INVENTORY / CONTROL CENTER")}</p>
         <h1>{uiText("Đăng nhập")}</h1>
         <p className="muted">

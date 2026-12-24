@@ -52,7 +52,7 @@ body { background: var(--color-page); color: var(--color-ink); }
 a { color: var(--color-primary-ink); }
 a:hover, button.link:hover:not(:disabled) { color: var(--color-primary-link-hover); }
 button { color: var(--color-primary-ink); }
-.shell .logo, .wizard-steps li.current span { color: var(--color-primary-ink); }
+.wizard-steps li.current span { color: var(--color-primary-ink); }
 button:hover { filter: none; }
 button:not(.secondary):not(.link):not(:disabled):hover {
   background-color: var(--color-primary-hover);

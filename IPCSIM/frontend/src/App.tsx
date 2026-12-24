@@ -10,10 +10,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Layout } from '@components/Layout/Layout'
 import { Dashboard, CabinetDetail, Transactions, Breakdown, Environment, Operation, System } from '@pages/index'
 import api from '@api/client'
+import { systemAPI } from '@api/system'
 import { OperatorLogin } from '@components/OperatorLogin'
 import { SimulationFaultMonitor } from '@components/SimulationFaultMonitor'
 import { CommandApprovalDialog } from '@components/CommandApprovalDialog'
 import { localPageAllowed, localHome } from './roleAccess'
+import { DeviceIdentity, showDeviceOnTab } from './deviceIcon'
 import { acceptOperator, clearOperator, OPERATOR_INVALIDATED } from './operatorSession'
 
 const OPERATOR_SESSION_KEY = 'edgeOperatorSession'
@@ -78,6 +80,14 @@ const theme = createTheme({
 function App() {
   const language = useLanguage();
   const localizedTheme = useMemo(() => createTheme(theme, language === 'vi' ? viVN : enUS), [language])
+  const [device, setDevice] = useState<DeviceIdentity>({})
+  useEffect(() => {
+    if (device.device_id) return showDeviceOnTab(device)
+    const load = () => systemAPI.getSystemHealth().then(({ data }) => { if (data.device_id) setDevice(data) }).catch(() => {})
+    void load()
+    const timer = setInterval(load, 3000)
+    return () => clearInterval(timer)
+  }, [device])
   const [operatorSession, setOperatorSession] = useState(() => localStorage.getItem(OPERATOR_SESSION_KEY) || '')
   const [operatorName, setOperatorName] = useState('')
   const [operatorPermissions, setOperatorPermissions] = useState<string[]>([])
@@ -203,7 +213,7 @@ function App() {
   if (checkingSession) return <ThemeProvider theme={localizedTheme}><CssBaseline /><Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: 2 }}><Stack alignItems="center" spacing={2}><CircularProgress /><Typography>{uiText("Đang xác minh phiên đăng nhập")}</Typography></Stack></Box></ThemeProvider>
 
   if (!operatorSession) return <ThemeProvider theme={localizedTheme}><CssBaseline />
-    <OperatorLogin login={operatorLogin} onLoginChange={setOperatorLogin} error={operatorError} busy={operatorBusy} onSubmit={submitOperatorLogin} />
+    <OperatorLogin device={device} login={operatorLogin} onLoginChange={setOperatorLogin} error={operatorError} busy={operatorBusy} onSubmit={submitOperatorLogin} />
   </ThemeProvider>
 
   const home = localHome(operatorPermissions)
@@ -216,7 +226,7 @@ function App() {
         <Router basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
           <SimulationFaultMonitor session={operatorSession} permissions={operatorPermissions} onSessionExpired={expireOperatorSession} />
           <CommandApprovalDialog session={operatorSession} permissions={operatorPermissions} onSessionExpired={expireOperatorSession} />
-          <Layout operatorName={operatorName} permissions={operatorPermissions} onLogout={() => void logoutOperator()}>
+          <Layout device={device} operatorName={operatorName} permissions={operatorPermissions} onLogout={() => void logoutOperator()}>
             {sessionWarning && <Alert severity="warning" sx={{ mb: 2 }}>{errorText(sessionWarning)}</Alert>}
             <Routes>
               <Route path="/" element={guardPage('/', <Dashboard />)} />
