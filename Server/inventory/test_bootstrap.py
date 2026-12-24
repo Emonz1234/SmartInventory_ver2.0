@@ -4,7 +4,7 @@ from django.core.management import call_command, CommandError
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.test import override_settings
-from .models import Device, Cabinet, Rack, Bin, Item, Category, Stock, Operation, Ledger, AuditLog, Outbox
+from .models import Device, Cabinet, Rack, Bin, Item, Category, Stock, Operation, Ledger, AuditLog, Outbox, InventoryTransaction
 
 
 class BootstrapTests(TestCase):
@@ -44,6 +44,27 @@ class BootstrapTests(TestCase):
         self.assertFalse(item.is_active)
         self.assertEqual(cabinet.name, 'Admin cabinet')
         self.assertEqual(Bin.objects.count(), 3)
+
+    def test_demo_stock_is_usable_repeatable_and_never_mixed_with_real_items(self):
+        def run():
+            call_command('bootstrap_inventory', demo_stock=True, stdout=io.StringIO())
+        run()
+        self.assertEqual((Rack.objects.count(), Bin.objects.count(), Item.objects.filter(is_demo=True).count()), (138, 138, 20))
+        self.assertEqual(Operation.objects.count(), 0)  # an unresolved command would block its device
+        for cabinet in Cabinet.objects.all():
+            self.assertTrue(Stock.objects.filter(bin__shelf__rack__cabinet=cabinet, quantity__gt=0).exists(), cabinet.code)
+        for stock in Stock.objects.select_related('bin'):
+            self.assertLessEqual(stock.quantity, stock.bin.capacity)
+            self.assertEqual(InventoryTransaction.objects.get(to_location=stock.bin).quantity, stock.quantity)
+        self.assertTrue(any(row['kind'] == 'item' for row in Device.objects.get(pk='IPCSIM01').snapshot))
+        Stock.objects.filter(item__code='BR-A02').update(quantity=0)
+        run()
+        run()
+        self.assertEqual(sum(Stock.objects.filter(item__code='BR-A02').values_list('quantity', flat=True)), 0)
+        self.assertEqual(InventoryTransaction.objects.count(), Stock.objects.count())
+        Item.objects.create(code='REAL', name='Real', unit='pcs')
+        with self.assertRaisesMessage(CommandError, 'Real items exist'):
+            run()
 
     def test_demo_seed_populates_every_sim_cabinet_one_rack_within_capacity(self):
         with override_settings(DEBUG=True):

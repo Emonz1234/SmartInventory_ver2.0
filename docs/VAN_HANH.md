@@ -40,11 +40,14 @@ docker run --rm -v "${PWD}/deploy/secrets:/secrets" --user 0:0 --entrypoint /bin
 
 ```powershell
 dc up -d --build                                               # build, tạo bảng dữ liệu, chạy Server
-dc exec server python Server/manage.py bootstrap_inventory     # khai báo thiết bị và tủ, chưa có hàng hóa
-dc exec server python Server/manage.py createsuperuser         # tài khoản Admin đầu tiên
+dc exec server python Server/manage.py bootstrap_inventory --demo-stock   # khai báo thiết bị, tủ và hàng hóa mẫu
+dc exec server python Server/manage.py createsuperuser                    # tài khoản Admin đầu tiên
 ```
 
-Cần dữ liệu thử thì thêm `--sim-only --demo-catalog --demo-locations` vào `bootstrap_inventory`.
+`--demo-stock` tạo gói dữ liệu để thử nhập, xuất ngay: 20 vật phẩm, một ô chứa cho mỗi giá và tồn kho ban đầu ở cả 23 tủ. Không tạo lệnh, lỗi giả hay tài khoản đăng nhập.
+
+- Dùng thật thì bỏ cờ này. Lệnh cũng từ chối tạo hàng mẫu khi đã có vật phẩm thật.
+- Hệ thống đã cài từ trước vẫn thêm được bằng đúng lệnh trên. Chạy lại không nạp thêm tồn kho và không đổi giá đã có ô chứa.
 
 ### Bước 4. Cấu hình IPC và IPCSIM
 

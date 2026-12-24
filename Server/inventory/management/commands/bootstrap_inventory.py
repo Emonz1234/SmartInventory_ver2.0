@@ -1,4 +1,4 @@
-"""Explicit, non-destructive Server bootstrap. No startup seed and no stock fabrication."""
+"""Explicit, non-destructive Server bootstrap. Sample goods only with --demo-stock."""
 import json
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -16,6 +16,8 @@ class Command(BaseCommand):
         parser.add_argument('--sim-only', action='store_true', help='Bootstrap only the IPCSIM devices and their 22 groups')
         parser.add_argument('--demo-catalog', action='store_true')
         parser.add_argument('--demo-locations', action='store_true')
+        parser.add_argument('--demo-stock', action='store_true',
+                            help='Sample goods for testing: items, one bin per rack and initial stock; refused once real items exist')
         parser.add_argument('--dry-run', action='store_true')
 
     def handle(self, *args, **options):
@@ -29,7 +31,7 @@ class Command(BaseCommand):
         topologies = [(identity, 'IPCSIM', indices) for identity, indices in sims]
         if not options['sim_only']:
             topologies.insert(0, (ids[0], 'IPC', range(1, 2)))
-        counts = {}
+        counts, stock_created = {}, 0
         with transaction.atomic():
             # Same ordering as master-data services; lock current registry before changing scopes.
             list(Device.objects.select_for_update().order_by('pk'))
@@ -80,6 +82,8 @@ class Command(BaseCommand):
                 shelf, _ = Shelf.objects.get_or_create(rack=rack, code='A-R01-S01', defaults={'level': 1})
                 for number in range(1, 4):
                     Bin.objects.get_or_create(shelf=shelf, code=f'A-R01-S01-B{number:02d}', defaults={'capacity': 100})
+            if options['demo_stock']:
+                stock_created = self.add_demo_stock(ids)
             from Server.inventory.permissions import initialize_roles
             initialize_roles()
             for device in Device.objects.select_for_update().order_by('pk'):
@@ -89,4 +93,40 @@ class Command(BaseCommand):
             if options['dry_run']:
                 transaction.set_rollback(True)
         self.stdout.write(json.dumps({'dry_run': options['dry_run'], 'added': counts,
-            'stock_created': 0, 'transactions_created': 0}, ensure_ascii=False))
+            'stock_created': stock_created, 'transactions_created': stock_created}, ensure_ascii=False))
+
+    def add_demo_stock(self, device_ids):
+        """Same sample goods as seed_demo_data, without its fabricated faults, commands and conflicts."""
+        from django.contrib.auth.models import User
+        from Server.inventory.models import InventoryTransaction, Stock
+        from Server.inventory.permissions import source
+        from .seed_demo_data import CAPACITIES, CATEGORIES, PLACEMENTS, PRODUCTS
+        if Item.objects.filter(is_demo=False).exists():
+            raise CommandError('Real items exist; refusing to mix sample stock into official inventory')
+        for index, (sku, name, category, unit, minimum, maximum, description) in enumerate(PRODUCTS, 1):
+            category, _ = Category.objects.get_or_create(code=category, defaults={'name': CATEGORIES[category]})
+            Item.objects.get_or_create(code=sku, defaults={
+                'name': name, 'barcode': str(893000000000 + index), 'category': category, 'unit': unit,
+                'min_qty': minimum, 'max_qty': maximum, 'description': description, 'is_demo': True})
+        # Only racks without a shelf: a new bin has no earlier goods movement, here or on an offline IPC,
+        # and running the command again never refills stock.
+        bins = {}
+        for rack in Rack.objects.filter(cabinet__device__in=device_ids, shelf__isnull=True).select_related('cabinet'):
+            shelf = Shelf.objects.create(rack=rack, code=f'{rack.code}-S01')
+            bins[rack.code] = Bin.objects.create(shelf=shelf, code=f'{rack.code}-L01', capacity=CAPACITIES.get(rack.code, 50))
+        placements = [row for row in PLACEMENTS if row[1] in bins]
+        if not placements:
+            return 0
+        actor, created = User.objects.get_or_create(username='demo-data', defaults={'is_active': False})
+        if created:
+            actor.set_unusable_password()
+            actor.save()
+        for sku, rack_code, quantity in placements:
+            item, location = Item.objects.get(code=sku), bins[rack_code]
+            Stock.objects.create(item=item, bin=location, quantity=quantity)
+            InventoryTransaction.objects.create(
+                item=item, source_type=source(location.shelf.rack.cabinet.domain), kind='INBOUND', quantity=quantity,
+                to_location=location, actor=actor, note='Dữ liệu mẫu để thử nghiệm', request_key=f'demo-stock-{location.pk}')
+        AuditLog.objects.create(actor=actor, action='demo.stock', resource='inventory', object_id='bootstrap',
+                                after={'bins': len(bins), 'stock': len(placements)})
+        return len(placements)
