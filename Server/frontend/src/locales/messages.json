@@ -3629,6 +3629,10 @@
     "Vượt sức chứa ô cục bộ",
     "Local bin capacity exceeded"
   ],
+  "Capacity is below the current stock of this location": [
+    "Sức chứa nhỏ hơn tồn kho hiện có của ô",
+    "Capacity is below the current stock of this location"
+  ],
   "Bin capacity exceeded": [
     "Vượt sức chứa ô",
     "Bin capacity exceeded"

@@ -2,6 +2,7 @@ import json
 from functools import wraps
 from django.contrib.auth import authenticate, login, logout
 from django.db import transaction, IntegrityError
+from django.db.models import Sum
 from django.core.exceptions import ObjectDoesNotExist, ValidationError, PermissionDenied
 from django.http import JsonResponse
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -165,7 +166,7 @@ def resources(request, resource):
         if 'is_active' in values and type(values['is_active']) is not bool:
             raise ValueError('is_active must be boolean')
         if request.method == "PATCH":
-            obj = model.objects.get(pk=data["id"])
+            obj = model.objects.select_for_update().get(pk=data["id"])
             before = model_to_dict(obj)
             if isinstance(obj, Cabinet) and obj.topology_locked and any(k in values and values[k] != getattr(obj, k) for k in ('code', 'group', 'cabinet_index')):
                 raise ValueError('Cabinet logical ID is locked by bootstrap mapping')
@@ -186,6 +187,9 @@ def resources(request, resource):
             if Item.objects.filter(code=obj.code).exclude(pk=obj.pk).exists():
                 return JsonResponse({'error': 'SKU already exists', 'fields': {'code': 'SKU already exists'}}, status=400)
         obj.full_clean()
+        if request.method == "PATCH" and isinstance(obj, Bin) and "capacity" in values and obj.capacity:
+            if obj.capacity < (Stock.objects.filter(bin=obj).aggregate(n=Sum("quantity"))["n"] or 0):
+                raise ValueError("Capacity is below the current stock of this location")
         if isinstance(obj, Rack) and obj.cabinet.device_id:
             if Rack.objects.filter(cabinet__device_id=obj.cabinet.device_id, address=obj.address).exclude(pk=obj.pk).exists():
                 raise ValueError("Serial address already used by this device")

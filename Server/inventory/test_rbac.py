@@ -58,6 +58,20 @@ class RBACTests(TestCase):
             data.update(item_id=self.item.pk, bin_id=b.pk, quantity=2)
         return data | extra
 
+    def test_bin_capacity_cannot_drop_below_total_stock(self):
+        client = self.client_for('Storekeeper')
+        location = self.targets['IPC'][2]
+        Stock.objects.create(item=Item.objects.create(code='OTHER', name='Other', unit='pcs'), bin=location, quantity=5)
+        for capacity, status in ((14, 400), ('14', 400), (15, 200), (0, 200)):
+            with self.subTest(capacity=capacity):
+                before = Bin.objects.get(pk=location.pk).capacity
+                response = self.send(client, 'bins', {'id': location.pk, 'capacity': capacity}, 'patch')
+                self.assertEqual(response.status_code, status, response.content)
+                self.assertEqual(Bin.objects.get(pk=location.pk).capacity, before if status == 400 else capacity)
+        # A location already over its capacity can still be edited without touching the capacity.
+        Bin.objects.filter(pk=location.pk).update(capacity=1)
+        self.assertEqual(self.send(client, 'bins', {'id': location.pk, 'code': 'B1-NEW'}, 'patch').status_code, 200)
+
     def test_read_matrix_in_both_sources(self):
         endpoints = {
             'environment': {'Admin', 'Operator', 'Storekeeper'},

@@ -65,3 +65,38 @@ class ConcurrentStockTransactions(TransactionTestCase):
         self.assertCountEqual(results, ['accepted', 'rejected'])
         self.assertEqual(Stock.objects.get(bin=location).quantity, 7)
         self.assertEqual(InventoryTransaction.objects.count(), 1)
+
+    @skipUnlessDBFeature('has_select_for_update')
+    def test_capacity_reduction_and_simultaneous_inbound_cannot_both_succeed(self):
+        import json
+        from django.test import Client
+        from .stock import transact
+        user = get_user_model().objects.create_superuser('stock-checker', '', 'test-password')
+        # No Device rows, so only the location row lock can serialize the two requests.
+        cabinet = Cabinet.objects.create(code='unassigned', name='Unassigned', domain='IPC')
+        rack = Rack.objects.create(cabinet=cabinet, address=1)
+        location = Bin.objects.create(shelf=Shelf.objects.create(rack=rack, code='S'), code='P', capacity=10)
+        item = Item.objects.create(code='stock-item', name='Stock item', unit='pcs')
+        client = Client()
+        client.force_login(user)
+        barrier = threading.Barrier(2)
+        def run(action):
+            close_old_connections()
+            try:
+                barrier.wait(timeout=5)
+                return action()
+            finally:
+                connection.close()
+        def inbound():
+            try:
+                transact(user, dict(kind='INBOUND', quantity=7, item_id=item.pk,
+                    to_location_id=location.pk, note='Counted', request_key='parallel-inbound'))
+                return True
+            except ValueError:
+                return False
+        def shrink():
+            return client.patch('/api/bins', json.dumps({'id': location.pk, 'capacity': 5}),
+                                content_type='application/json').status_code == 200
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(run, [inbound, shrink]))
+        self.assertCountEqual(results, [True, False])
