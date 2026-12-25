@@ -326,6 +326,13 @@ void testSlave() {
   slaveLoop();
   assert(contains(Serial.tx, "TRIP HEARTBEAT_TIMEOUT") && contains(Serial.tx, "delta_us=2502000\n"));
   assert(eq(motor.fault, "HEARTBEAT_TIMEOUT") && SlaveFW::requiresReset);
+  // The USB log keeps running without a link: one line per AlivePeriod, not one per loop.
+  Serial.tx.clear();
+  slaveLoop();
+  assert(!contains(Serial.tx, "ALIVE"));
+  testNow += AlivePeriod;
+  slaveLoop();
+  assert(contains(Serial.tx, "ALIVE 2 ms=") && contains(Serial.tx, "FAULT HEARTBEAT_TIMEOUT\n"));
   testNow += ReconnectPeriod;
   slaveLoop();
   slaveFrame("HELLO_ACK new-session handshake2 2 V2\nCMD session lost 2 OPEN\n");

@@ -35,6 +35,8 @@ Hiệu chỉnh servo: sửa `ServoNeutral` nếu xung 1500 µs vẫn làm servo 
 
 Khi bảo vệ tác động lúc đang chuyển động, Slave ghi ra USB (115200 baud) một dòng `TRIP <mã lỗi> signal_us=... stop_us=... delta_us=...`. `delta_us` là thời gian từ lúc có tín hiệu đến lúc ngừng cấp xung servo; với lỗi mất liên lạc, mốc đầu là lần nhận PING cuối cùng.
 
+Slave còn ghi mỗi 100 ms một dòng `ALIVE <rack> ms=<thời gian từ khi khởi động> <vị trí> <chuyển động> <lỗi>`, kể cả khi mất kết nối với Master. Khi thử ngắt nguồn, dòng `ALIVE` cuối cùng là mốc ngắt, sai số khoảng một chu kỳ. Khi chưa nối được Master, mỗi lần thử kết nối có thể làm dòng log chậm thêm tối đa 500 ms. Mở cổng của Slave và Master trên cùng máy tính bằng `pio device monitor -b 115200 --filter time` để hai log có chung đồng hồ; cổng Master chỉ mở được khi IPC không dùng nó.
+
 ## 2. Cấu hình firmware
 
 | Hạng mục | File và tham số | Mặc định |
@@ -44,7 +46,7 @@ Khi bảo vệ tác động lúc đang chuyển động, Slave ghi ra USB (11520
 | Wi-Fi và TCP | [common/firmware_protocol.h](common/firmware_protocol.h), `WIFI_SSID`, `WIFI_PASSWORD`, `MasterIp`, `Port` | `SmartInventory`, `12345678`, `192.168.4.1:3333`. Giữ đồng nhất các board trong Cabinet |
 | GPIO hiện có | `common/firmware_protocol.h`, `Dht`, `Gas`, `Ir`, `Led`, `Buzzer`, `ServoPin`, `OpenLimit`, `CloseLimit`, `SLAVE_IR_PIN` | Theo hai bảng trên. Có thể khai báo `-DSLAVE_IR_PIN=<gpio>` trong build flags Slave |
 | Servo và phát hiện hành trình | `common/firmware_protocol.h`, `ServoHz`, `ServoMin`, `SlaveServoMax`, `ServoNeutral`, `ServoSpeed`, `Debounce`, `SlaveMotionTimeout` | 25 ms xác nhận công tắc, 7.000 ms timeout Slave |
-| Ngưỡng và chu kỳ mẫu | `common/firmware_protocol.h`, `GasThreshold`, `GasPeriod`, `DhtPeriod`. [master_config.h](master/src/master_config.h), `DhtTemperatureWarning`, `DhtTemperatureClear`, `DhtHumidityWarning`, `DhtHumidityClear` | MQ-2 ADC 2.000, 100 ms. DHT11 bật cảnh báo ở 35 °C hoặc 80% RH, tắt ở 33 °C và 75% RH, 2.000 ms |
+| Ngưỡng và chu kỳ mẫu | `common/firmware_protocol.h`, `GasThreshold`, `GasPeriod`, `DhtPeriod`, `AlivePeriod`. [master_config.h](master/src/master_config.h), `DhtTemperatureWarning`, `DhtTemperatureClear`, `DhtHumidityWarning`, `DhtHumidityClear` | MQ-2 ADC 2.000, 100 ms. DHT11 bật cảnh báo ở 35 °C hoặc 80% RH, tắt ở 33 °C và 75% RH, 2.000 ms. Log `ALIVE` của Slave 100 ms |
 | Ngoại vi bổ sung và khóa chuyển động | `master/src/master_config.h`, `AislePins`, `EstopPin`, `MotionLedPin`, `AutomaticMovementEnabled` | GPIO bổ sung chưa gán, khóa chuyển động bật |
 | Giám sát và trình tự | `common/firmware_protocol.h`, `Heartbeat`, `LinkTimeout`, `IpcLinkTimeout`, `AckTimeout`, `StepTimeout`, `ReconnectPeriod`, `ConnectTimeout` | Lần lượt 500, 2.500, 5.000, 1.800, 10.500, 3.000 và 500 ms |
 | Cảnh báo và tổng timeout | `master/src/master_config.h`, `MotionLedPeriod`, `FaultLedPeriod`, `PreMotionWarning`, `PreMotionBuzzer`, `SequenceTimeout` | Chu kỳ LED 1.000/500 ms, cảnh báo trước 1.000 ms, buzzer 500 ms. Tổng timeout 24.000/55.500 ms cho 3/6 Rack |

@@ -12,7 +12,7 @@ LineReader reader;
 History<12> history;
 Request active;
 char session[IdSize]{};
-uint32_t lastHeartbeat = 0, reconnectAt = 0;
+uint32_t lastHeartbeat = 0, reconnectAt = 0, aliveAt = 0;
 bool requiresReset = true;
 
 void emit(const char* kind, const char* id, const char* value) {
@@ -161,6 +161,11 @@ void loop() {
   else if (motor.fault && oldFault != motor.fault) {
     emit("ERROR", "-", motor.fault);
     state("-");
+  }
+  if (elapsed(now, aliveAt, AlivePeriod)) {
+    aliveAt = now;
+    Serial.printf("ALIVE %d ms=%lu %s %s %s\n", LOCAL_RACK, (unsigned long)now, positionName(motor.limits.stable),
+                  motionName(motor.motion), motor.fault ? motor.fault : "-");
   }
   if (!client.connected()) {
     if (elapsed(now, reconnectAt, ReconnectPeriod) && WiFi.status() == WL_CONNECTED) {

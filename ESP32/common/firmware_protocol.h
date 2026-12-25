@@ -25,6 +25,7 @@ constexpr int GasThreshold = 2000;
 // Only a limit switch or a stop ends the motion. Calibrate ServoSpeed for about 3 s of travel.
 constexpr int ServoNeutral = 1500, ServoSpeed = 100;
 constexpr int ServoHz = 50, ServoMin = 500, SlaveServoMax = 2400;
+constexpr uint32_t AlivePeriod = 100;  // USB log only: its last line marks when the Slave lost power.
 constexpr uint32_t GasPeriod = 100, DhtPeriod = 2000, ReconnectPeriod = 3000;
 constexpr int ConnectTimeout = 500;
 #ifndef SLAVE_IR_PIN
