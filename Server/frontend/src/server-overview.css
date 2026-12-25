@@ -70,6 +70,7 @@
 .operator-navigation .operations-dashboard .dashboard-actions > button { justify-content: flex-start; min-height: 34px; padding-block: 5px; }
 .operator-navigation .device-line {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   width: 100%;
