@@ -4,11 +4,11 @@ from PyQt6.QtCore import pyqtSignal
 try:
     from .main_window import Ui_MainWindow
     from .virtual_serial.virtual_master_controller import MasterCom, MAX_RACK_NUMBER
-    from .topology import GROUP_COUNT
+    from .topology import BASE_PORT, GROUP_COUNT
 except ImportError:
     from main_window import Ui_MainWindow
     from virtual_serial.virtual_master_controller import MasterCom, MAX_RACK_NUMBER
-    from topology import GROUP_COUNT
+    from topology import BASE_PORT, GROUP_COUNT
 from queue import Empty
 from serial.tools import list_ports
 from functools import partial
@@ -42,12 +42,14 @@ class MainWindow(QMainWindow):
             group.stopButton.setEnabled(False)
             group.simulatorErrorButton.setEnabled(False)
             group.serialPort.addItem('Standalone (no IPC connection)', '')
+            bridge = f'socket://127.0.0.1:{BASE_PORT + i + 1}'
+            group.serialPort.addItem(bridge, bridge)
             for port in available_ports:
                 group.serialPort.addItem(port.device, port.device)
             configured = MasterCom(i).port
             if configured:
                 group.serialPort.setEditText(configured)
-            group.serialPort.setToolTip('Simulation end of a virtual COM pair; IPCSIM uses the other end.')
+            group.serialPort.setToolTip('Socket: serial bridge to IPCSIM. COM: this end of a virtual pair, IPCSIM uses the other end.')
             for button, action in zip(group.localButtons, (1, 2, 3, 0)):
                 button.setEnabled(False)
                 button.setToolTip('Standalone commands; connected mode receives commands from IPCSIM.')
@@ -90,8 +92,9 @@ class MainWindow(QMainWindow):
             return
         group = self.uic.rackGroupList[index]
         port = group.serialPort.currentText().strip()
-        if port == 'Standalone (no IPC connection)':
-            port = ''
+        listed = group.serialPort.findText(port)
+        if listed >= 0:  # The shown text is translated; the item data is the port.
+            port = group.serialPort.itemData(listed)
         if port and any(t.isRunning() and t.master_controller.port.casefold() == port.casefold()
                         for key, t in self.rack_group.items() if key != index):
             group.connectionStatus.setText(f'Port {port} is already used by another group')

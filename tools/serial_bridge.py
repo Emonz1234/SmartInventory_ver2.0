@@ -5,9 +5,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from Simulation.topology import GROUP_COUNT
-
-BASE_PORT = 7100
+from Simulation.topology import BASE_PORT, GROUP_COUNT
 
 
 def link():

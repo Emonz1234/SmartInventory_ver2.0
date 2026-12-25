@@ -91,6 +91,8 @@ dc up -d                                                     # 1. Server, cơ s�
 & $py IPC/main.py                                            # 6. IPC, khi có ESP32 thật
 ```
 
+Không đặt biến ở dòng 5 thì chọn `socket://127.0.0.1:71xx` có sẵn trong ô cổng của từng nhóm trước khi bấm Start.
+
 | Giao diện | Địa chỉ | Đăng nhập |
 |---|---|---|
 | Server | `http://localhost:8080` | Tài khoản |

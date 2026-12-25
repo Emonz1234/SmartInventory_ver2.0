@@ -1007,9 +1007,9 @@
     "Độc lập (không kết nối IPC)",
     "Standalone (no IPC connection)"
   ],
-  "Simulation end of a virtual COM pair; IPCSIM uses the other end.": [
-    "Đầu COM ảo của bộ mô phỏng; IPCSIM dùng đầu còn lại.",
-    "Simulation end of a virtual COM pair; IPCSIM uses the other end."
+  "Socket: serial bridge to IPCSIM. COM: this end of a virtual pair, IPCSIM uses the other end.": [
+    "Socket: cầu nối Serial tới IPCSIM. COM: một đầu của cặp cổng ảo, IPCSIM dùng đầu còn lại.",
+    "Socket: serial bridge to IPCSIM. COM: this end of a virtual pair, IPCSIM uses the other end."
   ],
   "Standalone commands; connected mode receives commands from IPCSIM.": [
     "Lệnh ở chế độ độc lập; khi kết nối, nhận lệnh từ IPCSIM.",

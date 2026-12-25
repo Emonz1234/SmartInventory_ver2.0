@@ -394,3 +394,20 @@ def test_ventilation_light_and_close_controls_follow_group_state(window):
     assert not controller.lights[0]
     until(app, lambda: group.light.value() == 0)
     assert not group.rackGroupImage.gap_state['lights'][1]
+
+
+def test_connection_list_offers_bridge_socket_and_standalone_in_both_languages(window, monkeypatch):
+    from tools.serial_bridge import BASE_PORT
+    app, win = window
+    for number, group in enumerate(win.uic.rackGroupList, 1):
+        assert group.serialPort.findText(f'socket://127.0.0.1:{BASE_PORT + number}') == 1
+    opened = []
+    monkeypatch.setattr(serial, 'serial_for_url', lambda port, **kwargs: opened.append(port) or SerialWire())
+    i18n.set_language('vi')
+    alone, linked = win.uic.rackGroupList[0], win.uic.rackGroupList[21]
+    linked.serialPort.setCurrentIndex(1)
+    for group in (alone, linked):
+        group.runButton.click()
+        until(app, group.simulatorErrorButton.isEnabled)
+    assert opened == ['socket://127.0.0.1:7122']
+    assert alone.localButtons[0].isEnabled() and not linked.localButtons[0].isEnabled()
