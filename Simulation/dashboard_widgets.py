@@ -153,15 +153,15 @@ class RackCanvas(QtWidgets.QWidget):
             width_mm = right - start
             if width_mm <= .1:
                 continue
-            gap_rect = QtCore.QRectF(start / RACK_PITCH_MM * slot_width + 1, 5,
-                                    width_mm / RACK_PITCH_MM * slot_width - 2, self.height() - 10)
-            painter.setPen(QtGui.QPen(QtGui.QColor('#168268'), 1, QtCore.Qt.PenStyle.DashLine))
-            painter.setBrush(QtGui.QColor('#e7f5ef'))
+            gap_rect = QtCore.QRectF(start / RACK_PITCH_MM * slot_width + 2, 2,
+                                    width_mm / RACK_PITCH_MM * slot_width - 4, self.height() - 4)
+            painter.setPen(QtGui.QPen(QtGui.QColor('#0b72a8'), 1, QtCore.Qt.PenStyle.DashLine))
+            painter.setBrush(QtGui.QColor('#e2f1f9'))
             painter.drawRoundedRect(gap_rect, 4, 4)
             painter.setFont(QtGui.QFont('Segoe UI', 8))
-            painter.drawText(gap_rect, QtCore.Qt.AlignmentFlag.AlignCenter,
-                             tr('GAP') if width_mm > 50 else f'{width_mm:.0f}')
-        active_rack = gap_state.get('active_rack')
+            if gap_rect.width() >= 16:  # A narrower gap cannot hold two digits.
+                painter.drawText(gap_rect, QtCore.Qt.AlignmentFlag.AlignCenter,
+                                 tr('GAP') if width_mm > 50 else f'{width_mm:.0f}')
         moving_rack = (gap_state.get('moving') or {}).get('rack_id')
         moving_direction = (gap_state.get('moving') or {}).get('direction')
         for i, rack in enumerate(self.rack_ids):
@@ -175,46 +175,39 @@ class RackCanvas(QtWidgets.QWidget):
                 status = 'STOPPED'  # The fault is on another rack; this one only waits.
             light_on = gap_state.get('lights', {}).get(rack, False)
             position_px = float(rack_state.get('position_mm', i * RACK_PITCH_MM)) / RACK_PITCH_MM * slot_width
-            color = COLORS['error' if failed else
-                           'active' if selected or moving else 'normal' if status in ('OPEN', 'VENTILATED') else 'muted']
-            rect = QtCore.QRectF(position_px + 4, 3, slot_width - 8, self.height() - 6)
-            painter.setPen(QtGui.QPen(QtGui.QColor(color), 2 if selected or failed or moving else 1))
-            painter.setBrush(QtGui.QColor('#fff8df' if light_on else '#eaf2ff' if selected else '#f8fafc'))
-            painter.drawRoundedRect(rect, 9, 9)
-            painter.setPen(QtGui.QColor('#24354e'))
-            font = painter.font()
+            opened = status in ('OPEN', 'VENTILATED')
+            tone = 'error' if failed else 'warning' if moving else 'normal' if opened else 'muted'
+            fill = '#fff1f0' if failed else '#fff7e9' if moving or light_on else '#eef8f1' if opened else '#f6f8fc'
+            border = '#d6e0ed' if tone == 'muted' else COLORS[tone]
+            if selected and not failed:
+                border = COLORS['active']
+            # One block per rack, side by side, as in the cabinet page of the IPC interface.
+            rect = QtCore.QRectF(position_px + 2, 2, slot_width - 4, self.height() - 4)
+            painter.setPen(QtGui.QPen(QtGui.QColor(border), 2 if selected else 1))
+            painter.setBrush(QtGui.QColor(fill))
+            painter.drawRoundedRect(rect, 7, 7)
+            lines = []
+            if status != 'GAP_OPEN':  # The drawn gap already says it.
+                arrow = {'LEFT': '← ', 'RIGHT': '→ '}.get(moving_direction, '') if moving else ''
+                lines.append((arrow + tr(status), COLORS[tone]))
+            if light_on:
+                lines.append(('☼ ' + tr('LIGHT ON'), '#886000'))
+            top = rect.center().y() - (26 + 17 * len(lines)) / 2
+            font = QtGui.QFont('Segoe UI')
+            font.setPixelSize(19)
             font.setBold(True)
             painter.setFont(font)
-            painter.drawText(rect.adjusted(10, 7, -10, -rect.height() + 28),
-                             QtCore.Qt.AlignmentFlag.AlignLeft, f'RACK {rack:02d}')
-            if moving:
-                painter.setPen(QtGui.QColor('#2563eb'))
-                painter.drawText(rect.adjusted(8, 7, -10, -rect.height() + 28),
-                                 QtCore.Qt.AlignmentFlag.AlignRight, tr(moving_direction or ''))
+            painter.setPen(QtGui.QColor('#24354e'))
+            painter.drawText(QtCore.QRectF(rect.left(), top, rect.width(), 26),
+                             QtCore.Qt.AlignmentFlag.AlignCenter, f'R{rack}')
+            font.setPixelSize(12)
             font.setBold(False)
             painter.setFont(font)
-            body = rect.adjusted(12, 34, -12, -39)
-            painter.setBrush(QtGui.QColor('#dde5ee'))
-            painter.setPen(QtGui.QPen(QtGui.QColor('#a9b8ca'), 1))
-            painter.drawRoundedRect(body, 4, 4)
-            # Each door stays inside its own column, preserving all six racks at any width.
-            gap = (0.32 if rack == active_rack else 0) * body.width()
-            door = body.adjusted(gap, 0, 0, 0)
-            painter.setBrush(QtGui.QColor('#ffffff' if selected else '#f0f4f8'))
-            painter.drawRoundedRect(door, 4, 4)
-            if i == 0:
-                painter.drawRoundedRect(door.adjusted(8, 8, -8, -body.height() * .64), 2, 2)
-            handle = QtCore.QRectF(door.center().x() - 13, body.bottom() - 13, 26, 4)
-            painter.setBrush(QtGui.QColor('#667b93'))
-            painter.drawRoundedRect(handle, 2, 2)
-            painter.setPen(QtGui.QColor(color))
-            painter.drawText(rect.adjusted(9, rect.height() - 34, -9, -16),
-                             QtCore.Qt.AlignmentFlag.AlignCenter,
-                             '' if status == 'GAP_OPEN' else tr(status))  # The drawn gap already says it.
-            painter.setPen(QtGui.QColor('#667b93'))
-            painter.drawText(rect.adjusted(9, rect.height() - 18, -9, -1),
-                             QtCore.Qt.AlignmentFlag.AlignCenter,
-                             tr('LIGHT ON' if light_on else 'LIGHT OFF'))
+            for row, (text, text_color) in enumerate(lines):
+                painter.setPen(QtGui.QColor(text_color))
+                painter.drawText(QtCore.QRectF(rect.left() + 4, top + 26 + 17 * row, rect.width() - 8, 17),
+                                 QtCore.Qt.AlignmentFlag.AlignCenter,
+                                 painter.fontMetrics().elidedText(text, QtCore.Qt.TextElideMode.ElideRight, int(rect.width() - 8)))
 
 
 class OperationChart(QtWidgets.QWidget):
