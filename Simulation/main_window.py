@@ -2,6 +2,7 @@ try:
     from .i18n import Label, Button, CheckBox, ComboBox, tr, events, language, set_language
 except ImportError:
     from i18n import Label, Button, CheckBox, ComboBox, tr, events, language, set_language
+from pathlib import Path
 import weakref
 
 """Responsive PyQt dashboard composition (maintained source, not generated UI)."""
@@ -18,14 +19,14 @@ GROUP_ICONS = {'muted': '○', 'normal': '●', 'active': '◌', 'warning': '△
 TONE_ROLE = QtCore.Qt.ItemDataRole.UserRole + 1
 
 STYLE = """
-QMainWindow, QWidget#root { background: #eef2f7; color: #24354e; }
+QMainWindow, QWidget#root, QStackedWidget { background: #eef2f7; color: #24354e; }
 QWidget { font-family: 'Segoe UI'; font-size: 12px; color: #24354e; }
 QFrame#panel { background: white; border: 1px solid #dce4ee; border-radius: 10px; }
 QFrame#metric { background: #f6f8fc; border: 1px solid #e5ebf3; border-radius: 7px; }
 QLabel { background: transparent; border: none; }
 QLabel#section { font-size: 12px; font-weight: 700; color: #38516f; }
 QLabel#heading { font-size: 23px; font-weight: 700; }
-QLabel#muted, QLabel#metricTitle { color: #73859c; font-size: 11px; }
+QLabel#muted, QLabel#metricTitle { color: #5f7189; font-size: 11px; }
 QLabel#reading { font-size: 24px; font-weight: 600; color: #193a62; }
 QLabel#badge { background: #edf2f8; border-radius: 5px; padding: 5px 9px; color: #62758e; }
 QPushButton { background: #f3f6fb; border: 1px solid #d6e0ed; border-radius: 5px; padding: 6px 10px; font-weight: 600; }
@@ -39,17 +40,21 @@ QPushButton#openRack:disabled, QPushButton#closeRack:disabled { background: #f5f
 QPushButton:disabled { background: #f5f7fa; color: #aeb9c8; border-color: #e7edf4; }
 QPushButton#primary:disabled, QPushButton#stop:disabled { background: #f5f7fa; color: #aeb9c8; border-color: #e7edf4; }
 QComboBox { padding: 5px 9px; border: 1px solid #d6e0ed; border-radius: 5px; background: white; min-height: 19px; }
-QComboBox:disabled { background: #f4f6f9; color: #8f9eb0; }
-QListWidget { background: #13273f; border: none; border-radius: 8px; color: #b7c9df; outline: none; }
-QListWidget::item { padding: 4px 7px; border-radius: 5px; margin: 1px 4px; }
-QListWidget::item:selected { background: #28558e; color: white; }
-QListWidget::item:hover { background: #203e61; }
+QComboBox:hover, QComboBox:focus { border-color: #8fb4ef; }
+QComboBox:disabled { background: #f5f7fa; color: #8f9eb0; border-color: #e7edf4; }
+QComboBox::drop-down { border: none; width: 24px; }
+QComboBox::down-arrow { image: url("CHEVRON"); width: 12px; height: 12px; }
+QComboBox QAbstractItemView { background: white; border: 1px solid #d6e0ed; selection-background-color: #e7effc; selection-color: #24354e; outline: none; }
+QListWidget#groups { background: white; border: 1px solid #dce4ee; border-radius: 10px; padding: 4px 0; outline: none; }
+QListWidget#groups::item { padding: 4px 7px; border: 1px solid transparent; border-radius: 5px; margin: 1px 4px; }
+QListWidget#groups::item:hover { background: #f3f6fb; }
+QListWidget#groups::item:selected { background: #e7effc; color: #1d4ed8; border-color: #8fb4ef; }
 QScrollArea { border: none; background: transparent; }
 QCheckBox { spacing: 7px; }
 QCheckBox::indicator { width: 15px; height: 15px; }
 QScrollBar:vertical { background: #eaf0f7; width: 8px; }
 QScrollBar::handle:vertical { background: #a8b8cc; border-radius: 4px; min-height: 24px; }
-"""
+""".replace('CHEVRON', Path(__file__).with_name('chevron.svg').as_posix())
 
 
 def label(text, name=None):
@@ -157,13 +162,13 @@ class MyGroupBox:
         env, env_layout = panel('ENVIRONMENT & SENSORS')
         grid = QtWidgets.QGridLayout()
         grid.setSpacing(8)
-        binary = (('OFF', '#8291a5'), ('ON', '#168268'))
+        binary = (('OFF', COLORS['muted']), ('ON', '#168268'))
         specs = [('temperature', 'Temperature', '♨', '°C', None),
                  ('weight', 'Load', '▱', 'kg', None),
                  ('humidity', 'Humidity', '◉', '% RH', None),
                  ('smoke', 'Smoke', '≋', '', (('CLEAR', '#168268'), ('DETECTED', '#d14452'))),
                  ('light', 'Light', '☼', '', binary),
-                 ('isHardLock', 'Hard Locked', '▣', '', (('UNLOCKED', '#8291a5'), ('LOCKED', '#168268')))]
+                 ('isHardLock', 'Hard Locked', '▣', '', (('UNLOCKED', COLORS['muted']), ('LOCKED', '#168268')))]
         for index, (name, title, icon, unit, states) in enumerate(specs):
             widget = MetricCard(title, icon, unit, states)
             setattr(self, name, widget)
@@ -241,6 +246,7 @@ class Ui_MainWindow:
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(14)
         self.groupSelector = QtWidgets.QListWidget()
+        self.groupSelector.setObjectName('groups')
         self.groupSelector.setFixedWidth(125)
         self.groupSelector.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.groupStack = QtWidgets.QStackedWidget()
@@ -297,4 +303,4 @@ class Ui_MainWindow:
         item.setToolTip(tr(text))
         group = self.rackGroupList[index]
         group.sessionBadge.setText(text)
-        group.sessionBadge.setStyleSheet(f'color: {COLORS[tone]}; background: #eef3f9;')
+        group.sessionBadge.setStyleSheet(f'color: {COLORS[tone]}; background: white;')

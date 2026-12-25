@@ -14,8 +14,8 @@ try:
 except ImportError:
     from gap_controller import RACK_PITCH_MM, SLOT_COUNT
 
-COLORS = {'muted': '#8291a5', 'normal': '#168268', 'active': '#2563eb',
-          'warning': '#d48a16', 'error': '#d14452'}
+COLORS = {'muted': '#5f7189', 'normal': '#168268', 'active': '#2563eb',
+          'warning': '#b45309', 'error': '#d14452'}
 
 
 class MetricCard(QtWidgets.QFrame):
@@ -298,13 +298,14 @@ class OperationChart(QtWidgets.QWidget):
             painter.setPen(QtGui.QColor(color))
             painter.drawText(QtCore.QPointF(8, offset + 14), tr(title))
             maximum = max(1.0, max((v[series] for v in samples), default=0) * 1.15)
-            for tick in range(4):
-                y = area.bottom() - area.height() * tick / 3
+            steps = 3 if area.height() >= 42 else 1  # Labels are 14 px high and must not overlap.
+            for tick in range(steps + 1):
+                y = area.bottom() - area.height() * tick / steps
                 painter.setPen(QtGui.QPen(QtGui.QColor('#e1e8f1'), 1))
                 painter.drawLine(QtCore.QPointF(area.left(), y), QtCore.QPointF(area.right(), y))
                 painter.setPen(QtGui.QColor('#7b8ca1'))
                 painter.drawText(QtCore.QRectF(0, y - 7, 37, 14), QtCore.Qt.AlignmentFlag.AlignRight,
-                                 QtCore.QLocale().toString(maximum * tick / 3, 'f', 1))
+                                 QtCore.QLocale().toString(maximum * tick / steps, 'f', 1))
             for tick in range(5):
                 x = area.left() + area.width() * tick / 4
                 painter.setPen(QtGui.QColor('#7b8ca1'))
