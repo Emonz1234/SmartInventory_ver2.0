@@ -12,7 +12,7 @@
 
 uint32_t testNow = 0;
 int testGpio[40];
-int testGas = 0, driveCount = 0;
+int testGas = 0, driveCount = 0, lastPulse = 0;
 MockSerial Serial;
 MockWifi WiFi;
 std::string socketTx[16];
@@ -161,6 +161,7 @@ void testMotion() {
   motor.tick(26);
   assert(motor.limits.stable == Position::Closed);
   assert(!motor.start(true, 26));
+  assert(lastPulse == ServoNeutral + ServoSpeed);
   testGpio[CloseLimit] = HIGH;
   testGpio[OpenLimit] = LOW;
   motor.tick(27);
@@ -190,6 +191,7 @@ void testMotion() {
   assert(motor.motion == Motion::Stopped && eq(motor.start(false, 82), "RECOVERY_REQUIRED"));
   assert(motor.reset());
   assert(!motor.start(false, 82));
+  assert(lastPulse == ServoNeutral - ServoSpeed);
   motor.tick(82 + SlaveMotionTimeout);
   assert(eq(motor.fault, "CLOSE_TIMEOUT"));
 }
@@ -308,7 +310,11 @@ void testSlave() {
   slaveFrame("CMD session reset2 2 RESET\nCMD session guard 2 OPEN\n");
   assert(moving(motor.motion));
   testGpio[SlaveIrPin] = LOW;
+  onSignal();
+  testNow += 2;
+  Serial.tx.clear();
   slaveLoop();
+  assert(contains(Serial.tx, "TRIP PERSON_DETECTED") && contains(Serial.tx, "delta_us=2000\n"));
   assert(eq(motor.fault, "PERSON_DETECTED") && SlaveFW::requiresReset);
   assert(contains(socketTx[4], "RESULT session guard 2 FAILED"));
   slaveFrame("CMD session blocked-reset 2 RESET\n");
@@ -318,6 +324,7 @@ void testSlave() {
   assert(moving(motor.motion));
   testNow += LinkTimeout;
   slaveLoop();
+  assert(contains(Serial.tx, "TRIP HEARTBEAT_TIMEOUT") && contains(Serial.tx, "delta_us=2502000\n"));
   assert(eq(motor.fault, "HEARTBEAT_TIMEOUT") && SlaveFW::requiresReset);
   testNow += ReconnectPeriod;
   slaveLoop();

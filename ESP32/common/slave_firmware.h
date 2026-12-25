@@ -125,8 +125,12 @@ void handle(char* line) {
 }
 
 void setup() {
+  Serial.begin(115200);
   motor.begin();
-  if (SlaveIrPin >= 0) pinMode(SlaveIrPin, INPUT_PULLUP);
+  if (SlaveIrPin >= 0) {
+    pinMode(SlaveIrPin, INPUT_PULLUP);
+    attachInterrupt(digitalPinToInterrupt(SlaveIrPin), onSignal, FALLING);
+  }
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
   WiFi.setAutoReconnect(true);
@@ -140,14 +144,15 @@ void loop() {
   const char* oldFault = motor.fault;
   const bool connected = client.connected();
   if (!connected || elapsed(now, lastHeartbeat, LinkTimeout)) {
-    if (active.id[0]) motor.latch(connected ? "HEARTBEAT_TIMEOUT" : "COMMUNICATION_LOST");
+    if (active.id[0]) motor.latch(connected ? "HEARTBEAT_TIMEOUT" : "COMMUNICATION_LOST",
+                                 micros() - (now - lastHeartbeat) * 1000);
     requiresReset = true;
     client.stop();
     session[0] = 0;
     reader.reset();
   }
   if (moving(motor.motion) && personDetected()) {
-    motor.latch("PERSON_DETECTED");
+    motor.latch("PERSON_DETECTED", signalUs);
     requiresReset = true;
   }
   motor.tick(now);

@@ -25,11 +25,15 @@ Các GPIO dưới đây lấy từ firmware. Ô **Chưa gán** có giá trị `-
 
 | Mỗi Slave, Rack 2–6 | GPIO | Tín hiệu |
 |---|---:|---|
-| Servo | 13 | PWM 50 Hz, 500–2400 µs, lệnh OPEN 100° và CLOSE 10° |
+| Servo SG90 quay liên tục (360°) | 13 | PWM 50 Hz. 1500 µs là điểm đứng yên; OPEN 1600 µs, CLOSE 1400 µs. Độ rộng xung chỉ quyết định chiều và tốc độ, công tắc hành trình quyết định điểm dừng |
 | Công tắc mở, đóng | 32, 33 | Input pull-up, tác động LOW |
 | IR OUT | Chưa gán | Input pull-up, tác động LOW khi được cấu hình |
 
-Cách ly nguồn chuyển động trước khi kiểm tra dây. Đối chiếu mức tín hiệu 3,3 V và dải ADC của MQ-2. Kiểm tra nguồn riêng của servo và GND tham chiếu chung với ESP32. Trước khi mở khóa chuyển động, xác minh chiều servo, hành trình, cực tính công tắc, vùng IR, lực giữ sau ngắt PWM, quãng dừng và mạch ngắt nguồn độc lập. Các giá trị PWM, góc và timeout là thông số firmware.
+Cách ly nguồn chuyển động trước khi kiểm tra dây. Đối chiếu mức tín hiệu 3,3 V và dải ADC của MQ-2. Kiểm tra nguồn riêng của servo và GND tham chiếu chung với ESP32. Trước khi mở khóa chuyển động, xác minh chiều servo, hành trình, cực tính công tắc, vùng IR, lực giữ sau ngắt PWM, quãng dừng và mạch ngắt nguồn độc lập. Các giá trị PWM và timeout là thông số firmware.
+
+Hiệu chỉnh servo: sửa `ServoNeutral` nếu xung 1500 µs vẫn làm servo quay, sửa `ServoSpeed` để đi hết hành trình trong khoảng 3 giây. Servo quay ngược chiều thì đổi dấu `ServoSpeed`.
+
+Khi bảo vệ tác động lúc đang chuyển động, Slave ghi ra USB (115200 baud) một dòng `TRIP <mã lỗi> signal_us=... stop_us=... delta_us=...`. `delta_us` là thời gian từ lúc có tín hiệu đến lúc ngừng cấp xung servo; với lỗi mất liên lạc, mốc đầu là lần nhận PING cuối cùng.
 
 ## 2. Cấu hình firmware
 
@@ -39,7 +43,7 @@ Cách ly nguồn chuyển động trước khi kiểm tra dây. Đối chiếu m
 | Địa chỉ Slave | [slave/platformio.ini](slave/platformio.ini), `LOCAL_RACK` | Chọn env theo Rack 2–6 |
 | Wi-Fi và TCP | [common/firmware_protocol.h](common/firmware_protocol.h), `WIFI_SSID`, `WIFI_PASSWORD`, `MasterIp`, `Port` | `SmartInventory`, `12345678`, `192.168.4.1:3333`. Giữ đồng nhất các board trong Cabinet |
 | GPIO hiện có | `common/firmware_protocol.h`, `Dht`, `Gas`, `Ir`, `Led`, `Buzzer`, `ServoPin`, `OpenLimit`, `CloseLimit`, `SLAVE_IR_PIN` | Theo hai bảng trên. Có thể khai báo `-DSLAVE_IR_PIN=<gpio>` trong build flags Slave |
-| Servo và phát hiện hành trình | `common/firmware_protocol.h`, `ServoHz`, `ServoMin`, `SlaveServoMax`, `OpenAngle`, `CloseAngle`, `Debounce`, `SlaveMotionTimeout` | 25 ms xác nhận công tắc, 7.000 ms timeout Slave |
+| Servo và phát hiện hành trình | `common/firmware_protocol.h`, `ServoHz`, `ServoMin`, `SlaveServoMax`, `ServoNeutral`, `ServoSpeed`, `Debounce`, `SlaveMotionTimeout` | 25 ms xác nhận công tắc, 7.000 ms timeout Slave |
 | Ngưỡng và chu kỳ mẫu | `common/firmware_protocol.h`, `GasThreshold`, `GasPeriod`, `DhtPeriod`. [master_config.h](master/src/master_config.h), `DhtTemperatureWarning`, `DhtTemperatureClear`, `DhtHumidityWarning`, `DhtHumidityClear` | MQ-2 ADC 2.000, 100 ms. DHT11 bật cảnh báo ở 35 °C hoặc 80% RH, tắt ở 33 °C và 75% RH, 2.000 ms |
 | Ngoại vi bổ sung và khóa chuyển động | `master/src/master_config.h`, `AislePins`, `EstopPin`, `MotionLedPin`, `AutomaticMovementEnabled` | GPIO bổ sung chưa gán, khóa chuyển động bật |
 | Giám sát và trình tự | `common/firmware_protocol.h`, `Heartbeat`, `LinkTimeout`, `IpcLinkTimeout`, `AckTimeout`, `StepTimeout`, `ReconnectPeriod`, `ConnectTimeout` | Lần lượt 500, 2.500, 5.000, 1.800, 10.500, 3.000 và 500 ms |

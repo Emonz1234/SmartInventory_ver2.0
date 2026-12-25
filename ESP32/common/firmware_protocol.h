@@ -21,7 +21,9 @@ constexpr uint16_t Port = 3333;
 constexpr int ServoPin = 13, OpenLimit = 32, CloseLimit = 33;
 constexpr int Led = 26, Buzzer = 25, Gas = 34, Dht = 18, Ir = 23;
 constexpr int GasThreshold = 2000;
-constexpr int OpenAngle = 100, CloseAngle = 10;
+// Continuous-rotation SG90 (360 degrees): the pulse sets direction and speed, never an angle.
+// Only a limit switch or a stop ends the motion. Calibrate ServoSpeed for about 3 s of travel.
+constexpr int ServoNeutral = 1500, ServoSpeed = 100;
 constexpr int ServoHz = 50, ServoMin = 500, SlaveServoMax = 2400;
 constexpr uint32_t GasPeriod = 100, DhtPeriod = 2000, ReconnectPeriod = 3000;
 constexpr int ConnectTimeout = 500;

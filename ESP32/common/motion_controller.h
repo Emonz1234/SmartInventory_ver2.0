@@ -4,18 +4,24 @@
 #include "firmware_protocol.h"
 
 namespace Firmware {
+// Time of the last falling edge on a limit switch or IR input, for protection reaction measurements.
+static volatile uint32_t signalUs = 0;
+static void IRAM_ATTR onSignal() { signalUs = micros(); }
+
 class Actuator {
   Servo servo;
 public:
   void begin() {
     pinMode(OpenLimit, INPUT_PULLUP);
     pinMode(CloseLimit, INPUT_PULLUP);
+    attachInterrupt(digitalPinToInterrupt(OpenLimit), onSignal, FALLING);
+    attachInterrupt(digitalPinToInterrupt(CloseLimit), onSignal, FALLING);
     servo.setPeriodHertz(ServoHz);
     stop();
   }
   void drive(bool open) {
     if (!servo.attached()) servo.attach(ServoPin, ServoMin, SlaveServoMax);
-    servo.write(open ? OpenAngle : CloseAngle);
+    servo.writeMicroseconds(ServoNeutral + (open ? ServoSpeed : -ServoSpeed));
   }
   void stop() {
     if (servo.attached()) servo.detach();
@@ -31,8 +37,14 @@ public:
   Motion motion = Motion::Idle;
   const char* fault = nullptr;
   void begin() { actuator.begin(); }
-  void latch(const char* code) {
+  // sinceUs: when the cause began; the USB log shows how long the servo pulse outlived it.
+  void latch(const char* code, uint32_t sinceUs) {
+    const bool wasMoving = moving(motion);
     actuator.stop();
+    const uint32_t stopUs = micros();
+    if (wasMoving)
+      Serial.printf("TRIP %s signal_us=%lu stop_us=%lu delta_us=%lu\n", code, (unsigned long)sinceUs,
+                    (unsigned long)stopUs, (unsigned long)(stopUs - sinceUs));
     fault = code;
     motion = Motion::Fault;
   }
@@ -61,7 +73,7 @@ public:
   }
   void tick(uint32_t now) {
     limits.sample(digitalRead(OpenLimit) == LOW, digitalRead(CloseLimit) == LOW, now);
-    if (limits.raw == Position::Invalid) latch("LIMIT_CONFLICT");
+    if (limits.raw == Position::Invalid) latch("LIMIT_CONFLICT", signalUs);
     if (!moving(motion)) return;
     const auto target = motion == Motion::Opening ? Position::Opened : Position::Closed;
     if (limits.raw == target && !verifying) {
@@ -70,7 +82,7 @@ public:
     }
     if (verifying && limits.stable == target) motion = Motion::Idle;
     else if (elapsed(now, started, SlaveMotionTimeout))
-      latch(motion == Motion::Opening ? "OPEN_TIMEOUT" : "CLOSE_TIMEOUT");
+      latch(motion == Motion::Opening ? "OPEN_TIMEOUT" : "CLOSE_TIMEOUT", micros() - (now - started) * 1000);
   }
 };
 }
