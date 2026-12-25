@@ -230,6 +230,9 @@ class InventoryTests(TestCase):
         self.assertEqual(op.execution_state, 'moving')
         telemetry(dict(state=-1, is_endpoint=1, displacement=64))
         self.assertEqual(op.execution_state, 'completed')
+        # Positions queued while offline arrive after the result and must not reopen the command.
+        telemetry(dict(state=1, is_endpoint=0, displacement=20))
+        self.assertEqual(op.execution_state, 'completed')
         self.assertEqual(Stock.objects.get(bin=op.bin).quantity, 10)
 
     def test_simulation_rejection_faults_command_and_clears_once_cabinet_is_home(self):

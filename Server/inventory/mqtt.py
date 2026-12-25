@@ -161,7 +161,7 @@ def receive(route, raw):
                 if faults or payload.get('state') == -2:
                     # -2: the Simulation rejected the command or the movement failed.
                     execution = 'fault'
-                elif payload.get('state') == expected:
+                elif payload.get('state') == expected and execution != 'completed':
                     execution = 'completed' if expected == 0 else 'moving'
                 elif execution == 'moving' and payload.get('state') == -1 and payload.get('is_endpoint') == 1:
                     position = payload.get('displacement')
