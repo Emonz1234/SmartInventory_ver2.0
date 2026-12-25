@@ -56,12 +56,9 @@ export function SimulationFaultMonitor({ session, permissions, onSessionExpired 
       setIncident(null)
       return
     }
-    // Another mounted workflow can confirm recovery for this cabinet. Clearing
-    // sensors alone stays RECOVERING and must keep the incident visible.
-    if (!pending && incident && online && state?.boot_id === incident.bootId &&
-      !lockedSimulationStates.includes(state.system_state) &&
-      (state.fault_context?.resumed || !state.fault_context && !state.active_command_id &&
-        (state.last_command_id === incident.context?.command_id || state.system_state === 'IDLE' && state.current_gap === 6))) setIncident(null)
+    // Recovery can be confirmed elsewhere (another page, the Simulation window, a restart).
+    // Clearing sensors alone stays RECOVERING and must keep the incident visible.
+    if (!pending && incident && online && !lockedSimulationStates.includes(state.system_state)) setIncident(null)
   }, [health.data, pending, online])
 
   useEffect(() => {

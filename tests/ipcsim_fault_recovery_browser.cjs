@@ -210,6 +210,36 @@ const readline = require('node:readline');
     await page.getByLabel('Rack 3 light on', { exact: true }).waitFor();
     assert.equal(await page.getByRole('dialog').count(), 0, 'No stale incident after changing pages');
 
+    // Recovery confirmed outside this page (Simulation window, another tab) must release the dialog.
+    const recoverElsewhere = action => call({ operation: 'RECOVER', action, fault_id: snapshot.fault_context.fault_id, confirmed: true });
+    const ownRequests = recoveries.length;
+    await openAndFault();
+    await clear();
+    await recoverElsewhere('RESUME');
+    snapshot = (await call({ operation: 'STATE' })).state;
+    await modal.waitFor({ state: 'hidden' });
+    snapshot = (await call({ operation: 'COMPLETE' })).state;
+    await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
+    await page.getByLabel('Rack 3 light on', { exact: true }).waitFor();
+    await openAndFault();
+    await clear();
+    await recoverElsewhere('HOME');
+    snapshot = (await call({ operation: 'STATE' })).state;
+    await modal.waitFor({ state: 'hidden' });
+    snapshot = (await call({ operation: 'COMPLETE' })).state;
+    await page.waitForFunction(() => [...document.querySelectorAll('button')].some(button => button.getAttribute('aria-label') === 'Open R3' && !button.disabled));
+    assert.equal(await page.getByRole('dialog').count(), 0);
+    await openAndFault();
+    snapshot = (await call({ operation: 'RESET' })).state;
+    await modal.waitFor({ state: 'hidden' });
+    // The app-wide monitor must do the same, including after a Simulation restart.
+    snapshot = (await call({ operation: 'REFERENCE_LOST' })).state;
+    await page.goto(base.replace('/cabinets/1', '/cabinets'));
+    await modal.getByText('FAULT / ERROR', { exact: true }).waitFor();
+    snapshot = (await call({ operation: 'RESET' })).state;
+    await modal.waitFor({ state: 'hidden' });
+    assert.equal(recoveries.length, ownRequests, 'The page sent no recovery request of its own');
+
     // Safe backend restrictions also apply when a reference fault has no
     // interrupted command: only Home is authorized; Continue stays disabled.
     snapshot = (await call({ operation: 'RESET' })).state;

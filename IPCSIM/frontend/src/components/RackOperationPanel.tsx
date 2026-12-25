@@ -276,19 +276,35 @@ export const RackOperationPanel = ({ utilities, cabinetActive = true, cabinetId,
       setRecoveryError(rejected ? 'Recovery was rejected. Check the current Simulation state.' : 'The fault is active again. Wait for Simulation to clear it.')
       return
     }
+    if (pendingRecovery.action === 'RESUME' && !current && !blocked) setResuming({ ...pendingRecovery, cabinetIndex: mechanical.cabinet_index, operation: incident?.context?.operation || incident?.command?.action })
+    finishRecovery(pendingRecovery.action)
+  }, [pendingRecovery, recoveryOnline, mechanical, mechanicalLocked, fault, telemetry.data, onRecoveryStarted])
+
+  const finishRecovery = (action: 'RESUME' | 'HOME') => {
     const baselineId = Math.max(0, ...(telemetry.data || []).map((entry: any) => Number(entry.id) || 0))
     setQueue([])
-    if (pendingRecovery.action === 'RESUME') {
-      if (!current && !blocked) setResuming({ ...pendingRecovery, cabinetIndex: mechanical.cabinet_index, operation: incident?.context?.operation || incident?.command?.action })
+    if (action === 'RESUME') {
       setCurrent(previous => previous ? { ...previous, phase: 'WAITING', error: undefined, baselineId, startedAt: Date.now() } : null)
     } else {
       setCurrent(null)
       setLastCompleted(null)
     }
     setIncident(null)
-    setExecutionDialogOpen(pendingRecovery.action === 'RESUME' && !!current)
-    onRecoveryStarted?.(pendingRecovery.action, baselineId)
-  }, [pendingRecovery, recoveryOnline, mechanical, mechanicalLocked, fault, telemetry.data, onRecoveryStarted])
+    setExecutionDialogOpen(action === 'RESUME' && !!current)
+    onRecoveryStarted?.(action, baselineId)
+  }
+
+  useEffect(() => {
+    // Recovered elsewhere (another tab, the Simulation window, a restart). A local failure has
+    // no device context and stays; a plain connection loss is released by the effect above.
+    const context = incident?.context
+    if (pendingRecovery || !recoveryOnline || mechanicalLocked || !context || context.resumed ||
+      !context.fault_id && context.error_code === 'COMMUNICATION_LOST') return
+    const sameCommand = !!context.command_id &&
+      [mechanical.active_command_id, mechanical.last_command_id].includes(context.command_id)
+    // HOME reuses the command ID, so only an explicit resume or a non-HOME end state means RESUME.
+    finishRecovery(sameCommand && (fault?.resumed || !fault && mechanical.system_state !== 'IDLE') ? 'RESUME' : 'HOME')
+  }, [incident, pendingRecovery, recoveryOnline, mechanical, mechanicalLocked, fault])
 
   useEffect(() => {
     onVentilatedChange?.(groupVentilated)
