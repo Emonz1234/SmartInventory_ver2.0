@@ -92,6 +92,14 @@ function cabinetRackLabel(location: any) {
   return `${cabinetLabel(location.cabinet)} · ${rackLabel(location.rack)}`
 }
 
+const compareLocations = (a: any, b: any) => Number(a.cabinet.cabinet_index || a.cabinet.id) - Number(b.cabinet.cabinet_index || b.cabinet.id)
+  || Number(a.rack.rack_index || a.rack.id) - Number(b.rack.rack_index || b.rack.id) || Number(a.bin.id) - Number(b.bin.id)
+
+// Default order: cabinet, then rack of the first stocked location; products without stock go last.
+const compareItems = (a: any, b: any) => Number(!a.locations.length) - Number(!b.locations.length)
+  || (a.locations.length ? compareLocations(a.locations[0], b.locations[0]) : 0)
+  || String(a.item_name).localeCompare(String(b.item_name), undefined, { numeric: true })
+
 export const InventoryWorkspace = ({ session, permissions, onSessionExpired }: InventoryWorkspaceProps) => {
   useLanguage();
   const queryClient = useQueryClient()
@@ -165,7 +173,7 @@ export const InventoryWorkspace = ({ session, permissions, onSessionExpired }: I
       ['IDLE', 'OPEN', 'VENTILATED'].includes(mechanical.system_state) ? 'READY' : mechanical.system_state :
       String(rack.status || rack.state || 'READY').toUpperCase())
     return [{ bin, shelf, rack, cabinet, status, quantityFor: (itemId: number) => stockByItemBin.get(`${itemId}:${bin.id}`) || 0 }]
-  }), [bins, shelves, racks, cabinets, rackById, cabinetById])
+  }).sort(compareLocations), [bins, shelves, racks, cabinets, rackById, cabinetById])
   const itemRows = useMemo(() => items.map(item => {
     const itemLocations = locations.map(location => ({ ...location, quantity: stockByItemBin.get(`${item.id}:${location.bin.id}`) || 0 })).filter(location => location.quantity > 0)
     const total = itemLocations.reduce((sum, location) => sum + location.quantity, 0)
@@ -186,7 +194,7 @@ export const InventoryWorkspace = ({ session, permissions, onSessionExpired }: I
       && (categoryFilter === 'all' || item.category === categoryFilter)
       && (stockFilter === 'all' || item.stock.label === stockFilter)
       && (cabinetFilter === 'all' || item.locations.some((location: any) => String(location.cabinet.id) === cabinetFilter))
-  })
+  }).sort(compareItems)
   const visibleLocations = locations.filter(location => {
     const text = `${cabinetLabel(location.cabinet)} ${rackLabel(location.rack)} ${location.bin.bin_code}`.toLowerCase()
     return (!search || text.includes(search.trim().toLowerCase()))
@@ -517,7 +525,8 @@ function ProductView({ items, onSelect }: { items: any[]; onSelect: (item: any) 
         {items.map(item => {
           const firstLocation = item.locations[0]
           return <TableRow hover={item.transactionReady} key={item.id} aria-disabled={!item.transactionReady}
-            sx={{ opacity: item.transactionReady ? 1 : 0.45 }}>
+            data-out-of-stock={!item.total || undefined}
+            sx={{ opacity: !item.transactionReady ? 0.45 : item.total ? 1 : 0.6, bgcolor: item.total ? undefined : 'action.hover' }}>
             <TableCell data-label={uiText("Sản phẩm")} className="inventory-product-cell">
               <Typography className="inventory-product-name">{item.item_name}</Typography>
               <Typography variant="caption">{localeText("SKU")}{" "}{item.item_code}{item.barcode || item.item_barcode ? uiText(" · Mã vạch {0}", (item.barcode || item.item_barcode)) : ''}</Typography>

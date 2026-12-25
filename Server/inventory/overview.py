@@ -61,7 +61,8 @@ def projection(scopes):
         return None
     locations = []
     conflicts = {str(p.payload.get('location_id')) for p in PhysicalTransaction.objects.filter(device__device_type__in=domains, status='CONFLICT')}
-    for b in Bin.objects.filter(shelf__rack__cabinet__domain__in=domains).select_related('shelf__rack__cabinet__device', 'shelf__rack__rackstatus'):
+    for b in Bin.objects.filter(shelf__rack__cabinet__domain__in=domains).select_related('shelf__rack__cabinet__device', 'shelf__rack__rackstatus').order_by(
+            'shelf__rack__cabinet__domain', 'shelf__rack__cabinet__cabinet_index', 'shelf__rack__rack_index', 'shelf__code', 'code'):
         r, c = b.shelf.rack, b.shelf.rack.cabinet
         telemetry = getattr(r, 'rackstatus', None)
         v = telemetry.values if telemetry else {}

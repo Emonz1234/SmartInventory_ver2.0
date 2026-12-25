@@ -20,6 +20,21 @@ const groups = (rows, field) =>
     {},
   );
 
+// An emptied location keeps its stock row with quantity 0; it no longer holds the product.
+export const stockedLocations = (product) =>
+  (product.locations || []).filter((l) => l.quantity !== 0);
+// Default order: out-of-stock last, then source, cabinet and rack of the first stocked location.
+const compareProducts = (a, b) => {
+  const [x, y] = [a, b].map((p) => stockedLocations(p)[0] || {});
+  return (
+    (a.quantity === 0) - (b.quantity === 0) ||
+    (a.source_type === "SIMULATION") - (b.source_type === "SIMULATION") ||
+    (x.cabinet_index ?? 0) - (y.cabinet_index ?? 0) ||
+    (x.rack_index ?? 0) - (y.rack_index ?? 0) ||
+    String(a.name ?? "").localeCompare(String(b.name ?? ""), undefined, { numeric: true })
+  );
+};
+
 export default function Inventory({
   api,
   source,
@@ -212,11 +227,7 @@ export default function Inventory({
               })) * productSort.direction
         );
       })
-    : [...products].sort(
-        (a, b) =>
-          (a.source_type === "SIMULATION" ? 1 : 0) -
-          (b.source_type === "SIMULATION" ? 1 : 0),
-      );
+    : [...products].sort(compareProducts);
   const currentProductPage = Math.min(
     productPage,
     Math.max(0, Math.ceil(products.length / PAGE_SIZE) - 1),
@@ -489,10 +500,12 @@ export default function Inventory({
               <tbody>
                 {sortedProducts
                   .slice(currentProductPage * PAGE_SIZE, (currentProductPage + 1) * PAGE_SIZE)
-                  .map((p, rowIndex) => (
+                  .map((p, rowIndex) => {
+                    const places = stockedLocations(p);
+                    return (
                     <tr
                       style={{ opacity: p.is_active === false ? 0.5 : 1 }}
-                      className="inv-product-row"
+                      className={`inv-product-row${p.quantity === 0 ? " is-out-of-stock" : ""}`}
                       key={p.id + p.source_type}
                       data-testid={"product-" + p.sku + "-" + p.source_type}
                     >
@@ -561,14 +574,14 @@ export default function Inventory({
                       >
                         <div className="table-cell-stack">
                           <span>
-                            {p.locations[0]?.cabinet ||
+                            {places[0]?.cabinet ||
                               uiText("Chưa có vị trí")}
                           </span>
-                          {p.locations.length > 0 && (
+                          {places.length > 0 && (
                             <small className="muted">
-                              {p.locations[0]?.rack || "—"}
-                              {p.locations.length > 1
-                                ? ` ${uiText("inventoryTable.moreLocations", p.locations.length - 1)}`
+                              {places[0]?.rack || "—"}
+                              {places.length > 1
+                                ? ` ${uiText("inventoryTable.moreLocations", places.length - 1)}`
                                 : ""}
                             </small>
                           )}
@@ -607,7 +620,8 @@ export default function Inventory({
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
               </tbody>
             </table>
           </div>

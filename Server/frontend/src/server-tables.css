@@ -246,6 +246,12 @@
 .operator-navigation .inventory-product-table .inv-product-row:hover {
   background: var(--color-hover);
 }
+.operator-navigation .inventory-product-table .inv-product-row.is-out-of-stock {
+  background: var(--color-hover);
+}
+.operator-navigation .inventory-product-table .is-out-of-stock > td:not(:last-child) {
+  opacity: 0.6;
+}
 .operator-navigation .inventory-product-table .inv-product-row > td {
   display: table-cell;
   max-width: none;

@@ -1,5 +1,6 @@
 import React from "react";
 import { t, fieldText, formatNumber, useLanguage } from "./i18n";
+import { stockedLocations } from "./Inventory.jsx";
 import { Modal, StatusBadge, TableDateTime, TechnicalDetails } from "./ui.jsx";
 
 const present = (value) =>
@@ -21,6 +22,7 @@ function Field({ label, children }) {
 
 export default function InventoryProductDetails({ product, onClose }) {
   useLanguage();
+  const places = product ? stockedLocations(product) : [];
   const timeFields = product
     ? [
         ...new Set([
@@ -128,9 +130,9 @@ export default function InventoryProductDetails({ product, onClose }) {
               aria-label={t("inventoryDetails.locations")}
             >
               <h3>{t("inventoryDetails.locations")}</h3>
-              {product.locations?.length ? (
+              {places.length ? (
                 <div className="product-modal-location-grid">
-                  {product.locations.map((location, index) => (
+                  {places.map((location, index) => (
                     <article
                       key={`${location.id ?? index}:${location.source_type}`}
                     >

@@ -31,13 +31,16 @@ const roles = { Admin: [...common, ...technical, ...stock, 'user.view', 'user.ma
         localStorage.setItem('smartInventory.language', 'en');
         sessionStorage.setItem('server.navigation', JSON.stringify({ page: 'Users', filters: {} }));
       });
+      const product = (name, quantity, rack_index) => ({ id: name, name, sku: name, barcode: '', category: 'Parts', unit: 'pcs', is_active: true, source_type: 'REAL', quantity, available_quantity: quantity,
+        stock_status: quantity ? 'Normal' : 'Out of Stock', sync_status: 'Synced', locations: [{ id: rack_index, cabinet: 'Cabinet 1', cabinet_index: 1, rack: `Rack ${rack_index}`, rack_index, quantity, source_type: 'REAL', status: 'AVAILABLE' }] });
+      const products = [product('Empty', 0, 1), product('Bolt', 5, 3), product('Washer', 5, 2)];
       await page.route('**/api/**', async route => {
         const url = new URL(route.request().url()), endpoint = url.pathname.slice(5);
         reads.push(endpoint);
         let json = [];
         if (endpoint === 'session') json = { authenticated: true, username: startingRole.toLowerCase(), role, grants: Object.fromEntries(roles[role].map(p => [p, ['ALL']])) };
         if (endpoint === 'dashboard') json = { ipcs: 1, online: 1, cabinet_groups: 1, racks: 6, active_alarms: 1, quantity_by_source: {}, environment: [] };
-        if (endpoint === 'inventory-overview') json = { products: [], locations: [], transactions: [], devices: [], pending_sync: 0 };
+        if (endpoint === 'inventory-overview') json = { products, locations: [], transactions: [], devices: [], pending_sync: 0 };
         if (endpoint === 'environment') json = [{ id: 1, device_id: 'IPC01', rack_id: 1, source_type: 'REAL', values: { temperature: 55, humidity: 90 }, current_thresholds: { temperature: 50, humidity: 85 }, created_at: '2026-10-14T00:00:00Z' }];
         if (endpoint === 'alarms') json = [{ id: 1, code: 'temperature', source_type: 'REAL', active: true, severity: 'warning', device_id: 'IPC01', rack_id: 1, created_at: '2026-10-14T00:00:00Z' }];
         if (endpoint === 'permissions') json = { permissions: roles.Admin, business_roles: { Operator: roles.Operator, Storekeeper: roles.Storekeeper }, required: ['environment.view', 'alarm.view'] };
@@ -63,6 +66,16 @@ const roles = { Admin: [...common, ...technical, ...stock, 'user.view', 'user.ma
         await page.getByRole('heading', { name: /Roles.*Permissions/i }).waitFor();
         assert.equal(await page.getByRole('button', { name: 'Create role', exact: true }).count(), 1);
       }
+      if (startingRole === 'Admin') {
+        await openGroup('Inventory');
+        await nav.getByRole('button', { name: 'Products', exact: true }).click();
+        const rows = page.locator('.inv-product-row');
+        await rows.first().waitFor();
+        assert.deepEqual(await rows.locator('.product-name-link').allInnerTexts(), ['Washer', 'Bolt', 'Empty'], 'cabinet, rack, then out of stock');
+        assert.match(await rows.last().innerText(), /No locations yet/);
+        assert(Number(await rows.last().locator('td').first().evaluate(cell => getComputedStyle(cell).opacity)) < 1, 'out-of-stock rows are dimmed');
+        if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+      }
       await openGroup('Environment');
       await nav.getByRole('button', { name: 'Environment overview', exact: true }).click();
       await page.locator('.environment-kpis').waitFor();
@@ -85,7 +98,7 @@ const roles = { Admin: [...common, ...technical, ...stock, 'user.view', 'user.ma
       assert.deepEqual(errors, []);
       await page.close();
     }
-    console.log('PASS: all three roles, environment/alerts, forbidden persisted page, fixed roles UI, role change in active session');
+    console.log('PASS: all three roles, default product order, environment/alerts, forbidden persisted page, fixed roles UI, role change in active session');
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));

@@ -35,7 +35,7 @@ def cabinet_is_active(latest_telemetry):
 
 @router.get("/cabinets")
 def list_cabinets(db: Session = Depends(get_db), request: Request = None):
-    cabinets = db.query(Cabinet).all()
+    cabinets = db.query(Cabinet).order_by(Cabinet.cabinet_index, Cabinet.id).all()
     result = []
     for cabinet in cabinets:
         rack_count = db.query(func.count(Rack.id)).filter(Rack.cabinet_id == cabinet.id).scalar() or 0
@@ -118,7 +118,7 @@ def get_cabinet_racks(cabinet_id: int, db: Session = Depends(get_db), request: R
     if cabinet is None:
         raise HTTPException(status_code=404, detail="Cabinet not found")
 
-    racks = db.query(Rack).filter(Rack.cabinet_id == cabinet_id).all()
+    racks = db.query(Rack).filter(Rack.cabinet_id == cabinet_id).order_by(Rack.rack_index, Rack.id).all()
     result = []
     for rack in racks:
         latest_op = db.query(OperationSnapshot).filter(OperationSnapshot.rack_id == rack.id).order_by(OperationSnapshot.created_at.desc()).first()
