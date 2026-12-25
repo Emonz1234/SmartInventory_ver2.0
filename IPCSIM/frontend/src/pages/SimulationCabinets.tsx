@@ -1,7 +1,6 @@
 import { t as localeTemplate } from "../i18n";
 import { t as sharedText, getLanguage, useLanguage } from '../i18n';
-import { useState } from 'react'
-import { Box, Card, CardContent, Grid, Typography, Button, Stack, Chip, FormControl, InputLabel, Select, MenuItem, Skeleton, Alert } from '@mui/material'
+import { Box, Card, CardContent, Grid, Typography, Button, Stack, Chip, Skeleton, Alert } from '@mui/material'
 import { ArrowForward, StorageOutlined, CheckCircleOutline, ViewModuleOutlined, Refresh } from '@mui/icons-material'
 import { Link as RouterLink } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -24,7 +23,6 @@ const uiText = (value: string, ...args: any[]) => {
 
 export const SimulationCabinets = () => {
   useLanguage();
-  const [selectedGroup, setSelectedGroup] = useState(0)
   const q = useQuery({
     queryKey: ['cabinets', 'list'],
     queryFn: async () => (await cabinetAPI.list()).data,
@@ -38,31 +36,16 @@ export const SimulationCabinets = () => {
     return Number(codeNumber || nameNumber || cabinet.id)
   }
   const cabinets: any[] = [...(q.data ?? [])].sort((a,b) => cabinetNumber(a) - cabinetNumber(b) || Number(a.id) - Number(b.id))
-  const groupOf = (cabinet: any) => Math.max(0, Math.floor((cabinetNumber(cabinet) - 1) / 6))
-  const groups = [...new Set(cabinets.map(groupOf))]
-  const currentGroup = groups.includes(selectedGroup) ? selectedGroup : groups[0] ?? 0
-  const visibleCabinets = cabinets.filter(cabinet => groupOf(cabinet) === currentGroup)
-  const groupLabel = (group: number) => localeTemplate("Cabinet {0} – {1}", String(group * 6 + 1).padStart(2, '0'), String(group * 6 + 6).padStart(2, '0'))
   const totalRacks = cabinets.reduce((total, cabinet) => total + (cabinet.rack_count || 0), 0)
   const onlineCabinets = cabinets.filter(cabinet => String(cabinet.status || '').toLowerCase() === 'active').length
   return <Box>
-    <PageHeader title={uiText("Tủ & rack")} description={uiText("Theo dõi các nhóm tủ và mở chi tiết để thao tác rack, điều khiển đèn hoặc thông gió.")} action={<Button variant="outlined" startIcon={<Refresh />} disabled={q.isFetching} onClick={() => void q.refetch()}>{uiText("Làm mới")}</Button>} />
+    <PageHeader title={uiText("Tủ & rack")} description={uiText("Xem trạng thái từng tủ. Mở chi tiết để mở, đóng rack hoặc thông gió.")} action={<Button variant="outlined" startIcon={<Refresh />} disabled={q.isFetching} onClick={() => void q.refetch()}>{uiText("Làm mới")}</Button>} />
     <Grid container spacing={1.5} sx={{ mb: 2 }}>{[
-      { label: 'Nhóm tủ', value: cabinets.length, icon: StorageOutlined, color: '#087c78' },
+      { label: 'Số tủ', value: cabinets.length, icon: StorageOutlined, color: '#087c78' },
       { label: 'Tổng số rack', value: totalRacks, icon: ViewModuleOutlined, color: '#3274ad' },
-      { label: 'Nhóm tủ hoạt động', value: onlineCabinets, icon: CheckCircleOutline, color: '#16846b' }
+      { label: 'Tủ đang hoạt động', value: onlineCabinets, icon: CheckCircleOutline, color: '#16846b' }
     ].map(metric => <Grid item xs={12} sm={4} key={metric.label}><Card><CardContent sx={{ p: 2 }}><Stack direction="row" justifyContent="space-between" alignItems="center"><Box sx={{display:'flex',alignItems:'center',gap:2}}><Typography variant="body2" color="text.secondary">{uiText(metric.label)}</Typography><Typography variant="h5" fontWeight={750}>{q.isLoading || q.isError ? '—' : metric.value}</Typography></Box><Box sx={{ display: 'flex', p: 1, borderRadius: 2, color: metric.color, bgcolor: metric.color + '12' }}><metric.icon /></Box></Stack></CardContent></Card></Grid>)}</Grid>
-    <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" useFlexGap spacing={1.5} sx={{ mb: 1.5 }}>
-      <Typography variant="h6" fontWeight={700}>{uiText('Danh s\u00e1ch nh\u00f3m t\u1ee7')}</Typography>
-      {!q.isLoading && !q.isError && <Chip size="small" label={uiText('{0} / {1} nh\u00f3m t\u1ee7', visibleCabinets.length, cabinets.length)} variant="outlined" />}
-      <FormControl size="small" sx={{ minWidth: 220, maxWidth: '100%' }}>
-        <InputLabel id="cabinet-group-filter-label">{uiText('Nh\u00f3m t\u1ee7')}</InputLabel>
-        <Select labelId="cabinet-group-filter-label" value={currentGroup} label={uiText('Nh\u00f3m t\u1ee7')} onChange={event => setSelectedGroup(Number(event.target.value))} disabled={q.isLoading || q.isError || !groups.length}>
-          {(groups.length ? groups : [0]).map(group => <MenuItem key={group} value={group}>{groupLabel(group)}</MenuItem>)}
-        </Select>
-      </FormControl>
-    </Stack>
-    {q.isLoading ? <Grid container spacing={1.5}>{Array.from({ length: 6 }, (_, index) => <Grid item xs={12} sm={6} lg={4} key={index}><Skeleton variant="rounded" height={160} /></Grid>)}</Grid> : q.isError ? <Alert severity="error">{uiText("Không tải được danh sách tủ. Vui lòng thử làm mới.")}</Alert> : visibleCabinets.length === 0 ? <Card><EmptyState text={uiText("Chưa có nhóm tủ phù hợp")} /></Card> : <Grid container spacing={1.75}>{visibleCabinets.map(cabinet => {
+    {q.isLoading ? <Grid container spacing={1.5}>{Array.from({ length: 8 }, (_, index) => <Grid item xs={12} sm={6} md={4} lg={3} key={index}><Skeleton variant="rounded" height={130} /></Grid>)}</Grid> : q.isError ? <Alert severity="error">{uiText("Không tải được danh sách tủ. Vui lòng thử làm mới.")}</Alert> : cabinets.length === 0 ? <Card><EmptyState text="No cabinets available" hint="Chờ máy chủ đồng bộ danh mục tủ về thiết bị." /></Card> : <Grid container spacing={1.75}>{cabinets.map(cabinet => {
       const name = cabinet.cabinet_name || cabinet.cabinet_code || uiText("Tủ {0}", cabinet.id)
       const code = cabinet.cabinet_code || cabinet.code || `CB-${cabinet.id}`
       const status = String(cabinet.status || '').toLowerCase()
@@ -76,15 +59,16 @@ export const SimulationCabinets = () => {
       const hasRack = Number.isInteger(rackAddress) && rackAddress > 0
       const hasPosition = typeof fault?.current_position === 'number' && Number.isFinite(fault.current_position) && typeof fault?.target_position === 'number' && Number.isFinite(fault.target_position)
       const badgeColor = disconnected ? 'warning' : physicalFault ? mechanical.system_state === 'RECOVERING' ? 'warning' : 'error' : isActive ? 'success' : 'default'
-      return <Grid item xs={12} sm={6} lg={4} key={cabinet.id}><Card aria-disabled={!isActive} data-cabinet-id={cabinet.id} sx={{height:'100%',borderColor:disconnected ? 'warning.light' : 'divider'}}>
-        <CardContent sx={{p:2}}>
+      return <Grid item xs={12} sm={6} md={4} lg={3} key={cabinet.id}><Card aria-disabled={!isActive} data-cabinet-id={cabinet.id} sx={{height:'100%',borderColor:disconnected ? 'warning.light' : 'divider'}}>
+        <CardContent sx={{p:1.75}}>
           <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
-            <Box sx={{minWidth:0}}><Typography variant="h6" fontWeight={750} sx={{fontSize:19,overflowWrap:'anywhere'}}>{name}</Typography><Typography variant="body2" color="text.secondary">{code}</Typography></Box>
+            <Box sx={{minWidth:0}}><Typography variant="h6" fontWeight={750} sx={{fontSize:17,overflowWrap:'anywhere'}}>{name}</Typography><Typography variant="body2" color="text.secondary">{code}</Typography></Box>
             <Chip size="small" variant="outlined" color={badgeColor} label={uiText(disconnected ? 'Offline' : statusLabel)} sx={{flexShrink:0,maxWidth:'48%',height:'auto','& .MuiChip-label':{whiteSpace:'normal',py:0.5}}} />
           </Stack>
-          <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1} sx={{mt:2}}><Stack direction="row" spacing={0.75} alignItems="center"><ViewModuleOutlined color="action" fontSize="small" /><Typography fontWeight={650}>{cabinet.rack_count || 0} {uiText('rack')}</Typography></Stack>
-            {isActive ? <Button component={RouterLink} to={`/cabinets/${cabinet.id}`} variant="outlined" endIcon={<ArrowForward />}>{uiText('Mở chi tiết tủ')}</Button> : <Button disabled variant="outlined" endIcon={<ArrowForward />}>{uiText('Mở chi tiết tủ')}</Button>}
+          <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1} sx={{mt:1}}><Stack direction="row" spacing={0.75} alignItems="center"><ViewModuleOutlined color="action" fontSize="small" /><Typography fontWeight={650}>{uiText('{0} racks', cabinet.rack_count || 0)}</Typography></Stack>
+            {isActive ? <Button component={RouterLink} to={`/cabinets/${cabinet.id}`} variant="outlined" endIcon={<ArrowForward />}>{uiText('Details')}</Button> : <Button disabled variant="outlined" endIcon={<ArrowForward />}>{uiText('Details')}</Button>}
           </Stack>
+          {!isActive && <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>{uiText('Cabinet inactive. Controls are unavailable.')}</Typography>}
           {physicalFault && <Box component="details" sx={{mt:1.5,fontSize:14}}><Box component="summary" sx={{cursor:'pointer',color:badgeColor === 'error' ? 'error.main' : 'warning.dark'}}>{uiText('Fault details')}</Box><Stack spacing={0.5} sx={{mt:0.75}}>
             <Typography variant="body2">{hasRack ? localeTemplate("Rack {0} · ", (rackAddress-1)%6+1) : ''}{uiText(fault.error_code || mechanical.system_state)}</Typography>
             {hasPosition && <Typography variant="body2" color="text.secondary">{fault.current_position} → {fault.target_position} mm</Typography>}
@@ -92,6 +76,5 @@ export const SimulationCabinets = () => {
         </CardContent>
       </Card></Grid>
     })}</Grid>}
-    <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 2 }}>{uiText("Trạng thái cập nhật mỗi 2 giây. Các thao tác thiết bị thực hiện trong chi tiết tủ.")}</Typography>
   </Box>
 }

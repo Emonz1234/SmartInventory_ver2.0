@@ -1406,8 +1406,8 @@
     "The command will be sent to every rack in this cabinet ("
   ],
   "ventilate all {0} racks in this cabinet": [
-    "thông gió cả {0} rack trong tủ này",
-    "ventilate all {0} racks in this cabinet"
+    "Thông gió cả {0} rack trong tủ này",
+    "Ventilate all {0} racks in this cabinet"
   ],
   "The": [
     "Lệnh",
@@ -2494,8 +2494,8 @@
     "The cabinet is no longer active. Select a location in an active cabinet."
   ],
   "Tài khoản không có quyền inventory.move.": [
-    "Tài khoản không có quyền inventory.move.",
-    "This account does not have inventory.move permission."
+    "Tài khoản không có quyền nhập, xuất hàng.",
+    "This account cannot put or pick stock."
   ],
   "Serial offline. Không thể gửi lệnh tới rack.": [
     "Serial offline. Không thể gửi lệnh tới rack.",

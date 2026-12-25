@@ -103,7 +103,7 @@ export const InventoryWorkspace = ({ session, permissions, onSessionExpired }: I
   const [cabinetFilter, setCabinetFilter] = useState('all')
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [stockFilter, setStockFilter] = useState('all')
-  const [filtersOpen, setFiltersOpen] = useState(true)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [selectedItem, setSelectedItem] = useState<any | null>(null)
   const [operationItem, setOperationItem] = useState<any | null>(null)
   const [operationKind, setOperationKind] = useState<OperationKind>('PICK')
@@ -177,6 +177,9 @@ export const InventoryWorkspace = ({ session, permissions, onSessionExpired }: I
   }), [items, locations, stockByItemBin, cabinetById, physicalFault, liveHealth.isError])
   const categories = Array.from(new Set(items.map(item => item.category).filter(Boolean)))
   const selectedTransactionReady = itemRows.some(item => item.id === selectedItem?.id && item.transactionReady)
+  const transactionBlockedReason = !selectedItem || selectedTransactionReady ? '' : physicalFault ? 'Thiết bị đang có lỗi. Xử lý tại trang Sự cố & bảo trì trước khi nhập, xuất hàng.'
+    : liveHealth.isError ? 'Mất liên lạc với IPC. Kiểm tra kết nối rồi thử lại.'
+      : 'Chưa có tủ sẵn sàng. Kiểm tra kết nối thiết bị hoặc chờ lệnh hiện tại hoàn tất.'
   const visibleItems = itemRows.filter(item => {
     const text = `${item.item_name} ${item.item_code} ${item.barcode || item.item_barcode || ''}`.toLowerCase()
     return (!search || text.includes(search.trim().toLowerCase()))
@@ -341,6 +344,7 @@ export const InventoryWorkspace = ({ session, permissions, onSessionExpired }: I
   const nextPlanStep = operationPlan[planIndex + 1]
   const canKeepOpen = !nextPlanStep || Number(currentPlanStep?.location.rack.id) === Number(nextPlanStep.location.rack.id)
 
+  const extraFilters = Number(categoryFilter !== 'all') + Number(stockFilter !== 'all')
   const pageFilterKey = JSON.stringify([view, search, cabinetFilter, categoryFilter, stockFilter])
   const paging = useTablePage(visibleItems.length, pageFilterKey)
   const locationCabinets = cabinets.filter(cabinet => (cabinetFilter === 'all' || String(cabinet.id) === cabinetFilter)
@@ -358,7 +362,7 @@ export const InventoryWorkspace = ({ session, permissions, onSessionExpired }: I
         label={localeTemplate("Cabinet {0} · {1} · Rack {2}", String(entry.cabinet_index).padStart(2, '0'), entry.online && !liveHealth.isError ? entry.system_state : uiText('Unknown status'), (entry.active_rack-1)%6+1)} />)}
     </Stack>}
     <Box className="inventory-summary" aria-label={uiText("Tổng quan kho hàng")}>
-      <SummaryMetric label={uiText("Loại sản phẩm")} value={inventoryQuery.isLoading || inventoryQuery.isError ? '—' : itemRows.length} icon={<Inventory2 />} />
+      <SummaryMetric label={uiText("Số loại sản phẩm")} value={inventoryQuery.isLoading || inventoryQuery.isError ? '—' : itemRows.length} icon={<Inventory2 />} />
       <SummaryMetric label={uiText("Tổng số lượng")} value={inventoryQuery.isLoading || inventoryQuery.isError ? '—' : totalQuantity} icon={<ScaleOutlined />} />
       <SummaryMetric label={uiText("Sản phẩm sắp hết")} value={inventoryQuery.isLoading || inventoryQuery.isError ? '—' : lowStockCount} icon={<WarningAmberOutlined />} />
       <SummaryMetric label={uiText("Vị trí lưu trữ")} value={inventoryQuery.isLoading || inventoryQuery.isError ? '—' : locations.length} icon={<LocationOn />} />
@@ -376,29 +380,26 @@ export const InventoryWorkspace = ({ session, permissions, onSessionExpired }: I
         <FormControl className="inventory-cabinet-filter" size="small"><InputLabel>{uiText("Nhóm tủ")}</InputLabel><Select value={cabinetFilter} label={uiText("Nhóm tủ")} onChange={event => { setCabinetFilter(event.target.value) }}><MenuItem value="all">{uiText("Tất cả tủ")}</MenuItem>{cabinets.map((cabinet: any) => <MenuItem key={cabinet.id} value={String(cabinet.id)}>{cabinetLabel(cabinet)}</MenuItem>)}</Select></FormControl>
         <ToggleButtonGroup className="inventory-view-toggle" exclusive value={view} onChange={(_, value: ViewMode | null) => { if (value && value !== view) { setView(value); setSearch('') } }} size="small" aria-label={uiText("Chế độ xem kho")}>
           <ToggleButton value="product">{uiText("Sản phẩm")}</ToggleButton>
-          <ToggleButton value="location">{uiText("Vị trí")}</ToggleButton>
+          <ToggleButton value="location">{uiText("Location")}</ToggleButton>
         </ToggleButtonGroup>
-        {view === 'product' && <Button className="inventory-filter-toggle" size="small" variant="outlined" startIcon={<Tune />} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(value => !value)}>{uiText("Bộ lọc")}</Button>}
-        {view === 'location' && <Button size="small" onClick={() => { setSearch(''); setCabinetFilter('all') }}>{uiText('Clear filters')}</Button>}
+        {view === 'product' && <Button className="inventory-filter-toggle" size="small" variant="outlined" startIcon={<Tune />} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(value => !value)}>{uiText("Bộ lọc")}{extraFilters ? ` · ${extraFilters}` : ''}</Button>}
+        {(!!search || cabinetFilter !== 'all' || view === 'product' && extraFilters > 0) && <Button size="small" onClick={() => { setSearch(''); setCabinetFilter('all'); setCategoryFilter('all'); setStockFilter('all') }}>{uiText("Xóa bộ lọc")}</Button>}
       </Box>
       {filtersOpen && view === 'product' && <Box className="inventory-filters">
         <FormControl size="small"><InputLabel>{uiText("Danh mục")}</InputLabel><Select value={categoryFilter} label={uiText("Danh mục")} onChange={event => setCategoryFilter(event.target.value)}><MenuItem value="all">{uiText("Tất cả danh mục")}</MenuItem>{categories.map(category => <MenuItem key={category} value={category}>{category}</MenuItem>)}</Select></FormControl>
         <FormControl size="small"><InputLabel>{uiText("Tồn kho")}</InputLabel><Select value={stockFilter} label={uiText("Tồn kho")} onChange={event => setStockFilter(event.target.value)}><MenuItem value="all">{uiText("Tất cả trạng thái")}</MenuItem><MenuItem value="Available">{uiText("Còn hàng")}</MenuItem><MenuItem value="Low stock">{uiText("Sắp hết hàng")}</MenuItem><MenuItem value="Out of stock">{uiText("Hết hàng")}</MenuItem></Select></FormControl>
       </Box>}
-      {view === 'product' && <><Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} spacing={1} sx={{ mt: 1.5 }}>
-        <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap"><Chip size="small" label={inventoryQuery.isLoading || inventoryQuery.isError ? uiText('Kết nối: chưa xác định') : health.server_online ? uiText('Server online') : uiText('Server offline')} color={health.server_online ? 'success' : 'default'} variant="outlined" /><Chip size="small" label={pendingTransactions ? uiText("{0} giao dịch chờ", pendingTransactions) : uiText('Không có giao dịch chờ')} color={pendingTransactions ? 'warning' : 'default'} variant="outlined" /></Stack>
-        <Button size="small" onClick={() => { setSearch(''); setCabinetFilter('all'); setCategoryFilter('all'); setStockFilter('all') }}>{uiText("Xóa bộ lọc")}</Button>
-      </Stack></>}
     </Paper>
 
-    {!health.server_online && <Alert className="inventory-alert" severity="info">{uiText("Máy chủ mất kết nối · Vận hành tại thiết bị")} {health.local_operation_available ? uiText('available') : uiText('unavailable')} · {pendingTransactions} {uiText("giao dịch chờ đồng bộ")}</Alert>}
+    {inventoryQuery.data && !health.server_online && <Alert className="inventory-alert" severity="info">{uiText("Máy chủ mất kết nối · Vận hành tại thiết bị")} {health.local_operation_available ? uiText('available') : uiText('unavailable')} · {pendingTransactions} {uiText("giao dịch chờ đồng bộ")}</Alert>}
     {error && <Alert className="inventory-alert" severity="error" onClose={() => setError('')}>{errorText(error)}</Alert>}
     {notice && <Alert className="inventory-alert" severity="success" onClose={() => setNotice('')}>{uiText(notice)}</Alert>}
     {inventoryQuery.isError && <Alert className="inventory-alert" severity="error" action={<Button color="inherit" size="small" onClick={() => void inventoryQuery.refetch()}>{uiText("Thử lại")}</Button>}>{uiText("Không tải được dữ liệu kho hàng hoặc cấu trúc tủ. Vui lòng thử lại.")}</Alert>}
 
-    <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" useFlexGap spacing={1}><Typography variant="h6" fontWeight={700}>{view === 'product' ? uiText('Danh sách sản phẩm') : uiText('Vị trí trong kho')}</Typography><Chip size="small" variant="outlined" label={view === 'product' ? uiText("{0} sản phẩm", visibleItems.length) : uiText("{0} vị trí", visibleLocations.length)} />{view === 'location' && <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap"><Chip size="small" label={inventoryQuery.isLoading || inventoryQuery.isError ? uiText('Kết nối: chưa xác định') : health.server_online ? uiText('Server online') : uiText('Server offline')} color={health.server_online ? 'success' : 'default'} variant="outlined" /><Chip size="small" label={pendingTransactions ? uiText("{0} giao dịch chờ", pendingTransactions) : uiText('Không có giao dịch chờ')} color={pendingTransactions ? 'warning' : 'default'} variant="outlined" /></Stack>}{view === 'product' ? <TablePageMenu {...paging.controls} /> : <TablePageMenu {...cabinetPaging.controls} rowsPerPageOptions={[1, 3, 5]} labelRowsPerPage={uiText('Cabinets per page:')} />}</Stack>
+    {(inventoryQuery.data || inventoryQuery.isLoading) && <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" useFlexGap spacing={1}><Typography variant="h6" fontWeight={700}>{view === 'product' ? uiText('Danh sách sản phẩm') : uiText('Vị trí trong kho')}</Typography>{view === 'product' ? <TablePageMenu {...paging.controls} /> : <TablePageMenu {...cabinetPaging.controls} rowsPerPageOptions={[1, 3, 5]} labelRowsPerPage={uiText('Cabinets per page:')} />}</Stack>}
     {inventoryQuery.isLoading
-      ? <Skeleton className="inventory-loading" variant="rounded" height={280} />
+      ? <Paper variant="outlined" sx={{ p: 2 }}>{Array.from({ length: 5 }, (_, index) => <Skeleton key={index} height={44} />)}</Paper>
+      : !inventoryQuery.data ? null
       : view === 'product'
         ? <ProductView items={paging.slice(visibleItems)} onSelect={openItem} />
         : <LocationView cabinets={locationCabinets.filter(cabinet => displayedCabinetIds.has(String(cabinet.id)))} racks={racks} allLocations={visibleLocations} locations={visibleLocations.filter(location => displayedCabinetIds.has(String(location.cabinet.id)))} stockByItemBin={stockByItemBin} items={items} locationName={locationName} onSelect={location => {
@@ -451,6 +452,7 @@ export const InventoryWorkspace = ({ session, permissions, onSessionExpired }: I
         </Box>
         <Box className="inventory-detail-actions">
           {!canOperate && <Typography variant="caption" color="text.secondary">{uiText("Tài khoản không có quyền inventory.move.")}</Typography>}
+          {canOperate && transactionBlockedReason && <Alert severity="warning" sx={{ gridColumn: '1 / -1', flexBasis: '100%' }}>{uiText(transactionBlockedReason)}</Alert>}
           {canOperate && <>
             <Button variant="contained" startIcon={<Remove />} disabled={!selectedTransactionReady || !availableQuantity(selectedItem, cabinetById)} onClick={() => openOperation(selectedItem, 'PICK')}>{uiText("Xuất hàng · PICK")}</Button>
             <Button variant="outlined" startIcon={<Add />} disabled={!selectedTransactionReady || !hasActivePutLocation} onClick={() => openOperation(selectedItem, 'PUT')}>{uiText("Nhập hàng · PUT")}</Button>
@@ -524,7 +526,7 @@ function ProductView({ items, onSelect }: { items: any[]; onSelect: (item: any) 
             <TableCell data-label={uiText("Có thể xuất")} align="right"><Typography className="inventory-quantity-value">{item.available} <small>{(item.unit || '')}</small></Typography></TableCell>
             <TableCell data-label={uiText("Tủ / rack")} className="inventory-product-location">
               {firstLocation
-                ? <><Typography className="inventory-location-path">{cabinetRackLabel(firstLocation)}</Typography><Typography variant="caption">{displayNumber(item.locations.length)} {uiText("vị trí")}</Typography></>
+                ? <><Typography className="inventory-location-path">{cabinetRackLabel(firstLocation)}</Typography>{item.locations.length > 1 && <Typography variant="caption">{displayNumber(item.locations.length)} {uiText("vị trí")}</Typography>}</>
                 : <Typography variant="body2">{uiText("Chưa có vị trí")}</Typography>}
             </TableCell>
             <TableCell data-label={uiText("Trạng thái")}><LocationStatus status={item.stock.label.toUpperCase()} /></TableCell>

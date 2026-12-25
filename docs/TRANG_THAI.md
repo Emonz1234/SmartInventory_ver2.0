@@ -1,6 +1,6 @@
 # Trạng thái dự án
 
-Cập nhật 24/12/2026, nhánh `main`. Sửa file này mỗi khi xong một việc hoặc chốt một quyết định: ghi kết quả hiện tại, xóa dòng không còn đúng, không chép lịch sử. Lịch sử xem `git log`.
+Cập nhật 25/12/2026. Sửa file này mỗi khi xong một việc hoặc chốt một quyết định: ghi kết quả hiện tại, xóa dòng không còn đúng, không chép lịch sử. Lịch sử xem `git log`.
 
 ## Đã chạy được
 
@@ -24,6 +24,9 @@ Chưa kiểm chứng: OPEN và CLOSE trên ESP32 thật; gửi lệnh trong lúc
 |---|---|---|
 | Test `test_process_integration` (chỉ chạy khi bật `MQTT_INTEGRATION=1` với PostgreSQL) viết theo luồng cũ, thao tác tại IPC đi qua lệnh Server | Test không đạt; phần mềm không bị ảnh hưởng | `Server/inventory/test_process_integration.py` |
 | `Outbox`, `Receipt`, `RuntimeEvent`, `EnvironmentStatus` không có bước dọn dữ liệu cũ; đủ 22 nhóm thì mỗi bảng thêm khoảng 13 dòng mỗi giây | Cơ sở dữ liệu lớn dần khi chạy nhiều ngày | `Server/inventory/mqtt.py`, `monitoring.py` |
+| Mở nhiều trang IPC cùng lúc có thể hết kết nối SQLite (`QueuePool limit of size 5 overflow 10 reached`) | Một số yêu cầu đọc bị lỗi. Mới gặp khi chụp ảnh tự động nhiều trang | `ipc_core/app/database/database.py` |
+| Trang Tổng quan và Kho hàng của IPC đếm "sắp hết hàng" theo hai cách: Tổng quan tính cả sản phẩm đã hết, Kho hàng thì không | Hai con số khác nhau với cùng dữ liệu | `ipc_core/operator_projection.py`, `IPCSIM/frontend/src/pages/InventoryWorkspace.tsx` |
+| API lịch sử giao dịch của Server không trả đơn vị tính | Cột số lượng không có đơn vị | `Server/inventory/console.py` |
 
 ## Quyết định đã chốt
 

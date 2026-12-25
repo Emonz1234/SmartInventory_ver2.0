@@ -270,8 +270,8 @@ export function ProductEditor({
           </h3>
           <p className="muted">
             {text(
-              "Thông tin sản phẩm dùng chung cho REAL và SIMULATION. Tồn kho chỉ thay đổi qua giao dịch.",
-              "Product metadata is shared by REAL and SIMULATION. Stock changes only through transactions.",
+              "Thông tin sản phẩm dùng chung cho cả nguồn thực tế và mô phỏng. Tồn kho chỉ thay đổi khi nhập hoặc xuất hàng.",
+              "Product information is shared by the real and simulated sources. Stock changes only when goods are received or issued.",
             )}
           </p>
           <h4>{text("Thông tin cơ bản", "Basic information")}</h4>

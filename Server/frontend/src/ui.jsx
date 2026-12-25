@@ -131,11 +131,14 @@ export function TableDateTime({ value }) {
   );
 }
 
+/** Cabinet names already start with their IPC, so "IPC01 / IPC01 - Group 1" says it twice. */
+export const shortLocation = (value) =>
+  value.replace(/(^|→ )(\S+) \/ (?=\2 - )/g, "$1");
 function TableLocation({ value }) {
   if (typeof value !== "string") return value ?? "—";
   return (
     <span className="table-location">
-      {value.split(/(\s*\/\s*|\s*→\s*)/).map((part, index) =>
+      {shortLocation(value).split(/(\s*\/\s*|\s*→\s*)/).map((part, index) =>
         index % 2 ? (
           <React.Fragment key={index}>
             {part}
@@ -407,6 +410,7 @@ export function ConfirmButton({ message, onClick, children, ...props }) {
 export function Pagination({ page, total, size, onChange }) {
   useLanguage();
   const count = Math.max(1, Math.ceil(total / size));
+  if (count === 1) return null;
   return (
     <div className="pagination">
       <span>
@@ -445,6 +449,7 @@ export function DataTable({
         ? JSON.stringify(value)
         : String(value),
   columnLabels = {},
+  empty = "Chưa có dữ liệu.",
 }) {
   useLanguage();
   const [query, setQuery] = useState(""),
@@ -558,6 +563,7 @@ export function DataTable({
       ? formatNumber(r[c])
       : renderValue(r[c]);
   };
+  if (!rows.length) return <EmptyState>{empty}</EmptyState>;
   return (
     <div className="data-table">
       <FilterBar>

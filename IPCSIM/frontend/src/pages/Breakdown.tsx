@@ -30,7 +30,7 @@ export const Breakdown = ({ session, onSessionExpired }: { session: string; onSe
   const [tab, setTab] = useState(0)
   const [maintenance, setMaintenance] = useState<any>(null)
   const [error, setError] = useState<any>('')
-  const [historyRows, setHistoryRows] = useState(5)
+  const [historyRows, setHistoryRows] = useState(10)
   const inFlight = useRef(false)
   const query = useFaultOverview({ cabinet: cabinet || undefined, rack: rack || undefined, severity: severity || undefined,
     status: status || undefined, hours, search, offset: page * historyRows, limit: historyRows })
@@ -58,10 +58,9 @@ export const Breakdown = ({ session, onSessionExpired }: { session: string; onSe
     } finally { inFlight.current = false; setAcknowledging(null) }
   }
   const select = (label: string, value: string | number, setter: (value:any)=>void, options: [string | number,string][]) =>
-    <TextField select size="small" label={t(label)} value={value} SelectProps={{ displayEmpty:true }} InputLabelProps={{ shrink:true }} onChange={event => change(setter,event.target.value)} sx={{ minWidth: 155 }}>
+    <TextField select size="small" label={t(label)} value={value} SelectProps={{ displayEmpty:true }} InputLabelProps={{ shrink:true }} onChange={event => change(setter,event.target.value)} sx={{ minWidth: 140 }}>
       {options.map(([key,text]) => <MenuItem key={key} value={key}>{text}</MenuItem>)}
     </TextField>
-  const resolved = useFaultOverview({status:'RESOLVED',hours:24,limit:1})
   const matches = (row:any) => (!cabinet || row.cabinet_index === Number(cabinet)) && (!search || `${location(row)} ${row.description || ''} ${(row.codes || []).join(' ')} ${row.common_code || ''}`.toLowerCase().includes(search.toLowerCase()))
   const visibleWarnings = warnings.filter(matches).sort((a,b) => Number(b.active_fault)-Number(a.active_fault) || b.count-a.count || b.last_detected_at-a.last_detected_at)
 
@@ -71,14 +70,18 @@ export const Breakdown = ({ session, onSessionExpired }: { session: string; onSe
     '& .MuiTypography-body2': { fontSize:15, lineHeight:1.5 },
     '& .MuiTypography-caption': { fontSize:14, lineHeight:1.5 },
     '& .MuiChip-root': { fontSize:13, minHeight:28 },
-    '& .MuiButton-root': { fontSize:14, whiteSpace:'nowrap', minWidth:0, minHeight:36 },
+    '& .MuiButton-root': { fontSize:14, whiteSpace:'nowrap', minWidth:0, minHeight:40 },
     '& .MuiTableCell-root': { fontSize:15, lineHeight:1.5 },
     '& .MuiTableCell-head': { fontSize:14, fontWeight:700 },
   }
   return <Stack spacing={1.75} sx={readableUi}>
-    <Box sx={{'& .MuiTypography-overline':{display:'none'},'& h4':{fontSize:28},'& .MuiStack-root':{mb:0}}}><PageHeader title={t('Faults & maintenance')} description={t('Current safety, active faults and racks requiring inspection.')} action={<Button variant="outlined" startIcon={<Refresh />} disabled={query.isFetching} onClick={() => void Promise.all([query.refetch(),resolved.refetch()])}>{t('Refresh')}</Button>} /></Box>
+    <Box sx={{'& .MuiTypography-overline':{display:'none'},'& h4':{fontSize:28},'& .MuiStack-root':{mb:0}}}><PageHeader title={t('Faults & maintenance')} description={t('Current safety, active faults and racks requiring inspection.')} action={<Button variant="outlined" startIcon={<Refresh />} disabled={query.isFetching} onClick={() => void query.refetch()}>{t('Refresh')}</Button>} /></Box>
     <Stack data-testid="fault-safety" direction="row" spacing={1} alignItems="center"><Icon color={tone === 'default' ? 'disabled' : tone} fontSize="small" /><Typography variant="body2" fontWeight={750}>{t(safety)}</Typography></Stack>
-    <Box sx={{display:'grid',gridTemplateColumns:{xs:'repeat(2,1fr)',sm:'repeat(5,1fr)'},gap:1}}>{[[t('Active faults'),summary.active_faults],[t('CRITICAL'),active.filter(row => row.severity === 'CRITICAL').length],[t('WARNING'),active.filter(row => row.severity === 'WARNING').length],[`${t('RESOLVED')} · 24h`,resolved.isError ? null : resolved.data?.history_total],[t('Warning racks'),summary.warning_racks]].map(([label,value]) => <Card key={String(label)}><Box sx={{px:2,py:1.25}}><Typography variant="caption" color="text.secondary">{label}</Typography><Typography fontSize={28} fontWeight={750}>{query.isError || query.isLoading || value == null ? '—' : value}</Typography></Box></Card>)}</Box>
+    <Box sx={{display:'grid',gridTemplateColumns:{xs:'1fr',sm:'repeat(3,1fr)'},gap:1}}>{[
+      [t('Active faults'),summary.active_faults,`${active.filter(row => row.severity === 'CRITICAL').length} ${t('CRITICAL').toLowerCase()} · ${active.filter(row => row.severity === 'WARNING').length} ${t('WARNING').toLowerCase()}`],
+      [t('Faults in last 24 hours'),summary.faults_24h,summary.most_affected_rack ? `${t('Most affected rack')}: ${location(summary.most_affected_rack)} · ${summary.most_affected_rack.count}` : ''],
+      [t('Rack cần kiểm tra'),summary.warning_racks,t('Repeated-fault policy: {0} occurrences per rack within {1} minutes.',data.config?.threshold ?? '—',data.config?.window_minutes ?? '—')]
+    ].map(([label,value,note]) => {const known = !query.isError && !query.isLoading && value != null;return <Card key={String(label)}><Box sx={{px:2,py:1}}><Stack direction="row" spacing={1.5} alignItems="baseline" justifyContent="space-between"><Typography variant="body2" color="text.secondary">{label}</Typography><Typography fontSize={26} lineHeight={1.3} fontWeight={750}>{known ? value : '—'}</Typography></Stack>{known && !!note && <Typography variant="caption" color="text.secondary">{note}</Typography>}</Box></Card>})}</Box>
     {query.isError && <Alert severity="error">{t('Fault data could not be loaded. Refresh to confirm current safety.')}</Alert>}
     {!!data.recovery_pending?.length && <Alert severity="warning"><Stack spacing={0.5}>
       <span>{t('Faults cleared. The operation remains paused until the operator confirms recovery.')}</span>
@@ -101,18 +104,17 @@ export const Breakdown = ({ session, onSessionExpired }: { session: string; onSe
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
         {select('Rack',rack,setRack,[['',t('All racks')],...racks.filter(row => !cabinet || row.cabinet_index === Number(cabinet)).map(row => [String(row.address),location(row)] as [string,string])])}
         {select('Severity',severity,setSeverity,[['',t('All severities')],...['INFO','WARNING','ERROR','CRITICAL'].map(value => [value,t(value)] as [string,string])])}
-        <Button size="small" variant={status === 'RESOLVED' ? 'contained' : 'outlined'} onClick={() => change(setStatus,status === 'RESOLVED' ? '' : 'RESOLVED')}>{t('RESOLVED')}</Button>
         {select('Status',status,setStatus,[['',t('All statuses')],...['ACTIVE','RESOLVED'].map(value => [value,t(value)] as [string,string])])}
         {select('Time range',hours,value => setHours(Number(value)),[1,24,168,720].map(value => [value,t('Last {0} hours',value)]))}
         <TextField size="small" label={t('Search error code')} value={search} onChange={event => change(setSearch,event.target.value)} />
-        <Button onClick={() => {setCabinet('');setRack('');setSeverity('');setStatus('');setHours(24);setSearch('');setPage(0)}}>{t('Clear filters')}</Button>
+        {(!!cabinet || !!rack || !!severity || !!status || hours !== 24 || !!search) && <Button onClick={() => {setCabinet('');setRack('');setSeverity('');setStatus('');setHours(24);setSearch('');setPage(0)}}>{t('Clear filters')}</Button>}
       </Stack>
       <TableContainer><Table stickyHeader size="small" aria-label={t('Fault history')}><TableHead><TableRow>{['Time','Severity','Cabinet / Rack','Fault','Status','Duration','Details'].map(label => <TableCell key={label}>{t(label)}</TableCell>)}</TableRow></TableHead><TableBody>
         {(data.history || []).map((fault:any) => <TableRow hover key={fault.id} sx={{ opacity:fault.status === 'RESOLVED' ? 0.7 : 1 }}><TableCell>{date(fault.detected_at)}</TableCell><TableCell><Chip size="small" label={t(fault.severity)} color={severityColor(fault.severity)} /></TableCell><TableCell>{location(fault)}</TableCell><TableCell><Typography variant="body2">{t(fault.description)}</Typography><Typography variant="caption">{fault.error_code}</Typography></TableCell><TableCell><Chip size="small" label={t(fault.status)} color={fault.status === 'ACTIVE' ? 'error' : 'success'} variant="outlined" /></TableCell><TableCell>{duration(fault.duration_seconds)}</TableCell><TableCell><Button size="small" onClick={() => setSelected(fault)}>{t('Details')}</Button></TableCell></TableRow>)}
-        {!data.history?.length && <TableRow><TableCell colSpan={7}>{t('No matching fault occurrences.')}</TableCell></TableRow>}
+        {!data.history?.length && <TableRow><TableCell colSpan={7}>{t(query.isError ? 'Fault data could not be loaded. Refresh to confirm current safety.' : query.isLoading ? 'Đang tải…' : 'No matching fault occurrences.')}</TableCell></TableRow>}
       </TableBody></Table></TableContainer>
     </Stack></CardContent></Card>
-    <Typography variant="caption">{t('Faults in last 24 hours')}: {summary.faults_24h ?? '—'} · {t('Most affected rack')}: {summary.most_affected_rack ? `${location(summary.most_affected_rack)} · ${summary.most_affected_rack.count}` : '—'}</Typography></>}
+    </>}
     <Box component="details"><Box component="summary" sx={{cursor:'pointer',fontSize:14,color:'text.secondary'}}>{t('Cabinet / Rack safety')}</Box><Stack direction="row" flexWrap="wrap" useFlexGap spacing={0.75} sx={{mt:1}}>{racks.filter(row => !cabinet || row.cabinet_index === shownCabinet).map(row => <Chip key={row.address} data-testid={`fault-rack-${row.address}`} size="small" variant="outlined" color={statusColor(row.safety_status)} label={`${location(row)} · ${t(row.safety_status)}`} />)}</Stack></Box>
     <Dialog sx={readableUi} open={!!maintenanceLive} onClose={() => setMaintenance(null)} maxWidth="sm" fullWidth><DialogTitle>{t('Maintenance Attention')}</DialogTitle><DialogContent>{maintenanceLive && <Stack spacing={1.5}>
       <Typography fontWeight={750}>{location(maintenanceLive)}</Typography><Chip size="small" color="warning" label={t(maintenanceLive.maintenance_status)} />
@@ -128,6 +130,6 @@ export const Breakdown = ({ session, onSessionExpired }: { session: string; onSe
         {selectedLive.status === 'ACTIVE' && <Alert severity="warning">{t('Operation blocked until fault is cleared')}</Alert>}
       </>}
     </Stack></DialogContent><DialogActions>{selectedLive?.cabinet_id && operatorCan('cabinet.view', session) && <Button component={Link} to={`/cabinets/${selectedLive.cabinet_id}`}>{t('Inspect cabinet')}</Button>}<Button onClick={() => setSelected(null)}>{t('Close')}</Button></DialogActions></Dialog>
-    <Typography variant="caption" color="text.secondary">{t('Repeated-fault policy: {0} occurrences per rack within {1} minutes.',data.config?.threshold ?? '—',data.config?.window_minutes ?? '—')} {t('Communication loss is not counted as a device fault.')}</Typography>
+    <Typography variant="caption" color="text.secondary">{t('Communication loss is not counted as a device fault.')}</Typography>
   </Stack>
 }

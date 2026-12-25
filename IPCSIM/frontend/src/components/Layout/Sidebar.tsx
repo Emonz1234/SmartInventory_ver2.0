@@ -1,5 +1,5 @@
 import { t as uiText, useLanguage } from '../../i18n';
-import { Drawer, List, ListItemButton, ListItemIcon, ListItemText, Typography, Box, Stack, Chip } from '@mui/material'
+import { Drawer, List, ListItemButton, ListItemIcon, ListItemText, Typography, Box, Stack } from '@mui/material'
 import { NavLink } from 'react-router-dom'
 import { localPageAllowed } from '../../roleAccess'
 import { DashboardOutlined, Inventory2Outlined, StorageOutlined, CloudOutlined, SettingsOutlined, ReceiptLongOutlined, HistoryOutlined, ReportProblemOutlined } from '@mui/icons-material'
@@ -27,7 +27,6 @@ export const Sidebar = ({ mobileOpen, onClose, permissions }: { mobileOpen: bool
         <ListItemIcon sx={{ color: 'inherit', minWidth: 34 }}><item.icon fontSize="small" /></ListItemIcon><ListItemText primary={uiText(item.label)} primaryTypographyProps={{ fontSize: 13 }} />
       </ListItemButton>)}</List>
     </Box>)}
-    <Box sx={{ mt: 'auto', pt: 3, px: 1.5 }}><Chip size="small" label={uiText("Dữ liệu tại thiết bị")} variant="outlined" /><Typography variant="caption" display="block" color="text.secondary" sx={{ mt: 1 }}>{uiText("Danh mục được quản lý và đồng bộ từ máy chủ.")}</Typography></Box>
   </Stack>
   const paper = { width: DRAWER_WIDTH, boxSizing: 'border-box', borderRight: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }
   return <Box component="nav" aria-label={uiText("Điều hướng chính")} sx={{ width: { md: DRAWER_WIDTH }, flexShrink: 0 }}>

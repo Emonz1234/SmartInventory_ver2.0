@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useLanguage, formatDateTime } from "./i18n";
+import { useLanguage, formatDateTime, systemText } from "./i18n";
 import { StatusBadge } from "./ui.jsx";
 
 // Each Simulation controller drives one cabinet group of six racks.
@@ -189,7 +189,7 @@ export function diagnose(rack, t, cabinet = [rack]) {
   if (rest.length)
     local({ key: "alarms", severity: rest.some((a) => a.severity === "critical") ? "Error" : "Warning",
       title: t("Cảnh báo chưa được xác nhận", "Unacknowledged alarms"),
-      reason: rest.map((a) => `${a.code} (${a.severity}, ${formatDateTime(a.created_at)})`).join("; "),
+      reason: rest.map((a) => `${systemText(a.code, "alarm")} (${systemText(a.severity)}, ${formatDateTime(a.created_at)})`).join("; "),
       steps: [t("Kiểm tra nguyên nhân tại tủ rồi xác nhận cảnh báo.", "Inspect the cause at the cabinet, then acknowledge the alarm.")],
       actions: rest.map((alarm) => ({ type: "ack", alarm, rack })) });
 
@@ -197,6 +197,7 @@ export function diagnose(rack, t, cabinet = [rack]) {
   // failed. It stays latched until a later command completes, so the cause is
   // derived from the unresolved command, the rack sensors and the rack positions.
   const op = rack.pending_operation;
+  const kind = op && systemText(op.kind, "kind");
   const rejected = Number(rack.state) === -2;
   const manual = op && !["PUT", "PICK", "ADJUST"].includes(op.kind);
   const done = op && op.state === "sent" && op.execution_state === "completed";
@@ -205,9 +206,9 @@ export function diagnose(rack, t, cabinet = [rack]) {
     const resolvable = ["sent", "uncertain", "expired"].includes(op.state);
     add({ key: `operation-${op.id}`, severity: done && !rejected ? "Warning" : "Error",
       title: rejected
-        ? t(`Lệnh bị trùng: lệnh ${op.kind} trước đó chưa được xử lý xong`, `Duplicate command: the previous ${op.kind} is still unresolved`)
-        : done ? t(`Lệnh ${op.kind} đã chạy xong, chờ xác nhận`, `${op.kind} command finished, awaiting confirmation`)
-        : t(`Lệnh ${op.kind} chưa có kết quả cuối`, `${op.kind} command has no final result`),
+        ? t(`Lệnh bị trùng: lệnh “${kind}” trước đó chưa được xử lý xong`, `Duplicate command: the previous “${kind}” is still unresolved`)
+        : done ? t(`Lệnh “${kind}” đã chạy xong, chờ xác nhận`, `“${kind}” command finished, awaiting confirmation`)
+        : t(`Lệnh “${kind}” chưa có kết quả cuối`, `“${kind}” command has no final result`),
       reason: (rejected
         ? t("Simulation từ chối lệnh mới vì lệnh dưới đây vẫn đang được Server coi là chưa kết thúc.", "The Simulation rejected the new command because the command below is still unresolved on the Server.")
         : done ? t("Thiết bị đã báo hoàn tất nhưng kết quả chưa được ghi nhận.", "The device reported completion but the outcome is not recorded.")
@@ -220,9 +221,9 @@ export function diagnose(rack, t, cabinet = [rack]) {
           : t("Thiết bị báo lỗi hoặc từ chối khi thực hiện lệnh.", "The device reported a fault or rejected the command."))
         + " " + t("IPC sẽ không nhận lệnh mới cho tới khi lệnh này được xử lý.", "The IPC accepts no new command until this one is resolved."),
       details: [
-        [t("Lệnh", "Command"), op.kind],
+        [t("Lệnh", "Command"), kind],
         [t("Rack", "Rack"), [op.cabinet, op.rack].filter(Boolean).join(" · ") || op.rack_id],
-        [t("Trạng thái", "State"), `${op.state} / ${op.execution_state}`],
+        [t("Trạng thái", "State"), `${systemText(op.state)} / ${systemText(op.execution_state)}`],
         [t("Tạo lúc", "Created"), formatDateTime(op.created_at)],
       ],
       steps: resolvable ? [
@@ -295,7 +296,7 @@ function FaultAction({ action, api, can, t, onDone }) {
   const needsConfirm = action.confirm || (action.type === "recovery" && ["RESUME", "HOME"].includes(action.action));
   const label = action.type === "recovery" ? pick(RECOVERY[action.action][0], t)
     : action.type === "command" ? (action.command === "CLOSE" ? t("Đóng tủ (về HOME)", "Close cabinet (home)") : t("Thông gió", "Ventilate"))
-    : action.type === "ack" ? t(`Xác nhận cảnh báo ${action.alarm.code}`, `Acknowledge ${action.alarm.code}`)
+    : action.type === "ack" ? t(`Tiếp nhận cảnh báo: ${systemText(action.alarm.code, "alarm")}`, `Acknowledge: ${systemText(action.alarm.code, "alarm")}`)
     : action.type === "resolve" ? t("Xác nhận lệnh đã hoàn tất", "Confirm command completed")
     : armed ? t("Bấm lần nữa để ghi nhận không thành công", "Click again to record as failed") : action.label ? pick(action.label, t) : t("Ghi nhận không thành công", "Record as failed");
   const hint = action.type === "recovery" ? pick(RECOVERY[action.action][1], t) : null;

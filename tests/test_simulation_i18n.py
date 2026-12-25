@@ -22,7 +22,7 @@ def test_language_roundtrip_preserves_controls_and_sensor_values(tmp_path, monke
         i18n.set_language(language)
         app.processEvents()
         assert group.runButton.text() == i18n.tr('Start Simulating')
-        assert group.temperature.heading.text().endswith(i18n.tr('Temperature'))
+        assert group.temperature.heading.text().endswith(i18n.tr('Temperature') + ' (°C)')
         assert i18n.tr('Simulation Monitor') in win.windowTitle()
         assert group.serialPort.currentText() == 'COM_TEST_42'
         assert group.faultKind.currentData() == fault_value

@@ -28,22 +28,20 @@ class MetricCard(QtWidgets.QFrame):
         layout.setContentsMargins(10, 6, 10, 6)
         layout.setSpacing(3)
         self.title, self.icon = title, icon
-        heading = Label(f'{icon}  {tr(title)}')
+        self.unit = f' ({unit})' if unit else ''
+        heading = Label(f'{icon}  {tr(title)}{self.unit}')
         self.heading = heading
         heading.setObjectName('metricTitle')
         self.reading = Label('—')
         self.reading.setObjectName('reading')
         self.reading.installEventFilter(self)
-        self.unit = Label(unit or 'No data yet')
-        self.unit.setObjectName('muted')
         layout.addWidget(heading)
         layout.addWidget(self.reading)
-        layout.addWidget(self.unit)
-        self.setMinimumHeight(52 if compact else 76)
+        self.setMinimumHeight(40 if compact else 58)
         events.changed.connect(self.retranslate)
 
     def retranslate(self):
-        self.heading.setText(f'{self.icon}  {tr(self.title)}')
+        self.heading.setText(f'{self.icon}  {tr(self.title)}{self.unit}')
         if self.number is not None:
             self.display(self.number)
 
@@ -56,10 +54,14 @@ class MetricCard(QtWidgets.QFrame):
             text, color = self.states[int(bool(number))]
             self.reading.setText(text)
             self.reading.setStyleSheet(f'color: {color};')
-            self.unit.setText('Binary state')
         else:
             self.reading.setText(QtCore.QLocale().toString(number, 'f', 2))
         self.fit_reading()
+
+    def clear(self):
+        self.number = None
+        self.reading.setText('—')
+        self.reading.setStyleSheet('')
 
     def fit_reading(self):
         if self.number is None:
@@ -167,13 +169,16 @@ class RackCanvas(QtWidgets.QWidget):
             selected = rack == self.selected
             rack_state = rack_positions.get(rack, rack_positions.get(str(rack), {}))
             moving = rack == moving_rack or bool(rack_state.get('is_moving'))
-            status = 'FAULT' if fault else rack_state.get('access_state', 'CLOSED')
+            failed = fault or rack_state.get('movement_state') == 'ERROR'
+            status = 'FAULT' if failed else rack_state.get('access_state', 'CLOSED')
+            if status == 'ERROR':
+                status = 'STOPPED'  # The fault is on another rack; this one only waits.
             light_on = gap_state.get('lights', {}).get(rack, False)
             position_px = float(rack_state.get('position_mm', i * RACK_PITCH_MM)) / RACK_PITCH_MM * slot_width
-            color = COLORS['error' if fault or rack_state.get('movement_state') == 'ERROR' else
+            color = COLORS['error' if failed else
                            'active' if selected or moving else 'normal' if status in ('OPEN', 'VENTILATED') else 'muted']
             rect = QtCore.QRectF(position_px + 4, 3, slot_width - 8, self.height() - 6)
-            painter.setPen(QtGui.QPen(QtGui.QColor(color), 2 if selected or fault or moving else 1))
+            painter.setPen(QtGui.QPen(QtGui.QColor(color), 2 if selected or failed or moving else 1))
             painter.setBrush(QtGui.QColor('#fff8df' if light_on else '#eaf2ff' if selected else '#f8fafc'))
             painter.drawRoundedRect(rect, 9, 9)
             painter.setPen(QtGui.QColor('#24354e'))
@@ -184,8 +189,8 @@ class RackCanvas(QtWidgets.QWidget):
                              QtCore.Qt.AlignmentFlag.AlignLeft, f'RACK {rack:02d}')
             if moving:
                 painter.setPen(QtGui.QColor('#2563eb'))
-                painter.drawText(rect.adjusted(8, 22, -8, -rect.height() + 40),
-                                 QtCore.Qt.AlignmentFlag.AlignLeft, tr(moving_direction or ''))
+                painter.drawText(rect.adjusted(8, 7, -10, -rect.height() + 28),
+                                 QtCore.Qt.AlignmentFlag.AlignRight, tr(moving_direction or ''))
             font.setBold(False)
             painter.setFont(font)
             body = rect.adjusted(12, 34, -12, -39)
@@ -204,7 +209,8 @@ class RackCanvas(QtWidgets.QWidget):
             painter.drawRoundedRect(handle, 2, 2)
             painter.setPen(QtGui.QColor(color))
             painter.drawText(rect.adjusted(9, rect.height() - 34, -9, -16),
-                             QtCore.Qt.AlignmentFlag.AlignCenter, tr(status))
+                             QtCore.Qt.AlignmentFlag.AlignCenter,
+                             '' if status == 'GAP_OPEN' else tr(status))  # The drawn gap already says it.
             painter.setPen(QtGui.QColor('#667b93'))
             painter.drawText(rect.adjusted(9, rect.height() - 18, -9, -1),
                              QtCore.Qt.AlignmentFlag.AlignCenter,
@@ -223,7 +229,7 @@ class OperationChart(QtWidgets.QWidget):
         self.origin = None
         self.frozen_time = 0.0
         self.running = False
-        self.setMinimumSize(320, 155)
+        self.setMinimumSize(320, 140)
         self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Expanding)
         self.refresh = QtCore.QTimer(self)
         self.refresh.setInterval(200)
@@ -284,7 +290,7 @@ class OperationChart(QtWidgets.QWidget):
         start, end = self.time_range()
         samples = [v for v in self.history.get(self.selected, ()) if start <= v[0] <= end]
         half = self.height() / 2
-        for series, title, color in ((1, 'SPEED · mm/s', '#2563eb'), (2, 'DISPLACEMENT · mm', '#0f927c')):
+        for series, title, color in ((1, 'Speed (mm/s)', '#2563eb'), (2, 'Displacement (mm)', '#0f927c')):
             offset = (series - 1) * half
             area = QtCore.QRectF(43, offset + 23, self.width() - 58, half - 47)
             if area.height() <= 0:
@@ -304,7 +310,7 @@ class OperationChart(QtWidgets.QWidget):
                 painter.setPen(QtGui.QColor('#7b8ca1'))
                 painter.drawText(QtCore.QRectF(x - 20, area.bottom() + 4, 40, 16),
                                  QtCore.Qt.AlignmentFlag.AlignCenter, f'{start + (end-start)*tick/4:.0f}')
-            painter.drawText(QtCore.QRectF(area.right() - 88, offset + 1, 88, 17),
+            painter.drawText(QtCore.QRectF(area.right() - 160, offset + 1, 160, 17),
                              QtCore.Qt.AlignmentFlag.AlignRight, tr('Elapsed time (s)'))
             if not samples:
                 painter.drawText(area, QtCore.Qt.AlignmentFlag.AlignCenter, tr('Waiting for operation data'))

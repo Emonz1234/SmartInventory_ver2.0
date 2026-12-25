@@ -8,6 +8,7 @@ import {
   TechnicalDetails,
   StatusBadge,
   Modal,
+  shortLocation,
 } from "./ui.jsx";
 
 export function RecordBrowser({ rows, kind }) {
@@ -25,7 +26,6 @@ export function RecordBrowser({ rows, kind }) {
           "location",
           "source_type",
           "actor",
-          "result",
         ]
       : [
           "created_at",
@@ -54,13 +54,15 @@ export function RecordBrowser({ rows, kind }) {
       <StatusBadge value={row[key]} />
     ) : key === "created_at" ? (
       formatDateTime(row[key])
+    ) : key === "location" && row[key] ? (
+      shortLocation(row[key])
     ) : ['kind', 'action', 'resource'].includes(key) ? systemText(row[key], key) : (
       (row[key] ?? "—")
     );
   // The first keys stay visible; the rest open with the Filters button.
   const [mainKeys, moreKeys] =
     kind === "transactions"
-      ? [["kind", "product", "result"], ["actor", "location"]]
+      ? [["kind", "product", "actor"], ["location"]]
       : [["resource", "action", "result"], ["actor"]];
   const select = (key) => (
     <label key={key}>
@@ -122,6 +124,16 @@ export function RecordBrowser({ rows, kind }) {
         columns={columns}
         columnLabels={labels}
         renderValue={(val) => (val == null ? "—" : String(val))}
+        empty={
+          Object.values(filters).some(Boolean)
+            ? undefined
+            : kind === "transactions"
+              ? text(
+                  "Chưa có giao dịch. Giao dịch sẽ hiện ở đây sau khi nhập hoặc xuất hàng.",
+                  "No transactions yet. They appear here after stock is received or issued.",
+                )
+              : text("Chưa có hoạt động nào được ghi.", "No activity recorded yet.")
+        }
         onSelect={setSelected}
         actions={(row) => (
           <button className="link" onClick={() => setSelected(row)}>
@@ -198,10 +210,12 @@ export function SettingsPanel({ data, submit, isAdmin = false }) {
                 ? "devices"
                 : "general";
   const entries = Object.entries(data).filter(([key]) => classify(key) === tab);
+  const used = new Set(Object.keys(data).map(classify));
+  const units = { temperature_max: "°C", humidity_max: "%" };
   return (
     <>
       <div className="settings-tabs" role="tablist">
-        {groups.map(([key, vi, en]) => (
+        {groups.filter(([key]) => used.has(key)).map(([key, vi, en]) => (
           <button
             className={tab === key ? "active" : "secondary"}
             role="tab"
@@ -280,6 +294,7 @@ export function SettingsPanel({ data, submit, isAdmin = false }) {
               return (
                 <label key={key}>
                   {fieldText(key)}
+                  {units[key] && ` (${units[key]})`}
                   {editable ? (
                     <input
                       type="number"
@@ -302,8 +317,8 @@ export function SettingsPanel({ data, submit, isAdmin = false }) {
           {tab === "environment" && (
             <p className="muted">
               {text(
-                "Ngưỡng áp dụng từ mẫu telemetry tiếp theo.",
-                "Thresholds apply to the next telemetry sample.",
+                "Cảnh báo bật khi số đo đạt ngưỡng, tắt khi nhiệt độ thấp hơn ngưỡng 2 °C hoặc độ ẩm thấp hơn ngưỡng 5 %. Ngưỡng mới áp dụng từ lần đo tiếp theo.",
+                "An alert starts when a reading reaches its limit and clears 2 °C or 5 % below it. New limits apply from the next reading.",
               )}
             </p>
           )}

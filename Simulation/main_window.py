@@ -13,6 +13,10 @@ except ImportError:
     from dashboard_widgets import MetricCard, RackCanvas, OperationChart, COLORS
     from topology import GROUP_COUNT
 
+# Shape as well as color: stopped, running, starting, waiting, fault.
+GROUP_ICONS = {'muted': '○', 'normal': '●', 'active': '◌', 'warning': '△', 'error': '▲'}
+TONE_ROLE = QtCore.Qt.ItemDataRole.UserRole + 1
+
 STYLE = """
 QMainWindow, QWidget#root { background: #eef2f7; color: #24354e; }
 QWidget { font-family: 'Segoe UI'; font-size: 12px; color: #24354e; }
@@ -37,7 +41,7 @@ QPushButton#primary:disabled, QPushButton#stop:disabled { background: #f5f7fa; c
 QComboBox { padding: 5px 9px; border: 1px solid #d6e0ed; border-radius: 5px; background: white; min-height: 19px; }
 QComboBox:disabled { background: #f4f6f9; color: #8f9eb0; }
 QListWidget { background: #13273f; border: none; border-radius: 8px; color: #b7c9df; outline: none; }
-QListWidget::item { padding: 10px 7px; border-radius: 5px; margin: 2px 4px; }
+QListWidget::item { padding: 4px 7px; border-radius: 5px; margin: 1px 4px; }
 QListWidget::item:selected { background: #28558e; color: white; }
 QListWidget::item:hover { background: #203e61; }
 QScrollArea { border: none; background: transparent; }
@@ -76,17 +80,13 @@ class MyGroupBox:
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(6)
         heading = QtWidgets.QHBoxLayout()
-        titles = QtWidgets.QVBoxLayout()
-        titles.setSpacing(0)
-        titles.addWidget(label(f'Group {rack_group_id:02d}  /  Rack monitoring', 'heading'))
-        titles.addWidget(label('SMART INVENTORY   /   SIMULATION WORKSPACE', 'muted'))
-        heading.addLayout(titles)
+        heading.addWidget(label(f'Group {rack_group_id:02d}  /  Rack monitoring', 'heading'))
         heading.addStretch()
         self.sessionBadge = label('STOPPED', 'badge')
         heading.addWidget(self.sessionBadge)
         root.addLayout(heading)
 
-        rack_panel, rack_layout = panel('01   RACK OVERVIEW')
+        rack_panel, rack_layout = panel('RACK OVERVIEW')
         rack_panel.setMaximumHeight(240)
         self.rackGroupImage = RackCanvas(self.selected_rack_id)
         rack_heading = QtWidgets.QHBoxLayout()
@@ -97,7 +97,7 @@ class MyGroupBox:
         rack_layout.addWidget(self.rackGroupImage, 1)
         root.addWidget(rack_panel, 2)
 
-        controls, layout = panel('02   CONNECTION & CONTROL')
+        controls, layout = panel('CONNECTION & CONTROL')
         connection = QtWidgets.QHBoxLayout()
         connection.addWidget(label('Serial port', 'muted'))
         self.serialPort = ComboBox()
@@ -154,12 +154,12 @@ class MyGroupBox:
 
         monitoring = QtWidgets.QHBoxLayout()
         monitoring.setSpacing(10)
-        env, env_layout = panel('03   ENVIRONMENT & SENSORS')
+        env, env_layout = panel('ENVIRONMENT & SENSORS')
         grid = QtWidgets.QGridLayout()
         grid.setSpacing(8)
         binary = (('OFF', '#8291a5'), ('ON', '#168268'))
         specs = [('temperature', 'Temperature', '♨', '°C', None),
-                 ('weight', 'Weight', '▱', 'kg', None),
+                 ('weight', 'Load', '▱', 'kg', None),
                  ('humidity', 'Humidity', '◉', '% RH', None),
                  ('smoke', 'Smoke', '≋', '', (('CLEAR', '#168268'), ('DETECTED', '#d14452'))),
                  ('light', 'Light', '☼', '', binary),
@@ -170,16 +170,15 @@ class MyGroupBox:
             grid.addWidget(widget, index // 3, index % 3)
             grid.setColumnStretch(index % 3, 1)
         env_layout.addLayout(grid, 1)
-        env_layout.addWidget(label('Readings from the selected simulated rack', 'muted'))
         monitoring.addWidget(env, 5)
-        opr, opr_layout = panel('04   OPERATION · LIVE HISTORY')
+        opr, opr_layout = panel('OPERATION · LIVE HISTORY')
         values = QtWidgets.QHBoxLayout()
         self.movementSpeed = MetricCard('Speed', '↗', 'mm/s', compact=True)
         self.displacement = MetricCard('Displacement', '↔', 'mm', compact=True)
         values.addWidget(self.movementSpeed)
         values.addWidget(self.displacement)
         opr_layout.addLayout(values)
-        self.motionDetails = label('Select a rack to inspect physical movement', 'muted')
+        self.motionDetails = label('Start this group to see readings.', 'muted')
         self.motionDetails.setWordWrap(True)
         opr_layout.addWidget(self.motionDetails)
         self.speedGraph = OperationChart()
@@ -187,7 +186,7 @@ class MyGroupBox:
         monitoring.addWidget(opr, 6)
         root.addLayout(monitoring, 4)
 
-        faults, fault_layout = panel('05   FAULT SIMULATION')
+        faults, fault_layout = panel('FAULT SIMULATION')
         options = QtWidgets.QHBoxLayout()
         self.ObstructCheckBox = CheckBox('Obstruction')
         self.SkewCheckBox = CheckBox('Skew')
@@ -201,7 +200,7 @@ class MyGroupBox:
         advanced = QtWidgets.QHBoxLayout()
         self.faultKind = ComboBox()
         for title, value in (
-            ('Physical checkboxes', None), ('Temporary stop', ('TEMPORARY_STOP', 'RECOVERABLE', True)),
+            ('Select another fault type', None), ('Temporary stop', ('TEMPORARY_STOP', 'RECOVERABLE', True)),
             ('Limit sensor inconsistent', ('LIMIT_SENSOR_ERROR', 'REQUIRES_CONFIRMATION', True)),
             ('Sensor confirmation timeout', ('SENSOR_TIMEOUT', 'REQUIRES_CONFIRMATION', True)),
             ('Reference lost', ('REFERENCE_LOST', 'REQUIRES_HOME', False)),
@@ -277,15 +276,22 @@ class Ui_MainWindow:
         self.languageSelector.setAccessibleName(tr('Language'))
         for index in range(GROUP_COUNT):
             item = self.groupSelector.item(index)
-            item.setText(tr('●   GROUP {0}', f'{index + 1:02d}'))
+            self.label_group(index)
             source = item.data(QtCore.Qt.ItemDataRole.UserRole)
             if source:
                 item.setToolTip(tr(source))
             self.rackGroupList[index].rackGroupImage.update()
             self.rackGroupList[index].speedGraph.update()
 
+    def label_group(self, index):
+        item = self.groupSelector.item(index)
+        icon = GROUP_ICONS[item.data(TONE_ROLE) or 'muted']
+        item.setText(tr('●   GROUP {0}', f'{index + 1:02d}').replace('●', icon))
+
     def set_group_status(self, index, tone, text):
         item = self.groupSelector.item(index)
+        item.setData(TONE_ROLE, tone)
+        self.label_group(index)
         item.setForeground(QtGui.QColor(COLORS[tone]))
         item.setData(QtCore.Qt.ItemDataRole.UserRole, text)
         item.setToolTip(tr(text))

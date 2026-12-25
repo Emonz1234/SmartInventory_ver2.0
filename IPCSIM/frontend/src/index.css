@@ -154,7 +154,7 @@ code {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   min-height: 48px;
-  align-items: center;
+  align-items: stretch;
   border-bottom: 1px solid var(--inventory-line);
 }
 
@@ -610,7 +610,7 @@ code {
 }
 
 .inventory-operation-dialog .MuiDialogActions-root .MuiButton-root {
-  min-height: 36px;
+  min-height: 40px;
 }
 
 @media (max-width: 1100px) {
@@ -840,15 +840,15 @@ code {
 /* Inventory: align with the monitoring pages while preserving responsive cards. */
 .inventory-workspace .MuiPaper-root { border-radius: 16px; border-color: #e0e8eb; }
 .inventory-workspace .inventory-toolbar { padding: 16px; border-radius: 16px; }
-.inventory-workspace .inventory-toolbar-heading { grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; }
+.inventory-workspace .inventory-toolbar-heading { grid-template-columns: minmax(0, 1fr) auto auto; grid-auto-flow: column; grid-auto-columns: auto; gap: 12px; }
 .inventory-workspace .inventory-search { grid-column: auto; }
 .inventory-workspace .inventory-view-toggle { grid-column: auto; grid-row: auto; }
 .inventory-workspace .inventory-filter-toggle { display: inline-flex; grid-column: auto; grid-row: auto; }
 .inventory-workspace .inventory-filters { margin-top: 20px; gap: 16px; }
-.inventory-workspace .MuiOutlinedInput-root { min-height: 42px; border-radius: 10px; font-size: 14px; }
-.inventory-workspace .MuiButton-root { min-height: 36px; padding: 6px 12px; border-radius: 10px; font-size: 13px; }
+.inventory-workspace .MuiOutlinedInput-root { min-height: 40px; border-radius: 10px; font-size: 14px; }
+.inventory-workspace .MuiButton-root { min-height: 40px; padding: 6px 12px; border-radius: 10px; font-size: 13px; }
 .inventory-workspace .inventory-view-toggle { background: #f4f8f9; border-radius: 10px; padding: 4px; }
-.inventory-workspace .inventory-view-toggle .MuiToggleButton-root { min-height: 34px; border: 0; border-radius: 8px; padding: 7px 14px; font-weight: 650; }
+.inventory-workspace .inventory-view-toggle .MuiToggleButton-root { min-height: 40px; border: 0; border-radius: 8px; padding: 7px 14px; font-weight: 650; }
 .inventory-workspace .inventory-view-toggle .Mui-selected { background: #e3f1ef; color: #087c78; }
 .inventory-workspace .inventory-summary { border: 0; gap: 16px; }
 .inventory-workspace .inventory-summary-item,
@@ -873,7 +873,7 @@ code {
 .inventory-detail-value { font-size: 26px; margin-top: 6px; }
 .inventory-detail-drawer .inventory-location-card { padding: 14px; border-radius: 12px; }
 .inventory-detail-actions { padding: 14px 16px; gap: 12px; }
-.inventory-detail-actions .MuiButton-root { min-height: 36px; border-radius: 10px; }
+.inventory-detail-actions .MuiButton-root { min-height: 40px; border-radius: 10px; }
 .inventory-operation-dialog .MuiDialog-paper { border-radius: 18px; }
 .inventory-operation-dialog .MuiDialogTitle-root { padding: 16px 18px; background: #f7fafb; }
 .inventory-operation-dialog .MuiDialogContent-root { padding: 16px 18px; }
@@ -931,7 +931,7 @@ code {
 .cabinet-operation-dialog .MuiDialogTitle-root { background: #f7fafb; padding: 16px 18px 18px; font-size: 21px; }
 .cabinet-operation-dialog .MuiDialogContent-root { padding: 16px 18px; }
 .cabinet-operation-dialog .MuiDialogActions-root { padding: 12px 18px 16px; gap: 8px; }
-.cabinet-operation-dialog .MuiDialogActions-root .MuiButton-root { min-height: 36px; border-radius: 10px; }
+.cabinet-operation-dialog .MuiDialogActions-root .MuiButton-root { min-height: 40px; border-radius: 10px; }
 .cabinet-operation-dialog .MuiAlert-root { border-radius: 10px; }
 @media (max-width: 600px) {
   .cabinet-detail-heading > .MuiStack-root > .MuiStack-root { align-items: flex-start; }
@@ -945,14 +945,14 @@ code {
 /* Dense presentation retains typography and mobile touch targets. */
 @media (min-width: 900px) {
   .inventory-workspace .inventory-summary-item > .MuiBox-root:first-child { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 12px; }
-  .inventory-workspace .inventory-summary-value { margin-top: 0; font-size: 28px; }
+  .inventory-workspace .inventory-summary-value { margin-top: 0; font-size: 24px; }
   .inventory-workspace .inventory-summary-icon { padding: 8px; margin-left: 12px; }
   .inventory-detail-identifiers > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 }
 .inventory-workspace .inventory-summary { gap: 12px; }
 .inventory-workspace .inventory-summary-item,
 .inventory-workspace .inventory-summary-item:first-child,
-.inventory-workspace .inventory-summary-item:last-child { padding: 16px; }
+.inventory-workspace .inventory-summary-item:last-child { padding: 8px 14px; }
 .inventory-workspace .inventory-quantity-value { font-size: 14px; }
 .inventory-workspace .MuiTableBody-root .MuiTableRow-root { min-height: 0; }
 .inventory-detail-quantities { margin-top: 12px; margin-bottom: 12px; padding: 12px; }

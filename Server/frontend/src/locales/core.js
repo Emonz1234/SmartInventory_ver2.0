@@ -134,10 +134,14 @@ export function statusText(value) {
 /** Only for stable system fields, never for names, notes or arbitrary data. */
 export function systemText(value, category = 'status') {
   if (value === null || value === undefined || value === '') return '—';
+  // A denied request is logged with its path, which has no translation.
+  if (category === 'resource' && String(value).startsWith('/')) return String(value);
   const key = `enum.${category}.${value}`;
   if (messages[key]) return t(key);
   const normalizedKey = `enum.${category}.${String(value).toUpperCase()}`;
   if (messages[normalizedKey]) return t(normalizedKey);
+  // Stock movements are audited under their transaction kind.
+  if (category === 'action' && messages[`enum.kind.${value}`]) return t(`enum.kind.${value}`);
   if (!exact.has(String(value))) {
     const candidates = [String(value).toUpperCase(), String(value).charAt(0).toUpperCase() + String(value).slice(1).toLowerCase()];
     const candidate = candidates.find(item => exact.has(item));

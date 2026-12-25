@@ -1,4 +1,252 @@
 {
+  "Close Rack {0}": [
+    "Đóng rack {0}",
+    "Close Rack {0}"
+  ],
+  "ON": [
+    "BẬT",
+    "ON"
+  ],
+  "OFF": [
+    "TẮT",
+    "OFF"
+  ],
+  "Displacement": [
+    "Quãng đường",
+    "Displacement"
+  ],
+  "Movement stopped": [
+    "Đã dừng di chuyển",
+    "Movement stopped"
+  ],
+  "Start this group to see readings.": [
+    "Khởi động nhóm này để xem số đo.",
+    "Start this group to see readings."
+  ],
+  "Select another fault type": [
+    "Chọn loại lỗi khác",
+    "Select another fault type"
+  ],
+  "Start this group first.": [
+    "Khởi động nhóm này trước.",
+    "Start this group first."
+  ],
+  "Choose a fault type first.": [
+    "Chọn loại lỗi trước.",
+    "Choose a fault type first."
+  ],
+  "Uncheck the faults above, then apply.": [
+    "Bỏ chọn các lỗi ở trên rồi bấm áp dụng.",
+    "Uncheck the faults above, then apply."
+  ],
+  "No fault to fix.": [
+    "Không có lỗi cần khắc phục.",
+    "No fault to fix."
+  ],
+  "Available after the fault is fixed.": [
+    "Dùng được sau khi đã khắc phục lỗi.",
+    "Available after the fault is fixed."
+  ],
+  "Chọn kết quả": [
+    "Chọn kết quả",
+    "Choose an outcome"
+  ],
+  "Tồn khả dụng không tính các vị trí đang bận hoặc đang lỗi.": [
+    "Tồn khả dụng không tính các vị trí đang bận hoặc đang lỗi.",
+    "Available quantity excludes locations that are busy or faulted."
+  ],
+  "Chưa có sản phẩm. Bấm Thêm sản phẩm để tạo.": [
+    "Chưa có sản phẩm. Bấm Thêm sản phẩm để tạo.",
+    "No products yet. Use Add product to create one."
+  ],
+  "Lệnh đã có kết quả, không cần xác nhận.": [
+    "Lệnh đã có kết quả, không cần xác nhận.",
+    "This command already has an outcome; nothing to confirm."
+  ],
+  "Lệnh chưa tới thiết bị. Chờ IPC phản hồi rồi mới xác nhận.": [
+    "Lệnh chưa tới thiết bị. Chờ IPC phản hồi rồi mới xác nhận.",
+    "The command has not reached the device. Wait for the IPC before confirming."
+  ],
+  "Không thành công": [
+    "Không thành công",
+    "Unsuccessful"
+  ],
+  "enum.action.operation.confirm": [
+    "Xác nhận kết quả",
+    "Confirm outcome"
+  ],
+  "enum.action.operation.uncertain": [
+    "Lệnh chưa rõ kết quả",
+    "Command outcome unknown"
+  ],
+  "enum.action.operation.auto_fail": [
+    "Tự ghi nhận không thành công",
+    "Recorded as failed automatically"
+  ],
+  "enum.action.operation.auto_confirm": [
+    "Tự ghi nhận hoàn thành",
+    "Recorded as complete automatically"
+  ],
+  "enum.action.offline.replay": [
+    "Ghi nhận giao dịch từ IPC",
+    "Record IPC transaction"
+  ],
+  "enum.action.cabinet.settled": [
+    "Giải phóng lệnh đang chờ",
+    "Release pending commands"
+  ],
+  "enum.action.cabinet.recovery": [
+    "Khôi phục thiết bị",
+    "Recover device"
+  ],
+  "enum.action.cabinet.command": [
+    "Điều khiển giá",
+    "Control rack"
+  ],
+  "enum.action.alarm.acknowledge": [
+    "Tiếp nhận cảnh báo",
+    "Acknowledge alert"
+  ],
+  "enum.action.location.reserve": [
+    "Giữ chỗ vị trí",
+    "Reserve location"
+  ],
+  "enum.action.demo.stock": [
+    "Nạp dữ liệu mẫu",
+    "Load demo stock"
+  ],
+  "enum.action.demo.seed": [
+    "Nạp dữ liệu mẫu",
+    "Load demo stock"
+  ],
+  "enum.resource.rack": [
+    "Giá",
+    "Rack"
+  ],
+  "enum.resource.cabinet": [
+    "Nhóm tủ",
+    "Cabinet group"
+  ],
+  "enum.resource.bin": [
+    "Vị trí",
+    "Location"
+  ],
+  "enum.resource.alarm": [
+    "Cảnh báo",
+    "Alert"
+  ],
+  "enum.resource.transaction": [
+    "Giao dịch kho",
+    "Inventory transaction"
+  ],
+  "enum.resource.inventory-transaction": [
+    "Giao dịch kho",
+    "Inventory transaction"
+  ],
+  "enum.resource.fixture": [
+    "Dữ liệu mẫu",
+    "Demo data"
+  ],
+  "Chưa có dữ liệu.": [
+    "Chưa có dữ liệu.",
+    "No data yet."
+  ],
+  "Chưa có lệnh nào. Lệnh nhập, xuất hoặc điều khiển giá sẽ hiện ở đây sau khi gửi.": [
+    "Chưa có lệnh nào. Lệnh nhập, xuất hoặc điều khiển giá sẽ hiện ở đây sau khi gửi.",
+    "No commands yet. Receive, issue and rack commands appear here once sent."
+  ],
+  "Xác nhận kết quả": [
+    "Xác nhận kết quả",
+    "Confirm outcome"
+  ],
+  "Chưa có giao dịch": [
+    "Chưa có giao dịch",
+    "No transactions yet"
+  ],
+  "Giao dịch xuất hiện ở đây sau khi nhập hoặc xuất hàng.": [
+    "Giao dịch xuất hiện ở đây sau khi nhập hoặc xuất hàng.",
+    "Transactions appear here after goods are put or picked."
+  ],
+  "Chưa có hoạt động gần đây": [
+    "Chưa có hoạt động gần đây",
+    "No recent activity"
+  ],
+  "Lệnh mở, đóng rack và thông gió sẽ hiện ở đây.": [
+    "Lệnh mở, đóng rack và thông gió sẽ hiện ở đây.",
+    "Rack open, close and ventilation commands appear here."
+  ],
+  "Kết nối Serial theo tủ": [
+    "Kết nối Serial theo tủ",
+    "Serial connections by cabinet"
+  ],
+  "Chờ máy chủ đồng bộ danh mục tủ về thiết bị.": [
+    "Chờ máy chủ đồng bộ danh mục tủ về thiết bị.",
+    "Waiting for the Server to synchronize the cabinet catalog."
+  ],
+  "No reading in the last 15 seconds. Check the device connection.": [
+    "Chưa có số đo trong 15 giây gần nhất. Kiểm tra kết nối thiết bị.",
+    "No reading in the last 15 seconds. Check the device connection."
+  ],
+  "Smoke sensors": [
+    "Cảm biến khói",
+    "Smoke sensors"
+  ],
+  "{0}/{1} racks reporting": [
+    "{0}/{1} rack có số đo",
+    "{0}/{1} racks reporting"
+  ],
+  "Closed": [
+    "Đã đóng",
+    "Closed"
+  ],
+  "Xem trạng thái từng tủ. Mở chi tiết để mở, đóng rack hoặc thông gió.": [
+    "Xem trạng thái từng tủ. Mở chi tiết để mở, đóng rack hoặc thông gió.",
+    "See the status of each cabinet. Open details to open, close or ventilate racks."
+  ],
+  "Số tủ": [
+    "Số tủ",
+    "Total cabinets"
+  ],
+  "Tủ đang hoạt động": [
+    "Tủ đang hoạt động",
+    "Active cabinets"
+  ],
+  "R{0} is open. Return Home to close the cabinet, or choose another rack.": [
+    "R{0} đang mở. Về HOME để đóng tủ, hoặc chọn rack khác.",
+    "R{0} is open. Return Home to close the cabinet, or choose another rack."
+  ],
+  "Access gap": [
+    "Khe tiếp cận",
+    "Access gap"
+  ],
+  "None": [
+    "Không có",
+    "None"
+  ],
+  "No hardware": [
+    "Không có phần cứng",
+    "No hardware"
+  ],
+  "Choose a rack above to open it.": [
+    "Chọn một rack ở trên để mở.",
+    "Choose a rack above to open it."
+  ],
+  "Số loại sản phẩm": [
+    "Số loại sản phẩm",
+    "Product types"
+  ],
+  "Thiết bị đang có lỗi. Xử lý tại trang Sự cố & bảo trì trước khi nhập, xuất hàng.": [
+    "Thiết bị đang có lỗi. Xử lý tại trang Sự cố & bảo trì trước khi nhập, xuất hàng.",
+    "The device has a fault. Resolve it on the Faults & maintenance page before moving stock."
+  ],
+  "Mất liên lạc với IPC. Kiểm tra kết nối rồi thử lại.": [
+    "Mất liên lạc với IPC. Kiểm tra kết nối rồi thử lại.",
+    "IPC connection lost. Check the connection and retry."
+  ],
+  "Chưa có tủ sẵn sàng. Kiểm tra kết nối thiết bị hoặc chờ lệnh hiện tại hoàn tất.": [
+    "Chưa có tủ sẵn sàng. Kiểm tra kết nối thiết bị hoặc chờ lệnh hiện tại hoàn tất.",
+    "No cabinet is ready. Check the device connection or wait for the current command to finish."
+  ],
   "Product created successfully.": [
     "Đã tạo sản phẩm thành công.",
     "Product created successfully."
@@ -659,29 +907,25 @@
     "Nhóm {0}  /  Giám sát rack",
     "Group {0}  /  Rack monitoring"
   ],
-  "SMART INVENTORY   /   SIMULATION WORKSPACE": [
-    "SMART INVENTORY   /   KHÔNG GIAN MÔ PHỎNG",
-    "SMART INVENTORY   /   SIMULATION WORKSPACE"
+  "RACK OVERVIEW": [
+    "TỔNG QUAN RACK",
+    "RACK OVERVIEW"
   ],
-  "01   RACK OVERVIEW": [
-    "01   TỔNG QUAN RACK",
-    "01   RACK OVERVIEW"
+  "CONNECTION & CONTROL": [
+    "KẾT NỐI VÀ ĐIỀU KHIỂN",
+    "CONNECTION & CONTROL"
   ],
-  "02   CONNECTION & CONTROL": [
-    "02   KẾT NỐI VÀ ĐIỀU KHIỂN",
-    "02   CONNECTION & CONTROL"
+  "ENVIRONMENT & SENSORS": [
+    "MÔI TRƯỜNG VÀ CẢM BIẾN",
+    "ENVIRONMENT & SENSORS"
   ],
-  "03   ENVIRONMENT & SENSORS": [
-    "03   MÔI TRƯỜNG VÀ CẢM BIẾN",
-    "03   ENVIRONMENT & SENSORS"
+  "OPERATION · LIVE HISTORY": [
+    "VẬN HÀNH · LỊCH SỬ TRỰC TIẾP",
+    "OPERATION · LIVE HISTORY"
   ],
-  "04   OPERATION · LIVE HISTORY": [
-    "04   VẬN HÀNH · LỊCH SỬ TRỰC TIẾP",
-    "04   OPERATION · LIVE HISTORY"
-  ],
-  "05   FAULT SIMULATION": [
-    "05   MÔ PHỎNG LỖI",
-    "05   FAULT SIMULATION"
+  "FAULT SIMULATION": [
+    "MÔ PHỎNG LỖI",
+    "FAULT SIMULATION"
   ],
   "Click a rack to select · Green: open / ventilated · Yellow: light on": [
     "Bấm để chọn rack · Xanh: mở / thông gió · Vàng: đèn bật",
@@ -711,17 +955,9 @@
     "Chưa có dữ liệu vận hành",
     "No operation data"
   ],
-  "Readings from the selected simulated rack": [
-    "Số đo từ rack mô phỏng đang chọn",
-    "Readings from the selected simulated rack"
-  ],
   "Hard Locked": [
     "Khóa cứng",
     "Hard locked"
-  ],
-  "Binary state": [
-    "Trạng thái bật/tắt",
-    "Binary state"
   ],
   "Select a rack to inspect physical movement": [
     "Chọn rack để xem chuyển động thực tế",
@@ -730,10 +966,6 @@
   "Apply / clear faults": [
     "Áp dụng / xóa lỗi",
     "Apply / clear faults"
-  ],
-  "Physical checkboxes": [
-    "Lỗi cơ khí được đánh dấu",
-    "Physical checkboxes"
   ],
   "Temporary stop": [
     "Dừng tạm thời",
@@ -794,10 +1026,6 @@
   "Stopping...": [
     "Đang dừng…",
     "Stopping…"
-  ],
-  "Serial error - see details": [
-    "Lỗi Serial - xem chi tiết",
-    "Serial error - see details"
   ],
   "Turn light off": [
     "Tắt đèn",
@@ -2288,7 +2516,7 @@
     "Connections are configured in the edge runtime environment. Manage the catalog on the Server."
   ],
   "Offline / Unknown": [
-    "mất kết nối / Chưa rõ",
+    "Mất kết nối / Chưa rõ",
     "Offline / Unknown"
   ],
   "No fresh online sensor data": [

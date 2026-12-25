@@ -4,12 +4,13 @@ import { t as localeTemplate } from "./i18n";
 import { t as localeText } from "./i18n";
 import { formatDateTime } from "./i18n";
 import React, { useState } from "react";
-import { useLanguage } from "./i18n";
+import { useLanguage, systemText } from "./i18n";
 import {
   StatusBadge,
   DataTable,
   DetailDrawer,
   TechnicalDetails,
+  shortLocation,
 } from "./ui.jsx";
 
 const metrics = [
@@ -25,6 +26,25 @@ const validNumber = (value) =>
   value !== undefined &&
   value !== "" &&
   Number.isFinite(Number(value));
+/** Metrics some row has a reading for; not every device has every sensor. */
+const measured = (rows) =>
+  metrics.filter(([key]) => rows.some((row) => validNumber(reading(row, key))));
+function readingStatus(row) {
+  const keys = ["temperature", "humidity", "smoke"];
+  const limit = (key) => row.current_thresholds?.[key];
+  const checked = (key) => validNumber(reading(row, key)) && validNumber(limit(key));
+  if (
+    keys.some(
+      (key) =>
+        checked(key) &&
+        (key === "smoke"
+          ? Number(reading(row, key)) > Number(limit(key))
+          : Number(reading(row, key)) >= Number(limit(key))),
+    )
+  )
+    return [true, 1, "1"].includes(reading(row, "smoke")) ? "Error" : "Warning";
+  return keys.every(checked) ? "Normal" : "Unconfirmed";
+}
 export function MeasurementHistory({ rows, metric, onMetric }) {
   const lang = useLanguage(),
     text = (vi, en) => (lang === "en" ? en : vi);
@@ -64,7 +84,7 @@ export function MeasurementHistory({ rows, metric, onMetric }) {
             disabled={!onMetric}
             onChange={(event) => onMetric?.(event.target.value)}
           >
-            {metrics.map(([key, vi, en]) => (
+            {metrics.filter((entry) => entry[0] === metric || measured(rows).includes(entry)).map(([key, vi, en]) => (
               <option key={key} value={key}>
                 {text(vi, en)}
               </option>
@@ -79,9 +99,9 @@ export function MeasurementHistory({ rows, metric, onMetric }) {
           >
             {[...groups].map(([key, entries]) => (
               <option key={key} value={key}>
-                {entries[0].location ||
+                {(entries[0].location && shortLocation(entries[0].location)) ||
                   `${entries[0].device_id} / Rack ${entries[0].rack_index ?? entries[0].rack_id}`}{" "}
-                · {entries[0].source_type}
+                · {systemText(entries[0].source_type)}
               </option>
             ))}
           </select>
@@ -204,17 +224,16 @@ export default function EnvironmentViews({ rows, mode }) {
   if (mode === "sensors") {
     const sensors = readings.flatMap((row) =>
       metrics
-        .filter(([key]) => !type || type === key)
+        .filter(([key]) => (!type || type === key) && validNumber(metric(row, key)))
         .map(([key, vi, en, unit]) => ({
           ...row,
           id: `${row.id}:${key}`,
           reading_id: row.id,
           sensor_key: key,
           sensor_name: text(vi, en),
-          current: validNumber(metric(row, key))
-            ? `${metric(row, key)} ${unit}`
-            : "—",
-          status: row.sensor_status || "Unconfirmed",
+          current: key === "smoke"
+            ? Number(metric(row, key)) ? text("Có khói", "Detected") : text("Không có khói", "No smoke")
+            : `${formatNumber(metric(row, key))} ${unit}`,
         })),
     );
     return (
@@ -227,19 +246,13 @@ export default function EnvironmentViews({ rows, mode }) {
               onChange={(event) => setType(event.target.value)}
             >
               <option value="">{text("Tất cả", "All")}</option>
-              {metrics.map(([key, vi, en]) => (
+              {measured(readings).map(([key, vi, en]) => (
                 <option key={key} value={key}>
                   {text(vi, en)}
                 </option>
               ))}
             </select>
           </label>
-          <span className="muted">
-            {text(
-              "Trạng thái kết nối cảm biến chưa được API cung cấp.",
-              "Sensor connectivity is not supplied by the API.",
-            )}
-          </span>
         </div>
         <DataTable
           rows={sensors}
@@ -247,10 +260,18 @@ export default function EnvironmentViews({ rows, mode }) {
             "sensor_name",
             "location",
             "current",
-            "status",
             "created_at",
             "source_type",
           ]}
+          columnLabels={{
+            sensor_name: text("Cảm biến", "Sensor"),
+            current: text("Số đo gần nhất", "Latest reading"),
+            created_at: text("Thời gian đo", "Measured at"),
+          }}
+          empty={text(
+            "Chưa có số đo. Số đo sẽ hiện khi IPC kết nối và gửi dữ liệu cảm biến.",
+            "No readings yet. They appear once an IPC connects and sends sensor data.",
+          )}
           onSelect={setSensor}
         />
         {sensor && (
@@ -258,21 +279,15 @@ export default function EnvironmentViews({ rows, mode }) {
             title={sensor.sensor_name}
             onClose={() => setSensor(null)}
           >
-            <p>{sensor.location || sensor.device_id}</p>
+            <p>{sensor.location ? shortLocation(sensor.location) : sensor.device_id}</p>
             <strong>{sensor.current}</strong>
-            <p>
-              <StatusBadge value={sensor.status} />
-            </p>
-            <p>
-              {text("Ngưỡng", "Threshold")}:{" "}
-              {sensor.current_thresholds?.[sensor.sensor_key] ??
-                sensor.values?.[`${sensor.sensor_key}_max`] ??
-                "—"}
-              <small className="muted">
-                {" "}
-                · {text("Ngưỡng hiện tại", "Current threshold")}
-              </small>
-            </p>
+            {sensor.sensor_key !== "smoke" && sensor.current_thresholds?.[sensor.sensor_key] != null && (
+              <p>
+                {text("Ngưỡng cảnh báo hiện tại", "Current alert limit")}:{" "}
+                {sensor.current_thresholds[sensor.sensor_key]}{" "}
+                {metrics.find(([key]) => key === sensor.sensor_key)?.[3]}
+              </p>
+            )}
             <MeasurementHistory
               rows={rows.filter(
                 (row) =>
@@ -307,9 +322,8 @@ export default function EnvironmentViews({ rows, mode }) {
                 <span>{label}</span>
                 <strong>
                   {values.length
-                    ? formatNumber(values.reduce((a, b) => a + b, 0) / values.length, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-                    : "—"}{" "}
-                  {unit}
+                    ? `${formatNumber(values.reduce((a, b) => a + b, 0) / values.length, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${unit}`
+                    : "—"}
                 </strong>
                 <small>
                   {text(
@@ -339,42 +353,31 @@ export default function EnvironmentViews({ rows, mode }) {
         const entries = readings.filter(
           (row) => `${row.source_type}:${row.device_id}` === key,
         );
+        const abnormal = entries.filter((row) =>
+          ["Error", "Warning"].includes(readingStatus(row)),
+        ).length;
         return (
           <details className="environment-device" key={key}>
             <summary>
               {entries[0].device_id || text("Chưa xác định IPC", "Unknown IPC")}{" "}
               <StatusBadge value={entries[0].source_type} />{" "}
-              <small>{displayNumber(entries.length)}{" "}{localeText("Rack")}</small>
+              <small>{displayNumber(entries.length)}{" "}{text("giá", "racks")}</small>
+              {abnormal > 0 && (
+                <>
+                  {" "}
+                  <StatusBadge value="Warning" />{" "}
+                  <small>{displayNumber(abnormal)} {text("giá vượt ngưỡng", "racks over the limit")}</small>
+                </>
+              )}
             </summary>
             <div className="environment-sensor-grid">
               {entries.map((row) => (
                 <article key={row.id ?? row.rack_id}>
                   <h3>
-                    {row.location ||
+                    {(row.location && shortLocation(row.location)) ||
                       localeTemplate("Rack {0}", row.rack_index ?? row.rack_id ?? "—")}
                   </h3>
-                  <StatusBadge
-                    value={
-                      ["temperature", "humidity", "smoke"].some(
-                        (key) =>
-                          validNumber(metric(row, key)) &&
-                          validNumber(row.current_thresholds?.[key]) &&
-                          (key === "smoke"
-                            ? Number(metric(row, key)) > Number(row.current_thresholds[key])
-                            : Number(metric(row, key)) >= Number(row.current_thresholds[key])),
-                      )
-                        ? [true, 1, "1"].includes(metric(row, "smoke"))
-                          ? "Error"
-                          : "Warning"
-                        : ["temperature", "humidity", "smoke"].every(
-                              (key) =>
-                                validNumber(metric(row, key)) &&
-                                validNumber(row.current_thresholds?.[key]),
-                            )
-                          ? "Normal"
-                          : "Unconfirmed"
-                    }
-                  />
+                  <StatusBadge value={readingStatus(row)} />
                   {[
                     ["temperature", text("Nhiệt độ", "Temperature"), "°C"],
                     ["humidity", text("Độ ẩm", "Humidity"), "%"],
@@ -396,16 +399,11 @@ export default function EnvironmentViews({ rows, mode }) {
                     </div>
                   ))}
                   <small>
+                    {text("Đo lúc", "Measured at")}{" "}
                     {row.created_at
                       ? formatDateTime(row.created_at)
                       : "—"}
                   </small>
-                  <p className="muted">
-                    {text(
-                      "Số đo cuối đã nhận; trạng thái trực tuyến sensor chưa được API cung cấp.",
-                      "Last received reading; sensor online status is not supplied by the API.",
-                    )}
-                  </p>
                 </article>
               ))}
             </div>
@@ -414,7 +412,10 @@ export default function EnvironmentViews({ rows, mode }) {
       })}
       {!readings.length && (
         <p className="empty">
-          {text("Chưa có số đo phù hợp.", "No matching readings.")}
+          {text(
+            "Chưa có số đo phù hợp. Số đo sẽ hiện khi IPC kết nối và gửi dữ liệu cảm biến.",
+            "No matching readings. They appear once an IPC connects and sends sensor data.",
+          )}
         </p>
       )}
     </div>

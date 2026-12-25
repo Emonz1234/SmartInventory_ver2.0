@@ -50,6 +50,7 @@ import {
   StatusBadge,
   DetailDrawer,
   TechnicalDetails,
+  shortLocation,
 } from "./ui.jsx";
 
 async function api(path, method = "GET", data) {
@@ -101,6 +102,8 @@ const pages = [
   ["Roles & Permissions", "roles", "role.manage"],
   ["Settings", "settings", "system.manage"],
 ];
+// These pages list the whole system, whatever the data source.
+const SOURCELESS = ["Users", "Roles & Permissions", "Settings"];
 const Badge = SourceBadge;
 function Value({ value }) {
   useLanguage();
@@ -222,7 +225,7 @@ function Form({
                 required={!f.optional}
               >
                 {f.name === "role" && <option value="">{uiText("Roles")}</option>}
-                {f.optional && !f.multiple && <option value="">—</option>}
+                {(f.optional || f.empty) && !f.multiple && <option value="">{f.empty ? uiText(f.empty) : "—"}</option>}
                 {f.options.map((o) => (
                   <option
                     key={typeof o === "object" ? o.value : o}
@@ -263,6 +266,11 @@ function Form({
     </form>
   );
 }
+/** ISO time as a datetime-local value. */
+const localDateTime = (iso) =>
+  new Date(Date.parse(iso) - new Date(iso).getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
 const field = (name) => ({ name });
 const number = (name, optional = false) => ({ name, type: "number", optional });
 function App() {
@@ -627,7 +635,7 @@ function App() {
           title={pageName}
           group={group && text(group[1], group[0])}
         >
-          <label className="source-filter">
+          {!SOURCELESS.includes(page) && <label className="source-filter">
             {uiText("Nguồn dữ liệu")}
             <select
               className={`source-${source.toLowerCase()}`}
@@ -644,7 +652,7 @@ function App() {
               <option value="REAL">{text("Chỉ dữ liệu thực tế", "Real data only")}</option>
               <option value="SIMULATION">{text("Chỉ dữ liệu mô phỏng", "Simulation only")}</option>
             </select>
-          </label>
+          </label>}
           <button
             className="secondary"
             onClick={() => setVersion((v) => v + 1)}
@@ -664,12 +672,12 @@ function App() {
               : {pageName}
             </strong>
             <p>{errorText(error)}</p>
-            <p>
+            {data !== null && <p>
               {text(
                 "Dữ liệu hiện tại có thể chưa mới nhất. Kiểm tra kết nối rồi thử lại.",
                 "Displayed data may be stale. Check connectivity and retry.",
               )}
-            </p>
+            </p>}
             <button
               className="secondary"
               onClick={() => setVersion((v) => v + 1)}
@@ -686,53 +694,17 @@ function App() {
         {busy && <p role="status">{uiText("Đang xử lý…")}</p>}
         {!can(permission) && (
           <p className="empty">
-            {" "}
-            {uiText(
-              "Bạn không có quyền xem nguồn đã chọn. Hãy đổi bộ lọc nguồn.",
-            )}{" "}
+            {can(permission, "ALL")
+              ? uiText("Bạn không có quyền xem nguồn đã chọn. Hãy đổi bộ lọc nguồn.")
+              : text(
+                  "Vai trò của bạn không có quyền mở trang này. Hãy chọn trang khác trong menu.",
+                  "Your role cannot open this page. Choose another page from the menu.",
+                )}
           </p>
         )}
         {data === null && !error && can(permission) && <LoadingState />}
-        {["Environment", "Alarms", "Transactions", "Audit Logs"].includes(
-          page,
-        ) &&
-          (Number(filters.offset || 0) > 0 ||
-            (Array.isArray(data) && data.length >= 200)) && (
-            <div className="toolbar">
-              <button
-                className="secondary"
-                disabled={!Number(filters.offset || 0)}
-                onClick={() =>
-                  setFilters({
-                    ...filters,
-                    offset: Math.max(0, Number(filters.offset || 0) - 200),
-                  })
-                }
-              >
-                {" "}
-                {uiText("Trang trước")}{" "}
-              </button>
-              <span>
-                {" "}
-                {uiText("Trang")}{" "}
-                {Math.floor(Number(filters.offset || 0) / 200) + 1}
-              </span>
-              <button
-                className="secondary"
-                disabled={!Array.isArray(data) || data.length < 200}
-                onClick={() =>
-                  setFilters({
-                    ...filters,
-                    offset: Number(filters.offset || 0) + 200,
-                  })
-                }
-              >
-                {" "}
-                {uiText("Trang sau")}{" "}
-              </button>
-            </div>
-          )}
-        {can(permission) && (
+        {/* A failed first load is an error, not an empty page. */}
+        {can(permission) && (data !== null || !error) && (
           <>
             {page === "Dashboard" && can("dashboard.view") && (
               <OperationsDashboard
@@ -828,30 +800,10 @@ function App() {
               <section>
                 <p className="muted">
                   {text(
-                    "Đồng bộ phản ánh xác nhận dữ liệu của IPC, không phải xác nhận hoàn tất giao dịch.",
-                    "Synchronization reflects IPC dataset acknowledgement, not physical transaction completion.",
+                    "Đã đồng bộ nghĩa là IPC đã nhận bản dữ liệu mới nhất từ máy chủ, không có nghĩa là giao dịch tại kho đã hoàn tất.",
+                    "Synced means the IPC has the latest data from the Server. It does not mean warehouse transactions are complete.",
                   )}
                 </p>
-                <div className="environment-kpis">
-                  {[
-                    [
-                      "Synced",
-                      rows.filter((row) => row.synchronized === true).length,
-                    ],
-                    [
-                      "Pending",
-                      rows.filter(
-                        (row) => row.synchronized === false && !row.sync_error,
-                      ).length,
-                    ],
-                    ["Failed", rows.filter((row) => !!row.sync_error).length],
-                  ].map(([label, value]) => (
-                    <article key={label}>
-                      <StatusBadge value={label} />
-                      <strong>{value}</strong>
-                    </article>
-                  ))}
-                </div>
                 <Table
                   rows={rows}
                   columns={[
@@ -859,9 +811,14 @@ function App() {
                     "source_type",
                     "online",
                     "synchronized",
+                    ...(rows.some((row) => row.pending_sync != null) ? ["pending_sync"] : []),
                     "last_sync",
                     "last_seen",
                   ]}
+                  columnLabels={{
+                    name: "IPC",
+                    pending_sync: text("Bản ghi chờ đồng bộ", "Records pending sync"),
+                  }}
                   onSelect={(row) =>
                     navigate("IPC Devices", { device_id: row.id })
                   }
@@ -891,13 +848,6 @@ function App() {
                     title={selection.name}
                     onClose={() => setSelection(null)}
                   >
-                    <p className="breadcrumb">
-                      <button
-                        className="link"
-                        onClick={() => setSelection(null)}
-                      >{" "}{localeText("IPC")}{" "}</button>{" "}
-                      → {selection.name}
-                    </p>
                     <p>
                       <Badge source={selection.source_type} />{" "}
                       <StatusBadge
@@ -978,11 +928,12 @@ function App() {
                         rows={lookup.groups || []}
                         columns={[
                           "name",
-                          "source_type",
-                          "code",
-                          "configuration_status",
                           "racks",
                         ]}
+                        columnLabels={{
+                          name: text("Nhóm tủ", "Cabinet group"),
+                          racks: text("Số giá", "Racks"),
+                        }}
                         onSelect={(r) =>
                           navigate("Cabinets", {
                             cabinet_id: r.id,
@@ -1027,7 +978,6 @@ function App() {
                 {can("ipc.manage") && (
                   <section>
                     <TechnicalDetails title={uiText("Đăng ký IPC")}>
-                      <h2>{uiText("Đăng ký IPC")}</h2>
                       <Form
                         fields={[
                           field("device_id"),
@@ -1067,15 +1017,11 @@ function App() {
                     title={selection.name}
                     onClose={() => setSelection(null)}
                   >
-                    <p className="breadcrumb">
-                      {" "}
-                      {uiText("Dashboard →")} {selection.ipc_id} →{" "}
-                      {selection.cabinet} → {selection.name}
+                    <p className="muted">
+                      {selection.ipc_id} / {selection.cabinet}
                     </p>
-                    <h2>
-                      {selection.name} <Badge source={selection.source_type} />
-                    </h2>
                     <p>
+                      <Badge source={selection.source_type} />{" "}
                       <StatusBadge value={deviceStatus(selection)} />
                     </p>
                     {selection.address != null && (
@@ -1134,10 +1080,10 @@ function App() {
                       allowed={can("cabinet.control", selection.source_type)}
                     />
                     <p className="muted">
-                      {" "}
-                      {uiText(
-                        "Lệnh được gửi qua MQTT; trạng thái gửi chưa xác nhận thao tác vật lý.",
-                      )}{" "}
+                      {text(
+                        "Lệnh cần được phê duyệt tại IPC trước khi giá di chuyển. Gửi lệnh thành công chưa có nghĩa là giá đã di chuyển.",
+                        "The command must be approved at the IPC before the rack moves. A sent command does not mean the rack has moved.",
+                      )}
                     </p>
                   </DetailDrawer>
                 )}
@@ -1151,7 +1097,6 @@ function App() {
                 {can("ipc.manage") && (
                   <section>
                     <TechnicalDetails title={uiText("Cấu hình tủ / rack")}>
-                      <h2>{uiText("Cấu hình tủ / rack")}</h2>
                       <Form
                         fields={[
                           number("id"),
@@ -1177,9 +1122,20 @@ function App() {
             {page === "Environment" && (
               <section className="environment-panel">
                 <Form
+                  key={JSON.stringify([filters, data === null])}
+                  initial={{
+                    ...filters,
+                    ...Object.fromEntries(
+                      ["from", "to"]
+                        .filter((k) => filters[k])
+                        .map((k) => [k, localDateTime(filters[k])]),
+                    ),
+                  }}
                   fields={[
                     {
                       name: "ipc_id",
+                      label: "IPC",
+                      empty: "Tất cả",
                       optional: true,
                       options: [
                         ...new Set(
@@ -1189,6 +1145,8 @@ function App() {
                     },
                     {
                       name: "cabinet_id",
+                      label: "Nhóm tủ",
+                      empty: "Tất cả",
                       optional: true,
                       options: [
                         ...new Map(
@@ -1199,6 +1157,7 @@ function App() {
                               {
                                 value: row.cabinet_id,
                                 label:
+                                  (row.location && shortLocation(row.location).split(" / ")[0]) ||
                                   row.cabinet_code ||
                                   localeTemplate("Cabinet {0}", row.cabinet_index),
                               },
@@ -1208,6 +1167,8 @@ function App() {
                     },
                     {
                       name: "rack_id",
+                      label: "field.rack",
+                      empty: "Tất cả",
                       optional: true,
                       options: [
                         ...new Map(
@@ -1218,15 +1179,21 @@ function App() {
                               {
                                 value: row.rack_id,
                                 label:
-                                  row.location ||
+                                  (row.location && shortLocation(row.location)) ||
                                   localeTemplate("Rack {0}", row.rack_index ?? row.rack_id),
                               },
                             ]),
                         ).values(),
                       ],
                     },
-                    { name: "from", type: "datetime-local", optional: true },
-                    { name: "to", type: "datetime-local", optional: true },
+                    // The other views show the latest readings only.
+                    ...(filters.ui_mode === "history"
+                      ? ["from", "to"].map((name) => ({
+                          name,
+                          type: "datetime-local",
+                          optional: true,
+                        }))
+                      : []),
                   ]}
                   label={uiText("Lọc dữ liệu")}
                   submit={(d) => {
@@ -1244,6 +1211,23 @@ function App() {
                     }));
                   }}
                 />
+                {["ipc_id", "cabinet_id", "rack_id", "from", "to"].some((k) => filters[k]) && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    style={{ justifySelf: "start" }}
+                    onClick={() =>
+                      setFilters((previous) =>
+                        Object.fromEntries(
+                          Object.entries(previous).filter(([k]) => k.startsWith("ui_")),
+                        ),
+                      )
+                    }
+                  >
+                    <Icon name="close" />
+                    {text("Xóa lọc", "Clear filters")}
+                  </button>
+                )}
                 <div className="environment-content">
                 {filters.ui_mode !== "history" ? (
                   <EnvironmentViews
@@ -1267,15 +1251,8 @@ function App() {
             )}
             {page === "Alarms" && (
               <section>
-                {filters.ui_mode === "maintenance" && (
-                  <p className="muted">
-                    {text(
-                      "Hiển thị cảnh báo kiểm tra/bảo trì do hệ thống ghi nhận.",
-                      "Inspection and maintenance alerts recorded by the system.",
-                    )}
-                  </p>
-                )}
-                <div className="filter-bar alert-filters">
+                {/* Maintenance derives its own list from every loaded alert. */}
+                {filters.ui_mode !== "maintenance" && <div className="filter-bar alert-filters">
                 <label>
                   {uiText("Alarm status")}
                 <select
@@ -1326,7 +1303,7 @@ function App() {
                       </select>
                     </label>
                   ))}
-                </div>
+                </div>}
                 {filters.ui_mode === "maintenance" ? (
                   <MaintenanceView rows={rows} onSelect={setSelection} />
                 ) : (
@@ -1342,6 +1319,19 @@ function App() {
                         "active",
                         "created_at",
                       ]}
+                      columnLabels={{
+                        code: text("Loại cảnh báo", "Alert type"),
+                        active: text("Trạng thái", "Status"),
+                        created_at: text("Thời gian", "Time"),
+                      }}
+                      empty={
+                        ["active", "ui_severity", "ui_location", "ui_alarmtype", "alert_id"].some((k) => filters[k])
+                          ? undefined
+                          : text(
+                              "Chưa có cảnh báo nào. Cảnh báo sẽ hiện ở đây khi thiết bị báo lỗi hoặc số đo vượt ngưỡng.",
+                              "No alerts yet. Alerts appear here when a device reports a fault or a reading exceeds its limit.",
+                            )
+                      }
                       actions={(r) => (
                         <>
                           <button
@@ -1350,14 +1340,12 @@ function App() {
                           >
                             {text("Xem chi tiết", "View details")}
                           </button>
-                          {can("alarm.acknowledge", r.source_type) && (
+                          {r.acknowledged_at ? (
+                            <span className="muted">{text("Đã tiếp nhận", "Acknowledged")}</span>
+                          ) : can("alarm.acknowledge", r.source_type) && (
                             <button
                               className="secondary"
-                              disabled={
-                                !!r.acknowledged_at ||
-                                busy ||
-                                !can("alarm.acknowledge", r.source_type)
-                              }
+                              disabled={busy}
                               onClick={() =>
                                 mutate(
                                   `alarms/${r.id}/acknowledge`,
@@ -1366,12 +1354,7 @@ function App() {
                                 ).catch(() => {})
                               }
                             >
-                              {r.acknowledged_at
-                                ? text("Đã tiếp nhận", "Acknowledged")
-                                : text(
-                                    "Tiếp nhận cảnh báo",
-                                    "Acknowledge alert",
-                                  )}
+                              {text("Tiếp nhận cảnh báo", "Acknowledge alert")}
                             </button>
                           )}
                         </>
@@ -1383,15 +1366,16 @@ function App() {
             )}
             {page === "Alarms" && selection && (
               <DetailDrawer
-                title={selection.code}
+                title={systemText(selection.code, "alarm")}
                 onClose={() => setSelection(null)}
               >
                 <p>
                   <StatusBadge value={selection.source_type} />{" "}
-                  <StatusBadge value={selection.active ? "Error" : "Ready"} />
+                  <StatusBadge value={selection.severity} />{" "}
+                  <StatusBadge value={selection.active ? "Active" : "Cleared"} />
                 </p>
                 <p>
-                  {selection.location ||
+                  {(selection.location && shortLocation(selection.location)) ||
                     `${selection.device_id} / Rack ${selection.rack_index ?? "—"}`}
                 </p>
                 <p>{formatDateTime(selection.created_at)}</p>
@@ -1417,12 +1401,6 @@ function App() {
                     {text("Xem thiết bị", "View device")}
                   </button>
                 )}
-                <button
-                  className="secondary"
-                  onClick={() => navigate("Dashboard")}
-                >
-                  {text("Về tổng quan", "Return to overview")}
-                </button>
                 <TechnicalDetails>
                   <Value value={selection} />
                 </TechnicalDetails>
@@ -1584,12 +1562,45 @@ function App() {
             )}
           </>
         )}
-        <footer>
-          {" "}
-          {uiText(
-            "SMART INVENTORY · Server-managed inventory · Auto refresh 10s",
-          )}{" "}
-        </footer>
+        {["Environment", "Alarms", "Transactions", "Audit Logs"].includes(
+          page,
+        ) &&
+          (Number(filters.offset || 0) > 0 ||
+            (Array.isArray(data) && data.length >= 200)) && (
+            <div className="toolbar">
+              <button
+                className="secondary"
+                disabled={!Number(filters.offset || 0)}
+                onClick={() =>
+                  setFilters({
+                    ...filters,
+                    offset: Math.max(0, Number(filters.offset || 0) - 200),
+                  })
+                }
+              >
+                {" "}
+                {uiText("Trang trước")}{" "}
+              </button>
+              <span>
+                {" "}
+                {uiText("Trang")}{" "}
+                {Math.floor(Number(filters.offset || 0) / 200) + 1}
+              </span>
+              <button
+                className="secondary"
+                disabled={!Array.isArray(data) || data.length < 200}
+                onClick={() =>
+                  setFilters({
+                    ...filters,
+                    offset: Number(filters.offset || 0) + 200,
+                  })
+                }
+              >
+                {" "}
+                {uiText("Trang sau")}{" "}
+              </button>
+            </div>
+          )}
       </main>
     </Navigation>
     </HeaderSlot.Provider>
@@ -1663,25 +1674,16 @@ function OperationPanel({ source, can, act, version, initialId }) {
     <div className="operation-panel">
       <h2>{uiText("Trạng thái thao tác thiết bị")}</h2>
       {error && <p className="error">{errorText(error)}</p>}
-      <Table
-        rows={rows}
-        columns={[
-          "kind",
-          "source_type",
-          "device_id",
-          "rack_id",
-          "execution_state",
-          "created_at",
-        ]}
-        onSelect={setSelected}
-      />
       {selected && (
         <>
           <h3>
-            {uiText("Xác nhận kết quả #")}
-            {selected.id}
+            {uiText("Xác nhận kết quả")}: {systemText(selected.kind, "kind")}
+            {selected.item__name && ` · ${selected.item__name} × ${selected.quantity}`}
+            {selected.rack__name && ` · ${selected.rack__cabinet__name} / ${selected.rack__name}`}
           </h3>
-          <Form
+          {!["sent", "uncertain", "expired"].includes(selected.state) ? (
+            <p className="muted">{["confirmed", "failed", "cancelled"].includes(selected.state) ? uiText("Lệnh đã có kết quả, không cần xác nhận.") : uiText("Lệnh chưa tới thiết bị. Chờ IPC phản hồi rồi mới xác nhận.")}</p>
+          ) : <Form
             disabled={
               !can(
                 selected.kind &&
@@ -1693,14 +1695,49 @@ function OperationPanel({ source, can, act, version, initialId }) {
             }
             fields={[
               field("note"),
-              { name: "success", type: "boolean", options: ["true", "false"] },
+              {
+                name: "success",
+                label: "field.result",
+                empty: "Chọn kết quả",
+                type: "boolean",
+                options: [
+                  { value: "true", label: uiText("Thành công") },
+                  { value: "false", label: uiText("Không thành công") },
+                ],
+              },
             ]}
             submit={(d) =>
               act(() => api(`operations/${selected.id}/confirm`, "POST", d))
             }
-          />
+          />}
         </>
       )}
+      {(rows.length > 0 || !error) && <Table
+        rows={rows.map((row) => ({
+          ...row,
+          location: row.rack__name
+            ? shortLocation(`${row.device_id} / ${row.rack__cabinet__name} / ${row.rack__name}`)
+            : row.device_id,
+          goods: row.item__name && `${row.item__name} × ${row.quantity}`,
+        }))}
+        columns={[
+          "created_at",
+          "kind",
+          ...(rows.some((row) => row.item__name) ? ["goods"] : []),
+          "location",
+          "source_type",
+          "execution_state",
+        ]}
+        columnLabels={{
+          created_at: uiText("Thời gian"),
+          kind: uiText("Loại"),
+          goods: uiText("dashboardActivity.product"),
+          location: uiText("Location"),
+          execution_state: uiText("field.status"),
+        }}
+        empty="Chưa có lệnh nào. Lệnh nhập, xuất hoặc điều khiển giá sẽ hiện ở đây sau khi gửi."
+        onSelect={setSelected}
+      />}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { formatDateTime } from "./i18n";
 import { systemText } from './i18n';
 import React, { useEffect, useState } from "react";
 import { useLanguage, errorText } from "./i18n";
-import { StatusBadge, Icon, LoadingState, ErrorState } from "./ui.jsx";
+import { StatusBadge, Icon, LoadingState, ErrorState, shortLocation } from "./ui.jsx";
 import { LOW_OR_OUT } from "./Inventory.jsx";
 import { deviceStatus } from "./DeviceViews.jsx";
 
@@ -104,7 +104,7 @@ export default function OperationsDashboard({
   ).length;
   const count = (value, tone = "warning") =>
     value == null ? "unknown" : value > 0 ? tone : "";
-  // [label, value, tone, where it opens]; no target when the page is not permitted.
+  // [label, value, tone, where it opens]; a role never sees a metric it may not read.
   const metrics = [
     [
       text("IPC trực tuyến", "IPC online"),
@@ -119,39 +119,42 @@ export default function OperationsDashboard({
         : "—",
       data.racks ? "" : "unknown",
       can("cabinet.view") && ["Racks"],
+      can("cabinet.view"),
     ],
     [
       text("Lỗi đang hoạt động", "Active errors"),
       faultCount ?? "—",
       count(faultCount, "danger"),
-      can("alarm.view") && can("ipc.view") && ["Alarms"],
+      ["Alarms"],
+      can("alarm.view") && can("ipc.view"),
     ],
     [
       text("Cảnh báo môi trường", "Environmental alerts"),
       environmentCount ?? "—",
       count(environmentCount),
-      can("alarm.view") && ["Alarms", { ui_mode: "environment" }],
+      ["Alarms", { ui_mode: "environment" }],
+      can("alarm.view"),
     ],
     [
       text("Bản ghi chờ đồng bộ", "Records pending sync"),
       data.inventory?.pending_sync ?? "—",
       count(data.inventory?.pending_sync),
-      can("ipc.view") ? ["Sync"] : can("inventory.view") && ["Transactions"],
+      can("ipc.view") ? ["Sync"] : ["Transactions"],
+      can("inventory.view"),
     ],
     [
       text("Cảnh báo tồn kho", "Stock warnings"),
       data.inventory ? low.length : "—",
       count(data.inventory && low.length),
-      can("inventory.view") && ["Inventory", { stock_status: LOW_OR_OUT }],
+      ["Inventory", { stock_status: LOW_OR_OUT }],
+      can("inventory.view"),
     ],
-  ];
+  ].filter(([, , , , visible = true]) => visible);
   const shownAlarms = alarms.slice(0, 3);
   const actions = [
     ["Stock Operations", "inventory.move", text("Nhập hàng", "Receive stock"), "inbound", { kind: "PUT" }],
     ["Stock Operations", "inventory.move", text("Xuất hàng", "Issue stock"), "outbound", { kind: "PICK" }],
     ["Inventory", "inventory.view", text("Tra cứu hàng / vị trí", "Find products / locations"), "search"],
-    ["IPC Devices", "ipc.view", text("Xem thiết bị", "View devices"), "hierarchy"],
-    ["Alarms", "alarm.view", text("Xem cảnh báo", "View alerts"), "alert"],
   ].filter(([, permission]) => can(permission));
   return (
     <div className="operations-dashboard">
@@ -170,14 +173,21 @@ export default function OperationsDashboard({
           );
         })}
       </div>
-      {Object.entries(errors).map(([key]) => (
-        <ErrorState key={key} retry={() => setReload((v) => v + 1)}>
-          {text(
-            "Không tải được một phần trạng thái. Vui lòng thử lại.",
-            "Some status could not be loaded. Please try again.",
-          )}
+      {Object.keys(errors).length > 0 && (
+        <ErrorState retry={() => setReload((v) => v + 1)}>
+          {text("Không tải được: ", "Could not load: ")}
+          {Object.keys(errors)
+            .map((key) => ({
+              summary: text("số liệu chung", "summary"),
+              inventory: text("hàng hóa", "inventory"),
+              devices: text("IPC", "IPCs"),
+              racks: text("giá", "racks"),
+              operations: text("thao tác đang chờ", "pending operations"),
+              alarms: text("cảnh báo", "alerts"),
+            })[key])
+            .join(", ")}
         </ErrorState>
-      ))}
+      )}
       <section className="dashboard-attention">
         <header className="panel-heading">
           <h2>{text("Cần chú ý", "Needs attention")}</h2>
@@ -253,7 +263,7 @@ export default function OperationsDashboard({
               </strong>
               <small>
                 {[
-                  a.location || (a.rack_index && localeTemplate("Rack {0}", a.rack_index)),
+                  (a.location && shortLocation(a.location)) || (a.rack_index && localeTemplate("Rack {0}", a.rack_index)),
                   formatDateTime(a.created_at),
                 ]
                   .filter(Boolean)
@@ -374,7 +384,7 @@ export default function OperationsDashboard({
         )}
       </section>
       <div className="dashboard-side">
-        <section className="dashboard-actions">
+        {actions.length > 0 && <section className="dashboard-actions">
           <h2>{text("Thao tác nhanh", "Quick actions")}</h2>
           {actions.map(([page, , label, icon, filters]) => (
             <button className="secondary" key={label} onClick={() => go(page, filters)}>
@@ -382,7 +392,7 @@ export default function OperationsDashboard({
               {label}
             </button>
           ))}
-        </section>
+        </section>}
         <section className="dashboard-devices">
           <header className="panel-heading">
             <h2>{text("Trạng thái thiết bị", "Device status")}</h2>
