@@ -6,11 +6,13 @@ from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from ipc_core.app.core.config import settings
 from ipc_core.app.database.database import get_db
 from ipc_core.app.database.models.inventory import Cabinet
 from ipc_core.app.database.models.inventory import Rack
 from ipc_core.app.database.models.environment import EnvironmentSnapshot
 from ipc_core.app.database.models.runtime import OperationSnapshot, BreakdownSnapshot
+from ipc_core.app.serial import serial_manager
 from ipc_core.app.services.communication.command_service import CommandService
 from ipc_core.app.schemas.cabinet import CabinetCreate, CabinetUpdate, RackCreate, RackUpdate
 from ipc_core.app.utils.timezone import format_datetime, get_current_time, to_vietnam_timezone
@@ -23,10 +25,17 @@ TELEMETRY_ACTIVE_TIMEOUT = timedelta(seconds=15)
 service = CommandService()
 
 
+def cabinet_is_active(latest_telemetry):
+    # The ESP32 Master pauses telemetry during a motion sequence (up to 55.5 s) while its
+    # Serial heartbeat continues, so a live link is enough for a real cabinet.
+    if settings.DEVICE_TYPE == 'IPC' and serial_manager.connected and serial_manager.capability:
+        return True
+    return latest_telemetry is not None and latest_telemetry >= get_current_time() - TELEMETRY_ACTIVE_TIMEOUT
+
+
 @router.get("/cabinets")
 def list_cabinets(db: Session = Depends(get_db), request: Request = None):
     cabinets = db.query(Cabinet).all()
-    active_since = get_current_time() - TELEMETRY_ACTIVE_TIMEOUT
     result = []
     for cabinet in cabinets:
         rack_count = db.query(func.count(Rack.id)).filter(Rack.cabinet_id == cabinet.id).scalar() or 0
@@ -35,13 +44,12 @@ def list_cabinets(db: Session = Depends(get_db), request: Request = None):
         ).filter(Rack.cabinet_id == cabinet.id).scalar()
         if latest_telemetry is not None:
             latest_telemetry = to_vietnam_timezone(latest_telemetry)
-        is_active = latest_telemetry is not None and latest_telemetry >= active_since
         result.append({
             "id": cabinet.id,
             "cabinet_code": cabinet.cabinet_code,
             "cabinet_name": cabinet.cabinet_name,
             "cabinet_index": cabinet.cabinet_index, "device_code": cabinet.device_code, "device_type": cabinet.device_type,
-            "status": "ACTIVE" if is_active else "INACTIVE",
+            "status": "ACTIVE" if cabinet_is_active(latest_telemetry) else "INACTIVE",
             "rack_count": rack_count
         })
     runtime = getattr(getattr(getattr(request, 'app', None), 'state', None), 'runtime', None)

@@ -1,4 +1,3 @@
-from datetime import timedelta
 from typing import Dict
 
 from fastapi import APIRouter, Request
@@ -6,6 +5,7 @@ from fastapi import Depends
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from ipc_core.app.api.cabinet import cabinet_is_active
 from ipc_core.app.database.database import get_db
 from ipc_core.app.database.models.environment import EnvironmentSnapshot
 from ipc_core.app.database.models.inventory import Cabinet
@@ -15,11 +15,10 @@ from ipc_core.app.database.models.inventory import Rack
 from ipc_core.app.serial import serial_manager
 from ipc_core.app.core.config import settings
 from ipc_core.app.serial.protocol.parser import normalize_smoke_value
-from ipc_core.app.utils.timezone import format_datetime, get_current_time, to_vietnam_timezone
+from ipc_core.app.utils.timezone import format_datetime, to_vietnam_timezone
 from ipc_core.operator_projection import Scope
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
-TELEMETRY_ACTIVE_TIMEOUT = timedelta(seconds=15)
 
 
 def get_environment_summary(db: Session, rack_ids):
@@ -68,7 +67,6 @@ def get_dashboard_summary(request: Request, db: Session = Depends(get_db)) -> Di
     ) or 0
 
     connected = serial_manager.connected
-    active_since = get_current_time() - TELEMETRY_ACTIVE_TIMEOUT
     active_cabinets = []
     for cabinet in db.query(Cabinet).all():
         latest_telemetry = db.query(func.max(EnvironmentSnapshot.created_at)).join(
@@ -76,7 +74,7 @@ def get_dashboard_summary(request: Request, db: Session = Depends(get_db)) -> Di
         ).filter(Rack.cabinet_id == cabinet.id).scalar()
         if latest_telemetry is not None:
             latest_telemetry = to_vietnam_timezone(latest_telemetry)
-        if latest_telemetry is not None and latest_telemetry >= active_since:
+        if cabinet_is_active(latest_telemetry):
             active_cabinets.append({
                 "id": cabinet.id,
                 "name": cabinet.cabinet_name or cabinet.cabinet_code,

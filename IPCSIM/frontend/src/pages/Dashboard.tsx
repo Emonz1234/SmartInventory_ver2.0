@@ -107,10 +107,12 @@ export const Dashboard = () => {
   ;[...(readings.isError ? [] : readings.data || [])].sort((a,b) => time(b.created_at)-time(a.created_at) || Number(b.id)-Number(a.id)).forEach(row => {if (!latest.has(Number(row.rack_id))) latest.set(Number(row.rack_id),row)})
   const now = Date.now()
   // Match the existing telemetry-active window; require independent live cabinet state.
+  // The ESP32 Master sends no telemetry during a motion sequence (up to 55.5 s).
+  const freshWindow = isIPC ? 60000 : 15000
   const fresh = rackList.flatMap(rack => {
     const cabinet = cabinetList.find(row => Number(row.id) === Number(rack.cabinet_id)), row = latest.get(Number(rack.id))
     const age = now-time(row?.created_at)
-    return cabinet && isOnline(cabinet) && row && age >= 0 && age <= 15000 ? [{...row,rack,cabinet}] : []
+    return cabinet && isOnline(cabinet) && row && age >= 0 && age <= freshWindow ? [{...row,rack,cabinet}] : []
   })
   const climate = (key: string) => {
     const values = fresh.map(row => numeric(row[key])).filter((value): value is number => value != null && (key !== 'humidity' || value >= 0 && value <= 100))

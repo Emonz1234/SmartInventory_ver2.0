@@ -44,6 +44,30 @@ def test_only_matching_result_completes(hardware, action, endpoint):
     assert receive(hardware, 'RESULT op 2 SUCCESS') is None
 
 
+def test_cabinet_stays_active_while_telemetry_is_paused_by_motion(hardware, monkeypatch):
+    """The Master sends no telemetry during a sequence (up to 55.5 s); only a lost link is inactive."""
+    from datetime import timedelta
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+    from ipc_core.app.api import cabinet as api
+    from ipc_core.app.database.database import Base
+    from ipc_core.app.database.models.environment import EnvironmentSnapshot
+    from ipc_core.app.database.models.inventory import Cabinet, Rack
+    from ipc_core.app.utils.timezone import get_current_time
+    monkeypatch.setattr(api, 'serial_manager', hardware, raising=False)
+    engine = create_engine('sqlite://')
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        db.add_all([Cabinet(id=1, cabinet_code='C1', cabinet_name='C1'), Rack(id=1, cabinet_id=1, rack_code='1', rack_name='R1'),
+                    EnvironmentSnapshot(rack_id=1, temperature=28, created_at=get_current_time() - timedelta(seconds=55))])
+        db.commit()
+        assert api.list_cabinets(db)[0]['status'] == 'ACTIVE'
+        hardware.disconnect()
+        assert api.list_cabinets(db)[0]['status'] == 'INACTIVE'
+        with patch.object(settings, 'DEVICE_TYPE', 'IPCSIM'):
+            assert api.list_cabinets(db)[0]['status'] == 'INACTIVE'
+
+
 def test_success_without_ack_is_unknown(hardware):
     hardware.send_domain({'action': 'OPEN', 'address': 2, 'command_id': 'op'})
     result = receive(hardware, 'RESULT op 2 SUCCESS')
