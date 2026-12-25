@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 from test_inventory_workflow import Workflow
 from ipc_core.fault_service import FaultService
+from ipc_core.operator_projection import fault_projection
 
 
 @pytest.fixture
@@ -51,6 +52,9 @@ def test_threshold_clear_acknowledge_and_new_occurrence(faults):
     assert result['racks'][2]['safety_status']=='MAINTENANCE WARNING'
     assert result['summary']['safety_status']=='MAINTENANCE CHECK RECOMMENDED'
     warning=result['maintenance_warnings'][0]
+    # The overview page labels the rack with rack_index, so the HTTP projection must keep it.
+    scope=SimpleNamespace(racks={warning['rack_id']},addresses={'3'},groups={1},cabinets={warning['cabinet_id']})
+    assert fault_projection(result,scope)['maintenance_warnings'][0]['rack_index']==3
     assert warning['same_fault_repeated'] and not warning['active_fault']
     for _ in range(2):w.runtime.faults.acknowledge(3,warning['latest_occurrence_id'],1,'Operator')
     acknowledged=overview(w)

@@ -369,7 +369,7 @@ def fault_projection(data, scope, inventory=False):
     # counting/pagination. Retain those scoped counts, never raw runtime data.
     history = [fault(r) for r in data.get('history', []) if own(r)]
     active = [fault(r) for r in data.get('active_faults', []) if own(r)]
-    warnings = [pick(r, 'address cabinet_id cabinet_index rack_id count window_minutes maintenance_status last_fault last_detected_at common_code same_fault_repeated latest_occurrence_id active_fault acknowledgement') for r in data.get('maintenance_warnings', []) if own(r)]
+    warnings = [pick(r, 'address cabinet_id cabinet_index rack_id rack_index count window_minutes maintenance_status last_fault last_detected_at common_code same_fault_repeated latest_occurrence_id active_fault acknowledgement') for r in data.get('maintenance_warnings', []) if own(r)]
     for warning in warnings:
         if isinstance(warning.get('acknowledgement'), dict):
             warning['acknowledgement'] = pick(warning['acknowledgement'], 'username acknowledged_at')
