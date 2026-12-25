@@ -14,8 +14,6 @@ def test_language_roundtrip_preserves_controls_and_sensor_values(tmp_path, monke
     win = MainWindow()
     group = win.uic.rackGroupList[0]
     group.serialPort.setEditText('COM_TEST_42')
-    group.faultKind.setCurrentIndex(2)
-    fault_value = group.faultKind.currentData()
     group.temperature.display(26.5)
     group.light.display(True)
     for language in ('vi', 'en', 'vi'):
@@ -25,7 +23,6 @@ def test_language_roundtrip_preserves_controls_and_sensor_values(tmp_path, monke
         assert group.temperature.heading.text().endswith(i18n.tr('Temperature') + ' (°C)')
         assert i18n.tr('Simulation Monitor') in win.windowTitle()
         assert group.serialPort.currentText() == 'COM_TEST_42'
-        assert group.faultKind.currentData() == fault_value
         assert group.temperature.number == 26.5
         assert group.temperature.reading.text() == ('26,50' if language == 'vi' else '26.50')
         assert group.light.reading.text() == i18n.tr('ON')

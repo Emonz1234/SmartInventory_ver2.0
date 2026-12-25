@@ -442,12 +442,16 @@ class MasterCom:
             elif kind == 'recover':
                 if not any(self.error_racks):
                     self.gap_controller.recover()
+                    self.gap_dirty = True
                     self.publish_state('ERROR_CLEARED')
             elif kind == 'resume':
                 context = self.gap_controller.fault_context
                 if not self.port and context and not any(self.error_racks):
                     try:
-                        self.gap_controller.resume(context['fault_id'], True)
+                        if context['classification'] == 'REQUIRES_HOME':
+                            self.gap_controller.home_recovery(context['fault_id'], True)
+                        else:
+                            self.gap_controller.resume(context['fault_id'], True)
                     except ValueError as exc:
                         print(f'[SIM] Resume rejected: {exc}')
                     self.gap_dirty = True

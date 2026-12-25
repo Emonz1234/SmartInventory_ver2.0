@@ -1,8 +1,4 @@
 {
-  "Close Rack {0}": [
-    "Đóng rack {0}",
-    "Close Rack {0}"
-  ],
   "ON": [
     "BẬT",
     "ON"
@@ -23,29 +19,9 @@
     "Khởi động nhóm này để xem số đo.",
     "Start this group to see readings."
   ],
-  "Select another fault type": [
-    "Chọn loại lỗi khác",
-    "Select another fault type"
-  ],
   "Start this group first.": [
     "Khởi động nhóm này trước.",
     "Start this group first."
-  ],
-  "Choose a fault type first.": [
-    "Chọn loại lỗi trước.",
-    "Choose a fault type first."
-  ],
-  "Uncheck the faults above, then apply.": [
-    "Bỏ chọn các lỗi ở trên rồi bấm áp dụng.",
-    "Uncheck the faults above, then apply."
-  ],
-  "No fault to fix.": [
-    "Không có lỗi cần khắc phục.",
-    "No fault to fix."
-  ],
-  "Available after the fault is fixed.": [
-    "Dùng được sau khi đã khắc phục lỗi.",
-    "Available after the fault is fixed."
   ],
   "Chọn kết quả": [
     "Chọn kết quả",
@@ -963,33 +939,9 @@
     "Chọn rack để xem chuyển động thực tế",
     "Select a rack to inspect physical movement"
   ],
-  "Apply / clear faults": [
-    "Áp dụng / xóa lỗi",
-    "Apply / clear faults"
-  ],
-  "Temporary stop": [
-    "Dừng tạm thời",
-    "Temporary stop"
-  ],
-  "Limit sensor inconsistent": [
-    "Cảm biến giới hạn không nhất quán",
-    "Limit sensor inconsistent"
-  ],
-  "Sensor confirmation timeout": [
-    "Hết thời gian chờ cảm biến",
-    "Sensor confirmation timeout"
-  ],
   "Reference lost": [
     "Mất vị trí gốc",
     "Reference lost"
-  ],
-  "Fatal drive error": [
-    "Lỗi truyền động nghiêm trọng",
-    "Fatal drive error"
-  ],
-  "Inject fault": [
-    "Tạo lỗi mô phỏng",
-    "Inject fault"
   ],
   "Fault fixed": [
     "Đã khắc phục lỗi",
@@ -1035,9 +987,17 @@
     "Bật đèn",
     "Turn light on"
   ],
-  "Close group": [
-    "Đóng nhóm",
-    "Close group"
+  "Close cabinet": [
+    "Đóng tủ",
+    "Close cabinet"
+  ],
+  "Close all six racks and return the gap to HOME.": [
+    "Đóng cả sáu rack và đưa khe tiếp cận về HOME.",
+    "Close all six racks and return the gap to HOME."
+  ],
+  "No rack is open.": [
+    "Chưa có rack nào mở.",
+    "No rack is open."
   ],
   "Ventilating…": [
     "Đang thông gió…",
@@ -1066,18 +1026,6 @@
   "Open the access aisle for rack {0}.": [
     "Mở lối tiếp cận rack {0}.",
     "Open the access aisle for rack {0}."
-  ],
-  "Close the access aisle for rack {0}.": [
-    "Đóng lối tiếp cận rack {0}.",
-    "Close the access aisle for rack {0}."
-  ],
-  "Close the ventilated group.": [
-    "Đóng nhóm đang thông gió.",
-    "Close the ventilated group."
-  ],
-  "Select the open rack to close it.": [
-    "Chọn rack đang mở để đóng.",
-    "Select the open rack to close it."
   ],
   "This group is already ventilated.": [
     "Nhóm này đang thông gió.",

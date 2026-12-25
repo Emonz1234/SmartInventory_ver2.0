@@ -137,7 +137,7 @@ class MyGroupBox:
             self.rackButtons.append(button)
         commands.addSpacing(12)
         self.localButtons = []
-        for text in ('Open', 'Close', 'Ventilate group', 'Light on'):
+        for text in ('Open', 'Close cabinet', 'Ventilate group', 'Light on'):
             button = Button(text)
             commands.addWidget(button, 1)
             self.localButtons.append(button)
@@ -193,33 +193,25 @@ class MyGroupBox:
 
         faults, fault_layout = panel('FAULT SIMULATION')
         options = QtWidgets.QHBoxLayout()
+        options.setSpacing(18)
+        self.faultRackLabel = label(f'Rack {self.selected_rack_id}', 'muted')
+        options.addWidget(self.faultRackLabel)
         self.ObstructCheckBox = CheckBox('Obstruction')
         self.SkewCheckBox = CheckBox('Skew')
         self.OverloadMotorCheckBox = CheckBox('Motor overload')
-        for checkbox in (self.ObstructCheckBox, self.SkewCheckBox, self.OverloadMotorCheckBox):
+        self.ReferenceCheckBox = CheckBox('Reference lost')
+        self.faultBoxes = (self.ObstructCheckBox, self.SkewCheckBox, self.OverloadMotorCheckBox)
+        for checkbox in (*self.faultBoxes, self.ReferenceCheckBox):
+            checkbox.setMinimumHeight(30)
+            checkbox.setEnabled(False)
             options.addWidget(checkbox)
         options.addStretch()
-        self.simulatorErrorButton = Button('Apply / clear faults')
-        options.addWidget(self.simulatorErrorButton)
-        fault_layout.addLayout(options)
-        advanced = QtWidgets.QHBoxLayout()
-        self.faultKind = ComboBox()
-        for title, value in (
-            ('Select another fault type', None), ('Temporary stop', ('TEMPORARY_STOP', 'RECOVERABLE', True)),
-            ('Limit sensor inconsistent', ('LIMIT_SENSOR_ERROR', 'REQUIRES_CONFIRMATION', True)),
-            ('Sensor confirmation timeout', ('SENSOR_TIMEOUT', 'REQUIRES_CONFIRMATION', True)),
-            ('Reference lost', ('REFERENCE_LOST', 'REQUIRES_HOME', False)),
-            ('Fatal drive error', ('DRIVE_FATAL', 'FATAL', False)),
-        ):
-            self.faultKind.addItem(title, value)
-        advanced.addWidget(self.faultKind)
-        self.injectFaultButton = Button('Inject fault')
         self.clearFaultButton = Button('Fault fixed')
         self.resumeFaultButton = Button('Resume (standalone)')
-        advanced.addWidget(self.injectFaultButton)
-        advanced.addWidget(self.clearFaultButton)
-        advanced.addWidget(self.resumeFaultButton)
-        fault_layout.addLayout(advanced)
+        for button in (self.clearFaultButton, self.resumeFaultButton):
+            button.hide()  # Shown only while that step is needed.
+            options.addWidget(button)
+        fault_layout.addLayout(options)
         self.rackGroupErrorLineEdit = label('', 'muted')
         self.rackGroupErrorLineEdit.setWordWrap(True)
         fault_title = fault_layout.takeAt(0).widget()

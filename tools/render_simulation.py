@@ -40,8 +40,7 @@ for width, height in ((1920, 1080), (1440, 900), (1280, 720), (1024, 768), (800,
         group.isHardLock.grab().save(str(output / 'lock-card.png'))
     print(width, height, 'scroll', window.uic.scrollArea.horizontalScrollBar().maximum(),
           window.uic.scrollArea.verticalScrollBar().maximum())
-group.ObstructCheckBox.setChecked(True)
-group.simulatorErrorButton.click()
+group.ObstructCheckBox.click()
 deadline = time.monotonic() + .2
 while time.monotonic() < deadline:
     app.processEvents()

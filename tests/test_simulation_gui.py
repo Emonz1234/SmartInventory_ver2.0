@@ -56,7 +56,7 @@ def test_buttons_initialize_all_groups_and_shutdown(window):
         group.runButton.click()
         assert set(win.environment_data[index]) == set(range(index * 6 + 1, index * 6 + 7))
         assert len(win.operation_data[index]) == len(win.breakdown_data[index]) == 6
-    until(app, lambda: all(g.simulatorErrorButton.isEnabled() for g in win.uic.rackGroupList))
+    until(app, lambda: all(g.ObstructCheckBox.isEnabled() for g in win.uic.rackGroupList))
     assert all('Standalone' in g.connectionStatus.text() for g in win.uic.rackGroupList)
     worker = win.rack_group[0]
     win.start_master_controller(0)
@@ -75,15 +75,12 @@ def test_selected_rack_commands_fault_clear_stop_restart(window):
     app, win = window
     group = win.uic.rackGroupList[1]
     group.runButton.click()
-    until(app, group.simulatorErrorButton.isEnabled)
+    until(app, group.ObstructCheckBox.isEnabled)
     group.rackButtons[2].click()  # Rack 9, not the first rack in its group.
-    group.simulatorErrorButton.click()  # Clearing when no fault exists is safe.
-    group.ObstructCheckBox.setChecked(True)
-    group.simulatorErrorButton.click()
+    group.ObstructCheckBox.click()
     until(app, lambda: win.breakdown_data[1][9][0] == 1)
     assert 'Rack 9: Obstructed' in group.rackGroupErrorLineEdit.text()
-    group.ObstructCheckBox.setChecked(False)
-    group.simulatorErrorButton.click()
+    group.ObstructCheckBox.click()
     until(app, lambda: win.breakdown_data[1][9] == [0, 0, 0])
     until(app, lambda: win.rack_group[1].master_controller.system_state == 'RECOVERING')
     win.resume_standalone(1)
@@ -102,7 +99,7 @@ def test_selected_rack_commands_fault_clear_stop_restart(window):
     until(app, group.runButton.isEnabled)
     old = win.rack_group[1]
     group.runButton.click()
-    until(app, group.simulatorErrorButton.isEnabled)
+    until(app, group.ObstructCheckBox.isEnabled)
     assert win.rack_group[1] is not old
     assert group.displacement.value() == 0
     assert win.rack_group[1].master_controller.opening_racks == []
@@ -118,10 +115,10 @@ def test_bad_port_recovers_buttons_and_can_retry(window):
     assert 'Serial error' in group.connectionStatus.text()
     assert group.connectionStatus.toolTip()
     assert not group.stopButton.isEnabled()
-    assert not group.simulatorErrorButton.isEnabled()
+    assert not group.ObstructCheckBox.isEnabled()
     group.serialPort.setCurrentIndex(0)
     group.runButton.click()
-    until(app, group.simulatorErrorButton.isEnabled)
+    until(app, group.ObstructCheckBox.isEnabled)
     assert 'Standalone' in group.connectionStatus.text()
 
 
@@ -133,7 +130,7 @@ def test_immediate_stop_during_startup(window):
         group.stopButton.click()
         until(app, group.runButton.isEnabled)
         assert not win.rack_group[0].isRunning()
-        assert not group.simulatorErrorButton.isEnabled()
+        assert not group.ObstructCheckBox.isEnabled()
 
 
 class SerialWire:
@@ -181,7 +178,7 @@ def test_connected_groups_route_every_rack_and_recover_disconnect(window, monkey
         group = win.uic.rackGroupList[index]
         group.serialPort.setEditText(name)
         group.runButton.click()
-    until(app, lambda: all(win.uic.rackGroupList[i].simulatorErrorButton.isEnabled() for i in (0, 1)))
+    until(app, lambda: all(win.uic.rackGroupList[i].ObstructCheckBox.isEnabled() for i in (0, 1)))
     for index, wire in enumerate(wires.values()):
         legacy = [f for f in wire.writes if not f.startswith('SIMSTT|')]
         assert len(legacy) == 18
@@ -226,7 +223,7 @@ def test_chart_history_isolated_and_retained_until_restart(window):
     app, win = window
     group = win.uic.rackGroupList[0]
     group.runButton.click()
-    until(app, group.simulatorErrorButton.isEnabled)
+    until(app, group.ObstructCheckBox.isEnabled)
     until(app, lambda: len(group.speedGraph.history) == 6)
     group.localButtons[0].click()
     until(app, lambda: win.operation_data[0][1][1] == 64, timeout=30)
@@ -291,7 +288,7 @@ def test_common_window_sizes_show_all_sections(window, size):
     assert area.horizontalScrollBar().maximum() == 0
     assert area.verticalScrollBar().maximum() == 0
     group = win.uic.rackGroupList[0]
-    for widget in (group.rackGroupImage, group.serialPort, group.speedGraph, group.simulatorErrorButton):
+    for widget in (group.rackGroupImage, group.serialPort, group.speedGraph, group.ObstructCheckBox):
         assert widget.isVisible()
         point = widget.mapTo(area.viewport(), widget.rect().bottomRight())
         assert area.viewport().rect().contains(point)
@@ -306,10 +303,10 @@ def test_small_window_scrolls_without_losing_controls(window):
     area = win.uic.scrollArea
     assert area.verticalScrollBar().maximum() > 0
     group = win.uic.rackGroupList[0]
-    area.ensureWidgetVisible(group.simulatorErrorButton)
+    area.ensureWidgetVisible(group.ObstructCheckBox)
     app.processEvents()
-    assert group.simulatorErrorButton.isVisible()
-    assert area.viewport().rect().contains(group.simulatorErrorButton.mapTo(area.viewport(), group.simulatorErrorButton.rect().center()))
+    assert group.ObstructCheckBox.isVisible()
+    assert area.viewport().rect().contains(group.ObstructCheckBox.mapTo(area.viewport(), group.ObstructCheckBox.rect().center()))
 
 
 def test_light_and_binary_readings_fit_small_dashboard(window):
@@ -318,7 +315,7 @@ def test_light_and_binary_readings_fit_small_dashboard(window):
     win.show()
     group = win.uic.rackGroupList[0]
     group.runButton.click()
-    until(app, group.simulatorErrorButton.isEnabled)
+    until(app, group.ObstructCheckBox.isEnabled)
     group.localButtons[3].click()
     until(app, lambda: group.light.value() == 1)
     assert group.light.reading.text() == 'ON'
@@ -363,14 +360,15 @@ def test_ventilation_light_and_close_controls_follow_group_state(window):
     app, win = window
     group = win.uic.rackGroupList[0]
     group.runButton.click()
-    until(app, group.simulatorErrorButton.isEnabled)
+    until(app, group.ObstructCheckBox.isEnabled)
     controller = win.rack_group[0].master_controller
     controller.gap_controller.speed_mm_s = 1000  # Speed up UI wiring test only.
     assert group.localButtons[0].isEnabled()
     assert not group.localButtons[1].isEnabled()
     group.localButtons[2].click()
     until(app, lambda: controller.system_state == 'VENTILATED')
-    until(app, lambda: group.localButtons[1].text() == 'Close group')
+    until(app, group.localButtons[1].isEnabled)
+    assert group.localButtons[1].text() == 'Close cabinet'
     assert '5 gaps' in group.gapStateLineEdit.text()
     assert not group.localButtons[2].isEnabled()
     assert group.localButtons[0].isEnabled()
@@ -408,6 +406,56 @@ def test_connection_list_offers_bridge_socket_and_standalone_in_both_languages(w
     linked.serialPort.setCurrentIndex(1)
     for group in (alone, linked):
         group.runButton.click()
-        until(app, group.simulatorErrorButton.isEnabled)
+        until(app, group.ObstructCheckBox.isEnabled)
     assert opened == ['socket://127.0.0.1:7122']
     assert alone.localButtons[0].isEnabled() and not linked.localButtons[0].isEnabled()
+
+
+def test_close_button_closes_cabinet_from_any_selected_rack(window):
+    app, win = window
+    group = win.uic.rackGroupList[1]
+    group.runButton.click()
+    until(app, group.localButtons[0].isEnabled)
+    controller = win.rack_group[1].master_controller
+    controller.gap_controller.speed_mm_s = 1000  # Speed up UI wiring test only.
+    assert not group.localButtons[1].isEnabled()
+    group.rackButtons[2].click()
+    group.localButtons[0].click()
+    until(app, lambda: controller.gap_controller.active_rack == 9)
+    group.rackButtons[0].click()
+    until(app, group.localButtons[1].isEnabled)
+    assert group.localButtons[1].text() == 'Close cabinet'
+    group.localButtons[1].click()
+    until(app, lambda: controller.current_gap == 6 and controller.gap_controller.active_rack is None)
+
+
+def test_reference_fault_applies_on_tick_and_resumes_through_home(window):
+    app, win = window
+    group = win.uic.rackGroupList[0]
+    assert not group.ReferenceCheckBox.isEnabled()
+    group.runButton.click()
+    until(app, group.ReferenceCheckBox.isEnabled)
+    controller = win.rack_group[0].master_controller
+    controller.gap_controller.speed_mm_s = 1000  # Speed up UI wiring test only.
+    group.ReferenceCheckBox.click()
+    until(app, lambda: controller.system_state == 'ERROR' and group.ReferenceCheckBox.isChecked())
+    until(app, lambda: not group.ObstructCheckBox.isEnabled())
+    assert group.clearFaultButton.isHidden() and group.resumeFaultButton.isHidden()
+    group.ReferenceCheckBox.click()
+    until(app, lambda: not group.resumeFaultButton.isHidden())
+    assert not group.localButtons[0].isEnabled()
+    group.resumeFaultButton.click()
+    until(app, lambda: controller.system_state == 'IDLE' and group.localButtons[0].isEnabled())
+    assert group.resumeFaultButton.isHidden()
+
+
+def test_stop_without_checkbox_shows_fault_fixed_button(window):
+    app, win = window
+    group = win.uic.rackGroupList[0]
+    group.runButton.click()
+    until(app, group.ObstructCheckBox.isEnabled)
+    win.rack_group[0].master_controller.requests.put(('inject_fault', (1, 'OPERATOR_STOP')))
+    until(app, lambda: not group.clearFaultButton.isHidden())
+    group.clearFaultButton.click()
+    until(app, lambda: not group.resumeFaultButton.isHidden())
+    assert group.clearFaultButton.isHidden()
