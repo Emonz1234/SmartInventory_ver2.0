@@ -325,3 +325,48 @@ def test_refused_close_keeps_the_decision(physical):
     with pytest.raises(ValueError, match='infrared'):
         w.runtime.finish_command('op', 'CLOSE')
     assert w.runtime.pending_approvals()[0]['awaiting_decision']
+
+
+def infrared(w, address, detected):
+    receive(w, json.dumps({'type': 'telemetry', 'rack_id': address, 'infrared_detected': detected}))
+
+
+def open_faults(w):
+    with w.runtime.store.transaction() as db:
+        return [row['address'] for row in db.execute(
+            'SELECT address FROM fault_occurrences WHERE resolved_at IS NULL ORDER BY address')]
+
+
+def test_rack_accepts_commands_again_once_the_person_has_left(physical):
+    w = physical
+    move = {'rack_id': 102, 'address': 2, 'action': 'OPEN'}
+    infrared(w, 2, True)
+    with pytest.raises(ValueError, match='infrared'):
+        w.runtime.send_checked({**move, 'command_id': 'blocked'})
+    receive(w, 'ERROR blocked 2 PERSON_DETECTED')
+    infrared(w, 2, False)
+    w.runtime.send_checked({**move, 'command_id': 'clear'})
+    assert w.runtime.serial.serial.write.call_args.args[0] == b'CMD clear 2 OPEN\n'
+
+
+def test_error_names_the_commanded_rack_not_the_one_with_the_person(physical):
+    w = physical
+    w.runtime.send_checked({'rack_id': 102, 'address': 2, 'action': 'OPEN', 'command_id': 'op'})
+    receive(w, 'ACK op 2 OPEN')
+    receive(w, 'ERROR op 2 PERSON_DETECTED')
+    receive(w, 'RESULT op 2 FAILED')
+    infrared(w, 3, True)
+    states = w.runtime.serial.rack_states
+    assert states[3]['infrared_detected'] and not states[2].get('infrared_detected')
+
+
+def test_person_fault_stays_open_until_its_own_rack_is_clear(physical):
+    w = physical
+    infrared(w, 2, True)
+    infrared(w, 3, True)
+    receive(w, '{"type":"telemetry","rack_id":1,"temperature":28,"humidity":60,"infrared_detected":false}')
+    assert open_faults(w) == [2, 3]
+    infrared(w, 2, False)
+    assert open_faults(w) == [3] and w.runtime.hardware_fault
+    infrared(w, 3, False)
+    assert open_faults(w) == [] and not w.runtime.hardware_fault

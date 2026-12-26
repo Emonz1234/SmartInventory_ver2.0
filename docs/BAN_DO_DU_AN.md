@@ -179,7 +179,7 @@ Cú pháp đầy đủ và mã lỗi: [ESP32/README.md](../ESP32/README.md).
 | `CMD <id> <rack> <action>` | IPC → Master | `SerialManager.send_domain` | `handleSerial` |
 | `PONG`, `CAP V2 …` | Master → IPC | `handleSerial` | `parse_text`, `SerialManager.observe` |
 | `ACK`, `STATE`, `ERROR`, `RESULT` | Master → IPC | `replay`, `emitState`, `fail`, `finish` | `parse_text`, `SerialManager.observe` |
-| JSON `telemetry` | Master → IPC | `telemetry` | `HardwareAdapter.parse`, `Runtime.record_serial` |
+| JSON `telemetry` | Master → IPC | `telemetry` (giá 1), `reportPresence` (IR từng Slave) | `HardwareAdapter.parse`, `Runtime.record_serial` |
 
 IPC gửi STATUS cho từng giá mỗi 2 giây. Quá 5 giây không nhận PONG thì coi là mất liên kết. Quá 70 giây không có kết quả lệnh thì IPC gửi STOP và ngắt kết nối (`SerialManager.poll`). Kết quả chỉ được dùng khi khớp ID và địa chỉ của lệnh đang chờ.
 

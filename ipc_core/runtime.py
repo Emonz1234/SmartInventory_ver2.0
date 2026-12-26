@@ -471,15 +471,19 @@ class Runtime:
                 message.payload['is_obstructed'] = int(detected)
                 # Persist the explicit sensor edge into the same occurrence
                 # service consumed by the Faults page.
+                self.serial.rack_states.setdefault(address, {})['infrared_detected'] = detected
                 group = (int(address) - 1) // 6 + 1
+                # Each observation covers the whole cabinet: list every blocked rack so that
+                # a clear frame from one sensor does not resolve another rack's fault.
+                blocked = {rack: ['PERSON_DETECTED'] for rack, state in self.serial.rack_states.copy().items()
+                           if state.get('infrared_detected')}
                 self.faults.observe({
-                    'cabinet_index': group, 'system_state': 'ERROR' if detected else 'IDLE',
+                    'cabinet_index': group, 'system_state': 'ERROR' if blocked else 'IDLE',
                     'online': True, 'fault_context': {'rack_id': int(address),
                     'error_code': 'PERSON_DETECTED'} if detected else {},
-                    'sensors': {'faults': {}},
+                    'sensors': {'faults': blocked},
                     'racks': {}, 'active_command_id': None,
                 })
-                self.serial.rack_states.setdefault(address, {})['infrared_detected'] = detected
             cached = self.serial.rack_states.get(address)
             if cached:
                 with self.store.transaction() as db:

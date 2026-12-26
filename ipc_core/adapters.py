@@ -85,7 +85,10 @@ class HardwareAdapter:
                     raise ValueError(f"ESP32 {key} must be a boolean")
                 data["infrared_detected"] = bool(value)
                 break
-        return ProtocolParser.parse(json.dumps({"type": "telemetry", **data}))
+        # A Slave infrared frame has no measurement: as telemetry it would store an empty
+        # environment row that hides the latest temperature and humidity.
+        slave_infrared = data.keys() - {"type"} == {"rack_id", "infrared_detected"}
+        return ProtocolParser.parse(json.dumps({**data, "type": "event" if slave_infrared else "telemetry"}))
 
     def parse_text(self, raw):
         from ipc_core.app.serial.protocol.message import SerialMessage
@@ -116,9 +119,8 @@ class HardwareAdapter:
             payload['hardware_result'] = value
             return SerialMessage(msg_type='event', payload=payload)
         if kind == 'ERROR' and re.fullmatch(r'[A-Z][A-Z_0-9]{0,31}', value):
+            # The address is the commanded rack, not the sensor's; only telemetry reports presence.
             payload['hardware_error'] = value
-            if value == 'PERSON_DETECTED':
-                payload['infrared_detected'] = True
             return SerialMessage(msg_type='event', payload=payload)
         states = {'OPENING': 1, 'CLOSING': 2, 'OPENED': -1, 'CLOSED': -1,
                   'UNKNOWN': 0, 'STOPPED': 0, 'ERROR': 0}

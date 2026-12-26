@@ -57,3 +57,11 @@ def test_invalid_dht_is_not_forwarded_as_a_measurement():
     assert 'humidity' not in message.payload
     assert message.payload['gas'] == 2100
     assert message.payload['smoke'] == 1
+
+
+def test_slave_infrared_frame_is_not_an_environment_sample():
+    message = HardwareAdapter().parse('{"type":"telemetry","rack_id":2,"infrared_detected":false}')
+    assert message.msg_type == 'event'  # telemetry would be stored as an empty environment row
+    assert message.payload == {'rack_id': 2, 'infrared_detected': False}
+    master = HardwareAdapter().parse('{"type":"telemetry","rack_id":1,"temperature":28,"infrared_detected":false}')
+    assert master.msg_type == 'telemetry'

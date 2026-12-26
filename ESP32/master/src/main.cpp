@@ -342,6 +342,7 @@ void handleSerial(char* line) {
       fail("COMMUNICATION_LOST", "ABORTED");
     }
     snprintf(ipcSession, sizeof(ipcSession), "%s", line + 6);
+    for (auto& peer : peers) peer.reported = Presence::Unknown;
     return;
   }
   const char* fields[4];
@@ -467,6 +468,17 @@ void telemetry(uint32_t now) {
               digitalRead(Ir) == LOW ? "true" : "false", valid ? "true" : "false", dhtWarning ? "true" : "false");
 }
 
+// Rack 1 telemetry never covers the Slave sensors. Also runs during a sequence.
+void reportPresence() {
+  for (auto& peer : peers) {
+    if (output.count >= 24) return;
+    if (!fresh(&peer) || peer.presence == Presence::Unknown || peer.presence == peer.reported) continue;
+    peer.reported = peer.presence;
+    output.emit("{\"type\":\"telemetry\",\"rack_id\":%d,\"infrared_detected\":%s}\n",
+                peer.rack, peer.presence == Presence::Detected ? "true" : "false");
+  }
+}
+
 void setup() {
   Serial.begin(115200, SERIAL_8N1);
   pinMode(Led, OUTPUT);
@@ -493,6 +505,7 @@ void loop() {
   updateSafety();
   runSequence(millis());
   updateLighting();
+  reportPresence();
   telemetry(millis());
   output.flush();
 }

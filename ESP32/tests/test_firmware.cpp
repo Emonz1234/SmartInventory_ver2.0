@@ -313,6 +313,7 @@ void readyCabinet(const std::string& id) {
     connectPeer(peers[rack - FirstMobile], rack, rack);
   serialFrame("PING\n");
   updateSafety();
+  fail("STOPPED");
   settle();
   completeReset(id);
 }
@@ -352,6 +353,64 @@ void testEstop() {
   runSequence(testNow);
   assert(recoveryRequired() && !active.id[0]);
   for (const auto& tx : socketTx) assert(tx.empty());
+}
+
+std::string presenceLine(int rack, const char* detected) {
+  return "{\"type\":\"telemetry\",\"rack_id\":" + std::to_string(rack) +
+         ",\"infrared_detected\":" + detected + "}\n";
+}
+
+std::string presenceOutput() {
+  serialOutput();
+  reportPresence();
+  return serialOutput();
+}
+
+void testSlavePresence() {
+  readyCabinet("ir-ready");
+  std::string everyClear;
+  for (int rack = FirstMobile; rack <= RackCount; ++rack) everyClear += presenceLine(rack, "false");
+  assert(presenceOutput().empty());  // STATE without IR is UNKNOWN
+  probeAll("CLOSED,IDLE,-,CLEAR");
+  assert(presenceOutput() == everyClear);
+  assert(presenceOutput().empty());
+
+  for (int i = 0; i < SlaveCount; ++i) {
+    auto& peer = peers[i];
+    remoteReply(peer, peer.probe, "STATE", "CLOSED,IDLE,-,DETECTED");
+    assert(presenceOutput() == presenceLine(peer.rack, "true"));
+    remoteReply(peer, peer.probe, "STATE", "CLOSED,IDLE,-,UNKNOWN");
+    assert(presenceOutput().empty());
+    remoteReply(peer, peer.probe, "STATE", "CLOSED,IDLE,-,CLEAR");
+    assert(presenceOutput() == presenceLine(peer.rack, "false"));
+  }
+
+  // A reconnected IPC gets every known value; a stale link reports nothing.
+  serialFrame("HELLO ipc-host\n");
+  assert(presenceOutput() == everyClear);
+  testNow += LinkTimeout;
+  serialFrame("HELLO ipc-host\n");
+  assert(presenceOutput().empty());
+
+  // A person in any aisle stops the rack that is moving, also when another Slave sees them.
+  for (int i = 0; i < SlaveCount; ++i) {
+    readyCabinet("ir-move" + std::to_string(i));
+    startVirtualOpen("ir-run");
+    auto& watcher = peers[i];
+    if (plan.racks[0] == watcher.rack) {
+      const std::string step = stepId;
+      remoteReply(watcher, step, "ACK", "OPEN");
+      remoteReply(watcher, step, "STATE", "OPENED,IDLE,-,CLEAR");
+      remoteReply(watcher, step, "RESULT", "SUCCESS");
+      runSequence(testNow);
+    }
+    assert(stepId[0] && plan.racks[stepIndex] != watcher.rack);
+    for (auto& tx : socketTx) tx.clear();
+    remoteReply(watcher, watcher.probe, "STATE", "CLOSED,IDLE,-,DETECTED");
+    assert(!active.id[0] && recoveryRequired());
+    assert(contains(serialOutput(), "ERROR ir-run 1 PERSON_DETECTED"));
+    for (int rack = FirstMobile; rack <= RackCount; ++rack) assert(contains(socketTx[rack], " STOP\n"));
+  }
 }
 
 void testSlave() {
@@ -416,6 +475,7 @@ int main() {
   testMotion();
   testMaster();
   testEstop();
+  testSlavePresence();
   testSlave();
   puts("Firmware host checks passed");
 }

@@ -18,6 +18,7 @@ struct Peer {
   Position position = Position::Unknown;
   Motion motion = Motion::Idle;
   Presence presence = Presence::Unknown;
+  Presence reported = Presence::Unknown;  // last value sent to the IPC
   char fault[32]{};
 };
 // Leave one slot for a connection awaiting registration.

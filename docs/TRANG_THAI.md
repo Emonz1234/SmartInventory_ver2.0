@@ -26,6 +26,7 @@ Chưa kiểm chứng: OPEN và CLOSE trên ESP32 thật; gửi lệnh trong lúc
 | `Outbox`, `Receipt`, `RuntimeEvent`, `EnvironmentStatus` không có bước dọn dữ liệu cũ; đủ 22 nhóm thì mỗi bảng thêm khoảng 13 dòng mỗi giây | Cơ sở dữ liệu lớn dần khi chạy nhiều ngày | `Server/inventory/mqtt.py`, `monitoring.py` |
 | Mở nhiều trang IPC cùng lúc có thể hết kết nối SQLite (`QueuePool limit of size 5 overflow 10 reached`) | Một số yêu cầu đọc bị lỗi. Mới gặp khi chụp ảnh tự động nhiều trang | `ipc_core/app/database/database.py` |
 | Trang Tổng quan và Kho hàng của IPC đếm "sắp hết hàng" theo hai cách: Tổng quan tính cả sản phẩm đã hết, Kho hàng thì không | Hai con số khác nhau với cùng dữ liệu | `ipc_core/operator_projection.py`, `IPCSIM/frontend/src/pages/InventoryWorkspace.tsx` |
+| IPC coi mọi lần có người trong lối là lỗi, kể cả khi giá đứng yên và người vận hành vào lấy hàng | IPC hiện "có lỗi", Server tạo cảnh báo vật cản; 3 lần trong 30 phút thì khuyến nghị bảo trì. Tự hết khi lối trống | `ipc_core/runtime.py` (`record_serial`), `ipc_core/fault_service.py` |
 | API lịch sử giao dịch của Server không trả đơn vị tính | Cột số lượng không có đơn vị | `Server/inventory/console.py` |
 
 ## Quyết định đã chốt
