@@ -26,7 +26,6 @@ Chưa kiểm chứng: OPEN và CLOSE trên ESP32 thật; gửi lệnh trong lúc
 | `Outbox`, `Receipt`, `RuntimeEvent`, `EnvironmentStatus` không có bước dọn dữ liệu cũ; đủ 22 nhóm thì mỗi bảng thêm khoảng 13 dòng mỗi giây | Cơ sở dữ liệu lớn dần khi chạy nhiều ngày | `Server/inventory/mqtt.py`, `monitoring.py` |
 | Mở nhiều trang IPC cùng lúc có thể hết kết nối SQLite (`QueuePool limit of size 5 overflow 10 reached`) | Một số yêu cầu đọc bị lỗi. Mới gặp khi chụp ảnh tự động nhiều trang | `ipc_core/app/database/database.py` |
 | Trang Tổng quan và Kho hàng của IPC đếm "sắp hết hàng" theo hai cách: Tổng quan tính cả sản phẩm đã hết, Kho hàng thì không | Hai con số khác nhau với cùng dữ liệu | `ipc_core/operator_projection.py`, `IPCSIM/frontend/src/pages/InventoryWorkspace.tsx` |
-| IPC coi mọi lần có người trong lối là lỗi, kể cả khi giá đứng yên và người vận hành vào lấy hàng | IPC hiện "có lỗi", Server tạo cảnh báo vật cản; 3 lần trong 30 phút thì khuyến nghị bảo trì. Tự hết khi lối trống | `ipc_core/runtime.py` (`record_serial`), `ipc_core/fault_service.py` |
 | API lịch sử giao dịch của Server không trả đơn vị tính | Cột số lượng không có đơn vị | `Server/inventory/console.py` |
 
 ## Quyết định đã chốt
@@ -42,6 +41,7 @@ Chưa kiểm chứng: OPEN và CLOSE trên ESP32 thật; gửi lệnh trong lúc
 - Ngưỡng môi trường chung cho firmware và Server: bật cảnh báo từ 35 °C hoặc 80% RH, tắt từ 33 °C hoặc 75% RH, xét riêng từng thông số; DHT lỗi thì giữ trạng thái cũ. Đổi ngưỡng ở trang cài đặt Server chỉ đổi phía Server, mức tắt đi theo (thấp hơn 2 °C, 5% RH).
 - E-Stop (LA38) dùng hai tiếp điểm: một NC cắt trực tiếp nguồn +5 V của servo, một NO báo tín hiệu cho Master (GPIO 27, LOW là đang nhấn). Chưa thử trên mạch thật.
 - Chân GPIO của bản 3 giá đã chốt theo bảng trong `ESP32/README.md`. Master không lắp IR; Slave 2 canh lối 1-2, Slave 3 canh lối 2-3.
+- Có người trong lối khi giá đứng yên thì IPC chỉ từ chối lệnh, không báo lỗi. Chỉ ghi sự cố khi có người làm dừng lệnh OPEN hoặc CLOSE đang chạy; sự cố đóng khi lối đó trống.
 - `AutomaticMovementEnabled` giữ `false` cho đến khi kiểm tra xong E-Stop, IR trên các Slave.
 
 ## Không làm trong phạm vi hiện tại

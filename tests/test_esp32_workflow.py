@@ -360,13 +360,51 @@ def test_error_names_the_commanded_rack_not_the_one_with_the_person(physical):
     assert states[3]['infrared_detected'] and not states[2].get('infrared_detected')
 
 
-def test_person_fault_stays_open_until_its_own_rack_is_clear(physical):
+def test_person_beside_a_stationary_rack_blocks_commands_without_a_fault(physical):
     w = physical
     infrared(w, 2, True)
+    assert open_faults(w) == [] and not w.runtime.hardware_fault
+    with w.runtime.store.transaction() as db:
+        sent = json.loads(db.execute('SELECT body FROM edge_runtime ORDER BY rowid DESC LIMIT 1').fetchone()[0])
+    assert sent['payload']['is_obstructed'] == 0  # raises no Server alarm
+    with pytest.raises(ValueError, match='infrared'):
+        w.runtime.send_checked({'rack_id': 102, 'address': 2, 'action': 'OPEN', 'command_id': 'op'})
+
+
+def test_rejected_command_is_not_a_person_fault(physical):
+    w = physical
+    w.runtime.send_checked({'rack_id': 102, 'address': 2, 'action': 'OPEN', 'command_id': 'op'})
+    receive(w, 'ERROR op 2 PERSON_DETECTED')
+    receive(w, 'RESULT op 2 REJECTED')
     infrared(w, 3, True)
+    assert open_faults(w) == [] and not w.runtime.hardware_fault
+
+
+def test_person_who_stops_a_moving_rack_is_a_fault_until_that_aisle_is_clear(physical):
+    w = physical
+    w.runtime.send_checked({'rack_id': 102, 'address': 2, 'action': 'OPEN', 'command_id': 'op'})
+    receive(w, 'ACK op 2 OPEN')
+    receive(w, 'ERROR op 2 PERSON_DETECTED')
+    receive(w, 'RESULT op 2 FAILED')
+    infrared(w, 3, True)
+    assert open_faults(w) == [3] and w.runtime.hardware_fault
     receive(w, '{"type":"telemetry","rack_id":1,"temperature":28,"humidity":60,"infrared_detected":false}')
-    assert open_faults(w) == [2, 3]
-    infrared(w, 2, False)
+    infrared(w, 3, True)  # sent again after an IPC reconnect
+    infrared(w, 2, True)  # someone else, with everything already stopped
     assert open_faults(w) == [3] and w.runtime.hardware_fault
     infrared(w, 3, False)
     assert open_faults(w) == [] and not w.runtime.hardware_fault
+
+
+def test_approval_waits_while_a_person_is_in_the_aisle(physical):
+    w = physical
+    server_command(w, 'op', 'OPEN')
+    infrared(w, 3, True)
+    writes = w.runtime.serial.serial.write.call_count
+    with pytest.raises(ValueError, match='infrared'):
+        w.runtime.decide_approval('op', True)
+    assert w.runtime.serial.serial.write.call_count == writes
+    with w.runtime.store.transaction() as db:
+        assert not db.execute("SELECT 1 FROM edge_operations WHERE id='op'").fetchone()  # never sent, not uncertain
+    infrared(w, 3, False)
+    assert w.runtime.decide_approval('op', True) == 'sent'

@@ -42,6 +42,7 @@ class Runtime:
         self.connected = False
         self.hardware_fault = False
         self.hardware_fault_details = {}
+        self.person_stopped_motion = False
         self.reported_clear = {}
         self.remote_revision = None
         self._reported_server_online = None
@@ -291,6 +292,8 @@ class Runtime:
             with self.store.transaction() as db:
                 if self.transactions.repo.active(db):
                     raise ValueError('Local physical transaction is active')
+            # Before execute(), which records an uncertain command: this one stays pending instead.
+            self.check_infrared(body)
             # The cache was validated on receipt; rack and address are re-checked against it here.
             try:
                 state = self.store.execute({**message, 'revision': self.store.revision()}, self.send_checked, self.online)
@@ -331,6 +334,10 @@ class Runtime:
                 self.store.enqueue(db, 'events', message)
             return 'sending'
 
+    def check_infrared(self, body):
+        if self.settings.DEVICE_TYPE == 'IPC' and self.serial.rack_states.get(body['address'], {}).get('infrared_detected'):
+            raise ValueError('Person detected by infrared safety sensor; rack motion is stopped')
+
     def send_checked(self, body):
         if self.recovery:
             self.recovery.guard(body['address'])
@@ -340,8 +347,7 @@ class Runtime:
                 raise ValueError('A local physical transaction owns the hardware')
         # Preserve the existing physical breakdown interlock for open/close.
         if body["action"] in {"OPEN", "CLOSE", "VENTILATE"}:
-            if self.settings.DEVICE_TYPE == 'IPC' and self.serial.rack_states.get(body['address'], {}).get('infrared_detected'):
-                raise ValueError('Person detected by infrared safety sensor; rack motion is stopped')
+            self.check_infrared(body)
             with self.store.transaction() as db:
                 exists = db.execute("SELECT 1 FROM sqlite_master WHERE name='breakdown_snapshots'").fetchone()
                 row = db.execute("SELECT * FROM breakdown_snapshots WHERE rack_id=? ORDER BY id DESC LIMIT 1", (body["rack_id"],)).fetchone() if exists else None
@@ -466,22 +472,31 @@ class Runtime:
     def record_serial(self, message):
         if self.settings.DEVICE_TYPE == 'IPC':
             address = message.payload.get('rack_id')
+            if (message.payload.get('hardware_result') == 'FAILED' and
+                    message.payload.get('hardware_error') == 'PERSON_DETECTED' and
+                    message.payload.get('hardware_command') in {'OPEN', 'CLOSE'}):
+                # The Master sends the infrared frame of the aisle right after this result.
+                self.person_stopped_motion = True
             if message.payload.get('infrared_detected') is not None and address:
                 detected = bool(message.payload['infrared_detected'])
-                message.payload['is_obstructed'] = int(detected)
+                rack_state = self.serial.rack_states.setdefault(address, {})
+                # A person beside a stationary rack only blocks commands; stopping a motion is a fault.
+                fault = detected and bool(self.person_stopped_motion or rack_state.get('infrared_fault'))
+                self.person_stopped_motion = False
+                rack_state.update(infrared_detected=detected, infrared_fault=fault)
+                message.payload['is_obstructed'] = int(fault)
                 # Persist the explicit sensor edge into the same occurrence
                 # service consumed by the Faults page.
-                self.serial.rack_states.setdefault(address, {})['infrared_detected'] = detected
                 group = (int(address) - 1) // 6 + 1
-                # Each observation covers the whole cabinet: list every blocked rack so that
+                # Each observation covers the whole cabinet: list every faulted rack so that
                 # a clear frame from one sensor does not resolve another rack's fault.
-                blocked = {rack: ['PERSON_DETECTED'] for rack, state in self.serial.rack_states.copy().items()
-                           if state.get('infrared_detected')}
+                faulted = {rack: ['PERSON_DETECTED'] for rack, state in self.serial.rack_states.copy().items()
+                           if state.get('infrared_fault')}
                 self.faults.observe({
-                    'cabinet_index': group, 'system_state': 'ERROR' if blocked else 'IDLE',
+                    'cabinet_index': group, 'system_state': 'ERROR' if faulted else 'IDLE',
                     'online': True, 'fault_context': {'rack_id': int(address),
-                    'error_code': 'PERSON_DETECTED'} if detected else {},
-                    'sensors': {'faults': blocked},
+                    'error_code': 'PERSON_DETECTED'} if fault else {},
+                    'sensors': {'faults': faulted},
                     'racks': {}, 'active_command_id': None,
                 })
             cached = self.serial.rack_states.get(address)
@@ -527,7 +542,7 @@ class Runtime:
             self.hardware_fault_details = dict(message.payload) if self.hardware_fault else {}
         if self.settings.DEVICE_TYPE == 'IPC':
             faults = [{**rack, 'rack_id': address} for address, rack in self.serial.rack_states.copy().items()
-                      if rack.get('hardware_state') == 'ERROR' or rack.get('infrared_detected')]
+                      if rack.get('hardware_state') == 'ERROR' or rack.get('infrared_fault')]
             self.hardware_fault = bool(faults)
             self.hardware_fault_details = faults[0] if faults else {}
         kind = "telemetry.sample" if message.msg_type == "telemetry" else "events.serial"
