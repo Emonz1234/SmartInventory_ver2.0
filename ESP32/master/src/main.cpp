@@ -133,12 +133,16 @@ const char* groupState(Position* positions, bool resetting = false) {
 }
 
 void MasterNet::onFrame(Peer& peer, const char* kind, const char* id, const char* value) {
-  if (eq(kind, "STATE") && eq(id, peer.probe)) {
+  const bool probed = eq(id, peer.probe);
+  // "-" is pushed by the Slave on its own; only a probe reply proves the link is alive.
+  if (eq(kind, "STATE") && (probed || (peer.ready && eq(id, "-")))) {
     if (!snapshot(peer, value)) return;
-    const bool wasReady = peer.ready;
-    peer.responseAt = millis();
-    peer.ready = true;
-    if (!wasReady) emitState("-", peer.rack);
+    if (probed) {
+      const bool wasReady = peer.ready;
+      peer.responseAt = millis();
+      peer.ready = true;
+      if (!wasReady) emitState("-", peer.rack);
+    }
     if (peer.presence == Presence::Detected && active.id[0] && !eq(active.action, "STOP")) {
       fail("PERSON_DETECTED");
       return;

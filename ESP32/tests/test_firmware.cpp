@@ -406,8 +406,11 @@ void testSlavePresence() {
     }
     assert(stepId[0] && plan.racks[stepIndex] != watcher.rack);
     for (auto& tx : socketTx) tx.clear();
-    remoteReply(watcher, watcher.probe, "STATE", "CLOSED,IDLE,-,DETECTED");
-    assert(!active.id[0] && recoveryRequired());
+    // Unsolicited: the Master must not wait for its next probe, nor count it as a probe reply.
+    const uint32_t answered = watcher.responseAt;
+    ++testNow;
+    remoteReply(watcher, "-", "STATE", "CLOSED,IDLE,-,DETECTED");
+    assert(!active.id[0] && recoveryRequired() && watcher.responseAt == answered);
     assert(contains(serialOutput(), "ERROR ir-run 1 PERSON_DETECTED"));
     for (int rack = FirstMobile; rack <= RackCount; ++rack) assert(contains(socketTx[rack], " STOP\n"));
   }
@@ -427,6 +430,22 @@ void testSlave() {
   slaveFrame("CMD session early 2 OPEN\n");
   assert(contains(socketTx[4], "ERROR session early 2 RECOVERY_REQUIRED"));
   assert(driveCount == idleDrives);
+
+  // An infrared change is sent at once, one frame per change; a chattering sensor is rate limited.
+  auto pushed = [&](int level, uint32_t wait) {
+    testNow += wait;
+    testGpio[SlaveIrPin] = level;
+    socketTx[4].clear();
+    slaveLoop();
+    slaveLoop();
+    return socketTx[4];
+  };
+  assert(pushed(LOW, Debounce) == "STATE session - 2 CLOSED,IDLE,-,DETECTED\n");
+  assert(pushed(LOW, Debounce).empty());
+  assert(pushed(HIGH, 0) == "STATE session - 2 CLOSED,IDLE,-,CLEAR\n");
+  assert(pushed(LOW, 1).empty());
+  assert(pushed(HIGH, Debounce).empty());
+  slaveFrame("CMD session check2 2 PING\n");
   slaveFrame("CMD session reset 2 RESET\n");
   slaveFrame("CMD wrong-session wrong 2 OPEN\nCMD session wrong-rack 3 OPEN\n");
   assert(!moving(motor.motion));

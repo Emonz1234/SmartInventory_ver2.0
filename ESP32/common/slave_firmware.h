@@ -12,8 +12,8 @@ LineReader reader;
 History<12> history;
 Request active;
 char session[IdSize]{};
-uint32_t lastHeartbeat = 0, reconnectAt = 0, aliveAt = 0;
-bool requiresReset = true;
+uint32_t lastHeartbeat = 0, reconnectAt = 0, aliveAt = 0, presenceAt = 0;
+bool requiresReset = true, sentDetected = false;
 
 void emit(const char* kind, const char* id, const char* value) {
   if (!session[0] || !client.connected()) return;
@@ -179,6 +179,13 @@ void loop() {
       }
     }
     return;
+  }
+  // Do not wait for the next probe: another rack may be moving. Debounce limits a chattering sensor.
+  const bool detected = personDetected();
+  if (session[0] && detected != sentDetected && elapsed(now, presenceAt, Debounce)) {
+    sentDetected = detected;
+    presenceAt = now;
+    state("-");
   }
   for (int budget = 0; budget < RxBudget && client.available(); ++budget)
     reader.push(client.read(), handle);
