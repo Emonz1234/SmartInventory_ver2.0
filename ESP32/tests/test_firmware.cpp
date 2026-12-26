@@ -213,8 +213,46 @@ void remoteReply(Peer& peer, const std::string& id, const char* kind, const char
                   std::to_string(peer.rack) + " " + value + "\n");
 }
 
+void completeReset(const std::string& id) {
+  serialFrame("CMD " + id + " 1 RESET\n");
+  for (int i = 0; i < SlaveCount; ++i) {
+    auto& peer = peers[i];
+    const std::string step = controlIds[peer.rack];
+    remoteReply(peer, step, "ACK", "RESET");
+    remoteReply(peer, step, "STATE", "CLOSED,IDLE,-");
+    remoteReply(peer, step, "RESULT", "SUCCESS");
+  }
+  runSequence(testNow);
+  assert(!recoveryRequired() && contains(serialOutput(), ("RESULT " + id + " 1 SUCCESS").c_str()));
+}
+
+void probeAll(const char* value) {
+  for (int i = 0; i < SlaveCount; ++i) remoteReply(peers[i], peers[i].probe, "STATE", value);
+}
+
+// Every Slave reports that it stopped, so the Master leaves Stopping.
+void settle() {
+  ++testNow;
+  probeAll("CLOSED,IDLE,-");
+  runSequence(testNow);
+  assert(masterState == MasterState::RecoveryRequired);
+}
+
+// Below the commissioning lock: OPEN is active and the first Slave has its step.
+void startVirtualOpen(const char* id) {
+  Position positions[MaxRacks + 1]{};
+  assert(!groupState(positions) && !planEndpoints(positions, RackCount, 1, true, plan));
+  active.assign(id, 1, "OPEN");
+  masterState = MasterState::Executing;
+  sequenceAt = testNow;
+  stepIndex = 0;
+  testNow += PreMotionWarning;
+  runSequence(testNow);
+  assert(stepId[0]);
+}
+
 void testMaster() {
-  testGpio[Ir] = HIGH;
+  testGpio[Ir] = testGpio[EstopPin] = HIGH;
   const int drives = driveCount;
   setup();
   serialFrame("HELLO ipc-host\nPING\nCMD missing 1 RESET\n");
@@ -237,16 +275,7 @@ void testMaster() {
   serialFrame("CMD invalid 1 RESET\n");
   assert(contains(serialOutput(), "ERROR invalid 1 RECOVERY_REQUIRED"));
   peers[0].position = Position::Closed;
-  serialFrame("CMD reset 1 RESET\n");
-  for (int i = 0; i < SlaveCount; ++i) {
-    auto& peer = peers[i];
-    const std::string id = controlIds[peer.rack];
-    remoteReply(peer, id, "ACK", "RESET");
-    remoteReply(peer, id, "STATE", "CLOSED,IDLE,-");
-    remoteReply(peer, id, "RESULT", "SUCCESS");
-  }
-  runSequence(testNow);
-  assert(!recoveryRequired() && contains(serialOutput(), "RESULT reset 1 SUCCESS"));
+  completeReset("reset");
   serialFrame("CMD locked 2 OPEN\nCMD range " + std::to_string(RackCount + 1) + " OPEN\n");
   replies = serialOutput();
   assert(contains(replies, "ERROR locked 2 UNSUPPORTED_ACTION"));
@@ -254,15 +283,7 @@ void testMaster() {
   assert(contains(replies, ("ERROR range " + std::to_string(invalidAddress) + " INVALID_ADDRESS").c_str()));
 
   // Exercise the controller below the commissioning lock with virtual peers.
-  Position positions[MaxRacks + 1]{};
-  assert(!groupState(positions));
-  assert(!planEndpoints(positions, RackCount, 1, true, plan));
-  active.assign("virtual", 1, "OPEN");
-  masterState = MasterState::Executing;
-  sequenceAt = testNow;
-  stepIndex = 0;
-  testNow += PreMotionWarning;
-  runSequence(testNow);
+  startVirtualOpen("virtual");
   auto& last = peers[SlaveCount - 1];
   const std::string id = stepId;
   assert(!id.empty() && plan.racks[0] == RackCount);
@@ -285,8 +306,57 @@ void testMaster() {
   assert(driveCount == drives);
 }
 
+// Fresh links, no interlock, READY. GPIO 27 is the Master E-stop and the Slave IR in one testGpio array.
+void readyCabinet(const std::string& id) {
+  testGpio[Ir] = testGpio[EstopPin] = HIGH;
+  for (int rack = FirstMobile; rack <= RackCount; ++rack)
+    connectPeer(peers[rack - FirstMobile], rack, rack);
+  serialFrame("PING\n");
+  updateSafety();
+  settle();
+  completeReset(id);
+}
+
+void testEstop() {
+  static_assert(EstopPin == 27 && MotionLedPin == 32 && AislePins[0] == 19 && AislePins[1] == 21, "Wiring");
+  readyCabinet("estop-ready");
+
+  // Pressed while idle.
+  testGpio[EstopPin] = LOW;
+  updateSafety();
+  assert(recoveryRequired() && contains(serialOutput(), "ERROR - 1 ESTOP_ACTIVE"));
+  settle();
+  serialFrame("CMD estop-held 1 RESET\n");
+  assert(contains(serialOutput(), "ERROR estop-held 1 ESTOP_ACTIVE"));
+  testGpio[EstopPin] = HIGH;
+  updateSafety();
+  runSequence(testNow);
+  assert(recoveryRequired());
+  completeReset("estop-idle");
+
+  // Pressed while a rack is moving: every Slave gets STOP at once.
+  startVirtualOpen("estop-run");
+  for (auto& tx : socketTx) tx.clear();
+  testGpio[EstopPin] = LOW;
+  updateSafety();
+  assert(!active.id[0] && contains(serialOutput(), "RESULT estop-run 1 FAILED"));
+  for (int rack = FirstMobile; rack <= RackCount; ++rack) assert(contains(socketTx[rack], " STOP\n"));
+
+  // Releasing it resumes nothing; motion needs a new RESET.
+  for (auto& tx : socketTx) tx.clear();
+  testGpio[EstopPin] = HIGH;
+  updateSafety();
+  settle();
+  testNow += PreMotionWarning;
+  updateSafety();
+  runSequence(testNow);
+  assert(recoveryRequired() && !active.id[0]);
+  for (const auto& tx : socketTx) assert(tx.empty());
+}
+
 void testSlave() {
   using SlaveFW::motor;
+  const int idleDrives = driveCount;
   testGpio[OpenLimit] = HIGH;
   testGpio[CloseLimit] = LOW;
   testGpio[SlaveIrPin] = HIGH;
@@ -297,6 +367,7 @@ void testSlave() {
   slaveFrame("HELLO_ACK session handshake 2 V2\nCMD session check 2 PING\n");
   slaveFrame("CMD session early 2 OPEN\n");
   assert(contains(socketTx[4], "ERROR session early 2 RECOVERY_REQUIRED"));
+  assert(driveCount == idleDrives);
   slaveFrame("CMD session reset 2 RESET\n");
   slaveFrame("CMD wrong-session wrong 2 OPEN\nCMD session wrong-rack 3 OPEN\n");
   assert(!moving(motor.motion));
@@ -344,6 +415,7 @@ int main() {
   testTelemetry();
   testMotion();
   testMaster();
+  testEstop();
   testSlave();
   puts("Firmware host checks passed");
 }

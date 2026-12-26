@@ -12,10 +12,11 @@ static_assert(RackCount >= FirstMobile && RackCount <= MaxRacks, "Unsupported ca
 // Both cabinet sizes use the same commissioning lock.
 constexpr bool AutomaticMovementEnabled = false;
 
-// Unassigned until the wiring is verified. Index 0 is the aisle after Rack 1.
-constexpr int AislePins[MaxRacks - MasterRack] = {-1, -1, -1, -1, -1};
-constexpr int EstopPin = -1;
-constexpr int MotionLedPin = -1;
+// Wired for three racks; -1 is unassigned. Index 0 is the aisle after Rack 1.
+constexpr int AislePins[MaxRacks - MasterRack] = {19, 21, -1, -1, -1};
+// NO contact to GND, LOW while pressed. The separate NC contact cuts the servo supply.
+constexpr int EstopPin = 27;
+constexpr int MotionLedPin = 32;
 constexpr uint32_t MotionLedPeriod = 1000;
 constexpr uint32_t FaultLedPeriod = 500;
 // Warning on and off levels, the same as ENVIRONMENT_LIMITS on the Server.

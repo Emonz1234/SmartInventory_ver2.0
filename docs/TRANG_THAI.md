@@ -1,6 +1,6 @@
 # Trạng thái dự án
 
-Cập nhật 25/12/2026. Sửa file này mỗi khi xong một việc hoặc chốt một quyết định: ghi kết quả hiện tại, xóa dòng không còn đúng, không chép lịch sử. Lịch sử xem `git log`.
+Cập nhật 26/12/2026. Sửa file này mỗi khi xong một việc hoặc chốt một quyết định: ghi kết quả hiện tại, xóa dòng không còn đúng, không chép lịch sử. Lịch sử xem `git log`.
 
 ## Đã chạy được
 
@@ -39,8 +39,9 @@ Chưa kiểm chứng: OPEN và CLOSE trên ESP32 thật; gửi lệnh trong lúc
 - Lệnh Server quá hạn: chắc chắn chưa gửi thì ghi thất bại; đã gửi thì chuyển sang chưa xác định, chờ kết quả đến muộn hoặc người có quyền kết luận. Trong lúc đó thiết bị không nhận lệnh mới từ Server.
 - Server từ chối thay đổi tồn kho trực tiếp khi IPC quản lý vị trí đang ngoại tuyến. Ngoại lệ: IPC chưa từng đồng bộ (khai báo ban đầu), IPC đã bị tắt trên Server và tủ chưa gán IPC.
 - Ngưỡng môi trường chung cho firmware và Server: bật cảnh báo từ 35 °C hoặc 80% RH, tắt từ 33 °C hoặc 75% RH, xét riêng từng thông số; DHT lỗi thì giữ trạng thái cũ. Đổi ngưỡng ở trang cài đặt Server chỉ đổi phía Server, mức tắt đi theo (thấp hơn 2 °C, 5% RH).
-- E-Stop dùng tiếp điểm thường đóng và cắt trực tiếp nguồn servo. Chưa đấu nối.
-- `AutomaticMovementEnabled` giữ `false` cho đến khi đấu nối và kiểm tra xong E-Stop, IR trên các Slave.
+- E-Stop (LA38) dùng hai tiếp điểm: một NC cắt trực tiếp nguồn +5 V của servo, một NO báo tín hiệu cho Master (GPIO 27, LOW là đang nhấn). Chưa thử trên mạch thật.
+- Chân GPIO của bản 3 giá đã chốt theo bảng trong `ESP32/README.md`. Master không lắp IR; Slave 2 canh lối 1-2, Slave 3 canh lối 2-3.
+- `AutomaticMovementEnabled` giữ `false` cho đến khi kiểm tra xong E-Stop, IR trên các Slave.
 
 ## Không làm trong phạm vi hiện tại
 

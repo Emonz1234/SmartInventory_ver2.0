@@ -14,7 +14,7 @@ Arduino trên PlatformIO. Giao thức, đấu nối và cách nạp: `ESP32/READ
 ## Điều kiện an toàn
 
 - `AutomaticMovementEnabled` trong `master_config.h` đang là `false`: Master báo profile `MONITOR` và từ chối OPEN, CLOSE. Không tự đổi.
-- E-Stop, đèn chuyển động, đèn lối đi và IR của Slave đang để chân `-1`. Không tự gán GPIO khi chưa có xác nhận đấu nối.
+- Chân của bản 3 giá đã chốt theo bảng trong `ESP32/README.md`. Đèn lối đi 3–5 của bản 6 giá còn để `-1`. Không tự đổi GPIO khi chưa có xác nhận đấu nối; E-Stop chưa thử trên mạch thật.
 - Không nạp firmware hoặc gửi lệnh chuyển động nếu chưa được yêu cầu rõ.
 - Sau khi khởi động, dừng, lỗi hoặc mất kết nối, hệ thống cần RESET thành công mới nhận OPEN, CLOSE.
 

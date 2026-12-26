@@ -11,23 +11,27 @@ Cả hai build mặc định chạy `MONITOR`. STATUS, STOP và RESET hoạt đ�
 
 ## 1. Đấu nối
 
-Các GPIO dưới đây lấy từ firmware. Ô **Chưa gán** có giá trị `-1` và cần đối chiếu sơ đồ thực tế trước khi cấu hình.
+Các GPIO dưới đây lấy từ firmware, theo sơ đồ đấu nối của bản 3 giá trên board ESP32 DevKit V1 30 chân. Ô **Chưa gán** có giá trị `-1` và cần đối chiếu sơ đồ thực tế trước khi cấu hình.
 
 | Master, Rack 1 | GPIO | Tín hiệu |
 |---|---:|---|
 | USB tới IPC | USB | 115200 baud, 8N1 |
 | DHT11 DATA | 18 | Nhiệt độ/độ ẩm |
-| MQ-2 AO | 34 | ADC1, 12 bit |
-| IR OUT | 23 | Input pull-up, tác động LOW |
-| LED lỗi, buzzer | 26, 25 | Output, tác động HIGH |
-| E-Stop, LED chuyển động | Chưa gán | E-Stop tác động LOW, LED tác động HIGH |
-| LED lối đi | Chưa gán | Output HIGH. Phần tử đầu của `AislePins` là lối giữa Rack 1 và 2 |
+| MQ-2 AO | 34 | ADC1, 12 bit, qua mạch chia áp 2/3 |
+| LED lỗi | 26 | Output, tác động HIGH |
+| Buzzer | 25 | Output qua transistor NPN, tác động HIGH |
+| E-Stop, tiếp điểm NO (23-24) | 27 | Nối GPIO với GND. Input pull-up, LOW khi đang nhấn |
+| LED chuyển động | 32 | Output, tác động HIGH |
+| LED lối đi 1 (Rack 1-2), lối đi 2 (Rack 2-3) | 19, 21 | Output HIGH. Phần tử đầu của `AislePins` là lối giữa Rack 1 và 2. Lối 3–5 của bản 6 Rack chưa gán |
+| Không lắp cảm biến | 23 | Chân `Ir` để trống, input pull-up nên luôn đọc là không có người |
 
 | Mỗi Slave, Rack 2–6 | GPIO | Tín hiệu |
 |---|---:|---|
 | Servo SG90 quay liên tục (360°) | 13 | PWM 50 Hz. 1500 µs là điểm đứng yên; OPEN 1600 µs, CLOSE 1400 µs. Độ rộng xung chỉ quyết định chiều và tốc độ, công tắc hành trình quyết định điểm dừng |
 | Công tắc mở, đóng | 32, 33 | Input pull-up, tác động LOW |
-| IR OUT | Chưa gán | Input pull-up, tác động LOW khi được cấu hình |
+| IR OUT | 27 | Input pull-up, LOW là có người. Slave k canh lối giữa Rack k-1 và k |
+
+Công tắc hành trình đấu COM với GND, NO với GPIO. E-Stop LA38 dùng hai tiếp điểm: NC (11-12) cắt nguồn +5 V của servo bằng phần cứng, NO (23-24) báo cho Master. Đứt dây NO thì Master không biết nút đã nhấn, nên kiểm tra cả hai tiếp điểm trước mỗi buổi thử. E-Stop chưa được thử trên mạch thật.
 
 Cách ly nguồn chuyển động trước khi kiểm tra dây. Đối chiếu mức tín hiệu 3,3 V và dải ADC của MQ-2. Kiểm tra nguồn riêng của servo và GND tham chiếu chung với ESP32. Trước khi mở khóa chuyển động, xác minh chiều servo, hành trình, cực tính công tắc, vùng IR, lực giữ sau ngắt PWM, quãng dừng và mạch ngắt nguồn độc lập. Các giá trị PWM và timeout là thông số firmware.
 
@@ -44,10 +48,10 @@ Slave còn ghi mỗi 100 ms một dòng `ALIVE <rack> ms=<thời gian từ khi k
 | Số Rack và Slave | [master/platformio.ini](master/platformio.ini), `RACK_COUNT` | 3 hoặc 6. Số Slave = số Rack trừ 1 |
 | Địa chỉ Slave | [slave/platformio.ini](slave/platformio.ini), `LOCAL_RACK` | Chọn env theo Rack 2–6 |
 | Wi-Fi và TCP | [common/firmware_protocol.h](common/firmware_protocol.h), `WIFI_SSID`, `WIFI_PASSWORD`, `MasterIp`, `Port` | `SmartInventory`, `12345678`, `192.168.4.1:3333`. Giữ đồng nhất các board trong Cabinet |
-| GPIO hiện có | `common/firmware_protocol.h`, `Dht`, `Gas`, `Ir`, `Led`, `Buzzer`, `ServoPin`, `OpenLimit`, `CloseLimit`, `SLAVE_IR_PIN` | Theo hai bảng trên. Có thể khai báo `-DSLAVE_IR_PIN=<gpio>` trong build flags Slave |
+| GPIO hiện có | `common/firmware_protocol.h`, `Dht`, `Gas`, `Ir`, `Led`, `Buzzer`, `ServoPin`, `OpenLimit`, `CloseLimit`, `SLAVE_IR_PIN` | Theo hai bảng trên. `SLAVE_IR_PIN` đặt trong `build_flags` chung của [slave/platformio.ini](slave/platformio.ini) |
 | Servo và phát hiện hành trình | `common/firmware_protocol.h`, `ServoHz`, `ServoMin`, `SlaveServoMax`, `ServoNeutral`, `ServoSpeed`, `Debounce`, `SlaveMotionTimeout` | 25 ms xác nhận công tắc, 7.000 ms timeout Slave |
 | Ngưỡng và chu kỳ mẫu | `common/firmware_protocol.h`, `GasThreshold`, `GasPeriod`, `DhtPeriod`, `AlivePeriod`. [master_config.h](master/src/master_config.h), `DhtTemperatureWarning`, `DhtTemperatureClear`, `DhtHumidityWarning`, `DhtHumidityClear` | MQ-2 ADC 2.000, 100 ms. DHT11 bật cảnh báo ở 35 °C hoặc 80% RH, tắt ở 33 °C và 75% RH, 2.000 ms. Log `ALIVE` của Slave 100 ms |
-| Ngoại vi bổ sung và khóa chuyển động | `master/src/master_config.h`, `AislePins`, `EstopPin`, `MotionLedPin`, `AutomaticMovementEnabled` | GPIO bổ sung chưa gán, khóa chuyển động bật |
+| Ngoại vi bổ sung và khóa chuyển động | `master/src/master_config.h`, `AislePins`, `EstopPin`, `MotionLedPin`, `AutomaticMovementEnabled` | GPIO theo bảng Master, khóa chuyển động bật |
 | Giám sát và trình tự | `common/firmware_protocol.h`, `Heartbeat`, `LinkTimeout`, `IpcLinkTimeout`, `AckTimeout`, `StepTimeout`, `ReconnectPeriod`, `ConnectTimeout` | Lần lượt 500, 2.500, 5.000, 1.800, 10.500, 3.000 và 500 ms |
 | Cảnh báo và tổng timeout | `master/src/master_config.h`, `MotionLedPeriod`, `FaultLedPeriod`, `PreMotionWarning`, `PreMotionBuzzer`, `SequenceTimeout` | Chu kỳ LED 1.000/500 ms, cảnh báo trước 1.000 ms, buzzer 500 ms. Tổng timeout 24.000/55.500 ms cho 3/6 Rack |
 
@@ -82,7 +86,7 @@ pio run -d ESP32/master -e master -t upload --upload-port (Read-Host 'COM Rack 1
 
 1. Sau khi kiểm tra đấu nối và nạp, khởi động Master rồi Slave. Để thử Serial trực tiếp, chạy `pio device monitor -d ESP32/master -b 115200 --port (Read-Host 'COM Master')`.
 2. Gửi `HELLO bench-01` rồi `PING`. Kiểm tra `PONG` và `CAP V2 3 MONITOR <boot-id> RECOVERY_REQUIRED` khi khởi động bản ba Rack. Bản sáu Rack báo `6`. Duy trì PING mỗi giây trong phiên kiểm thử.
-3. Gửi STATUS cho từng Slave. Kiểm tra CLOSED/OPENED ở đầu hành trình, UNKNOWN khi cả hai công tắc nhả và lỗi khi cả hai tác động. Kiểm tra telemetry DHT11, MQ-2 và IR Master. IR Slave chưa gán hoặc STATE V2 cũ ba trường được xem là UNKNOWN.
+3. Gửi STATUS cho từng Slave. Kiểm tra CLOSED/OPENED ở đầu hành trình, UNKNOWN khi cả hai công tắc nhả và lỗi khi cả hai tác động. Kiểm tra telemetry DHT11, MQ-2 và IR của từng Slave. Slave không gán chân IR hoặc STATE V2 cũ ba trường được xem là UNKNOWN.
 4. Đóng Serial Monitor trước khi mở IPC. Trong [IPC/.env.example](../IPC/.env.example) xem các biến mẫu, rồi đặt `DEVICE_TYPE=IPC`, `HARDWARE_ENABLED=true`, `SERIAL_ENABLED=true`, `SERIAL_BAUDRATE=115200`, `SERIAL_PORT` theo COM Master, `SERIAL_GROUP_PORTS={}` và `HARDWARE_RACK_COUNT=3` hoặc `6` trong `IPC/.env`. Dùng Cabinet thử phù hợp và DB riêng nếu thử với bản sao. IPC gửi HELLO/PING và đối chiếu CAP trước OPEN/CLOSE/RESET. Timeout kết quả IPC tối thiểu 70 s.
 5. RESET tại địa chỉ 1 khi liên động đã hết, đủ Slave có STATE mới, cơ cấu đứng yên và vector có mọi CLOSED đứng trước mọi OPENED. RESET xác nhận vị trí có sẵn. Sau STOP hoặc mất kết nối, kiểm tra lại điều kiện và dùng ID mới cho lần RESET tiếp theo.
 6. Kiểm tra STATUS, RESET, OPEN, CLOSE và STOP bằng các dòng dưới đây. Khi cần mở thử lối giữa Rack 3 và 4 trên bản sáu Rack, dùng `CMD open-04 4 OPEN`. Trong MONITOR, OPEN/CLOSE trả `UNSUPPORTED_ACTION`. STOP và STATUS vẫn dùng được khi phiên IPC hết hạn.
@@ -105,7 +109,7 @@ CMD stop-01 1 STOP
 | `SLAVE_OFFLINE` hoặc đăng ký bị từ chối | Slave thiếu nguồn, sai AP/địa chỉ, địa chỉ trùng hoặc STATE hết hạn | So env và dải Rack trong CAP, kiểm tra nguồn/AP và STATUS từng Slave |
 | IPC báo lệch Cabinet | `HARDWARE_RACK_COUNT` khác CAP | Chọn đúng env Master và cấu hình Cabinet tương ứng |
 | UNKNOWN hoặc `LIMIT_CONFLICT` | Cơ cấu giữa hành trình, dây/cực tính bị sai hoặc cả hai limit tác động | Cách ly nguồn chuyển động, kiểm tra công tắc và vị trí thực, xác lập endpoint hợp lệ trước RESET |
-| RESET bị từ chối | Phiên hết hạn, liên động đang tác động, đang dừng hoặc vector lỗi | Kiểm tra PING, IR, MQ-2, E-Stop nếu đã gán và STATUS toàn nhóm. Gửi lại bằng ID mới khi đã đủ điều kiện |
+| RESET bị từ chối | Phiên hết hạn, liên động đang tác động, đang dừng hoặc vector lỗi | Kiểm tra PING, IR, MQ-2, E-Stop và STATUS toàn nhóm. Gửi lại bằng ID mới khi đã đủ điều kiện |
 | OPEN/CLOSE trả `UNSUPPORTED_ACTION` | Build đang ở MONITOR | Dùng kết quả để xác nhận khóa. Chỉ xem xét đổi profile sau khi phần cứng và dừng khẩn cấp đã được xác minh |
 | Timeout hoặc RESULT không rõ | Mất liên lạc, phản hồi quá hạn hoặc chưa xác nhận endpoint | Kiểm tra cổng, mạng, STATE và log theo ID. Đối chiếu yêu cầu IPC đang chờ trước khi phát lệnh mới |
 
